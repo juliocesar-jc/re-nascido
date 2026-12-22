@@ -58,6 +58,7 @@ type hsBuf struct {
 
 type dtlsConn struct {
 	srv           *Server
+	sock          *net.UDPConn
 	addr          *net.UDPAddr
 	created, last time.Time
 	state         string
@@ -79,8 +80,10 @@ type dtlsConn struct {
 	haveCipher    bool
 }
 
-func newDTLS(s *Server, addr *net.UDPAddr) *dtlsConn {
-	return &dtlsConn{srv: s, addr: addr, created: time.Now(), last: time.Now(), state: "hello",
+const maxHandshake = 4096
+
+func newDTLS(s *Server, sock *net.UDPConn, addr *net.UDPAddr) *dtlsConn {
+	return &dtlsConn{srv: s, sock: sock, addr: addr, created: time.Now(), last: time.Now(), state: "hello",
 		hs: map[int]*hsBuf{}, nextMseq: -1}
 }
 
@@ -101,7 +104,7 @@ func (c *dtlsConn) record(ctype byte, payload []byte, epoch int, version []byte)
 	return append(b, payload...)
 }
 
-func (c *dtlsConn) send(d []byte) { c.srv.conn.WriteToUDP(d, c.addr) }
+func (c *dtlsConn) send(d []byte) { c.sock.WriteToUDP(d, c.addr) }
 
 func (c *dtlsConn) sendAppData(p []byte) { c.send(c.record(23, p, 1, v12)) }
 
@@ -188,6 +191,9 @@ func (c *dtlsConn) handshake(frag, recSeq []byte) {
 		if c.nextMseq < 0 || mseq < c.nextMseq {
 			c.resend()
 			continue
+		}
+		if length > maxHandshake || mseq > c.nextMseq+8 {
+			continue // a PSK client only sends small messages; do not let a stranger reserve memory
 		}
 		b := c.hs[mseq]
 		if b == nil {

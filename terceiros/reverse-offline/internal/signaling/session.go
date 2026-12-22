@@ -42,6 +42,13 @@ func (h *schedHeap) Pop() any {
 	return x
 }
 
+// Limits on data a player sent but did not finish; the game stays far below them.
+const (
+	maxChannels     = 64
+	maxPending      = 1024
+	maxPendingBytes = 1 << 20
+)
+
 type pending struct {
 	final bool
 	data  []byte
@@ -265,6 +272,15 @@ func (w *WireSession) receive(data []byte) error {
 func (w *WireSession) acceptFragment(c content) ([]app, error) {
 	ch := c.desc >> 4
 	final := c.t&2 != 0
+	if !final && len(c.data) == 0 {
+		return nil, werr("empty fragment") // would never advance
+	}
+	if _, known := w.inNext[ch]; !known {
+		if len(w.inNext) >= maxChannels {
+			return nil, werr("too many channels")
+		}
+		w.inNext[ch] = 0
+	}
 	if ch == 3 || ch == 4 {
 		seen := w.inSeen[ch]
 		if seen == nil {
@@ -292,6 +308,13 @@ func (w *WireSession) acceptFragment(c content) ([]app, error) {
 	if pend == nil {
 		pend = map[uint64]pending{}
 		w.inPending[ch] = pend
+	}
+	waiting := len(c.data)
+	for _, p := range pend {
+		waiting += len(p.data)
+	}
+	if len(pend) >= maxPending || waiting > maxPendingBytes {
+		return nil, werr("too much unfinished data")
 	}
 	pend[c.off] = pending{final, append([]byte(nil), c.data...)}
 	var out []app

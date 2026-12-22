@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strconv"
 	"sync"
+	"time"
 
 	"reverse-offline/internal/logx"
 )
@@ -21,6 +22,7 @@ type Conn struct {
 	seq     int
 	history map[int]map[string]any
 	alive   bool
+	Goodbye bool // the game closed the channel itself, instead of vanishing
 }
 
 // NewConn wraps a WebSocket text sender.
@@ -43,10 +45,14 @@ func (c *Conn) Ack(command string) {
 
 // publish numbers a notification, keeps it for replay and sends it.
 func (c *Conn) publish(dataType string, body any) {
+	c.publishData(dataType, map[string]any{"data": body})
+}
+
+// publishData is publish for the few notifications with fields beside "data".
+func (c *Conn) publishData(dataType string, data map[string]any) {
 	c.mu.Lock()
 	c.seq++
-	msg := map[string]any{"dataFormatType": "MSG_DATA", "seq": c.seq, "dataType": dataType,
-		"data": map[string]any{"data": body}}
+	msg := map[string]any{"dataFormatType": "MSG_DATA", "seq": c.seq, "dataType": dataType, "data": data}
 	c.history[c.seq] = msg
 	if len(c.history) > historySize {
 		c.dropOldest()
@@ -156,8 +162,11 @@ func (l *Lobby) HubAssign(c *Conn) {
 		l.conns[c.Account] = map[*Conn]bool{}
 	}
 	l.conns[c.Account][c] = true
+	l.heard[c.Account] = time.Now()
+	delete(l.dropped, c.Account)
 	l.mu.Unlock()
 	logx.Log("hub", "%s (%s) connected to notification hub", c.Account, l.Nickname(c.Account))
+	go l.sendNotices(c)
 }
 
 // HubDisconnect unregisters it; a player with no connection left leaves queues and sessions.
@@ -169,6 +178,9 @@ func (l *Lobby) HubDisconnect(c *Conn) {
 	}
 	c.alive = false
 	if !l.online(c.Account) {
+		if !c.Goodbye && l.inSession(c.Account) {
+			l.dropped[c.Account] = true
+		}
 		l.disconnected(c.Account)
 	}
 	l.mu.Unlock()

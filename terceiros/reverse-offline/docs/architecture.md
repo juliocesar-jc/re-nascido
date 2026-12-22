@@ -53,7 +53,7 @@ goroutine. The tracker polls at 10 Hz on its own goroutine and publishes snapsho
 | `config/templates/host.json` | - | panel | template: you host, bots join |
 | `config/templates/bot-hosts.json` | - | panel | template: a recorded bot hosts, you join |
 | `data/game/loadouts.json` | bots | bots, panel | characters learned from your PlayerJoin |
-| `logs/panel_started.json`, `logs/server.pid` | panel | panel | settings and pid of the running server |
+| `logs/panel_started.json` | panel | panel | settings of the running server |
 
 ## Data
 | Path | Contents |

@@ -35,6 +35,23 @@ func regString(root syscall.Handle, path, name string) string {
 	return syscall.UTF16ToString(buf)
 }
 
+// steamAccount is the account signed in to Steam now, 0 when none is.
+func steamAccount() uint32 {
+	p, _ := syscall.UTF16PtrFromString(`Software\Valve\Steam\ActiveProcess`)
+	n, _ := syscall.UTF16PtrFromString("ActiveUser")
+	var k syscall.Handle
+	if syscall.RegOpenKeyEx(syscall.HKEY_CURRENT_USER, p, 0, syscall.KEY_READ, &k) != nil {
+		return 0
+	}
+	defer syscall.RegCloseKey(k)
+	var typ, v uint32
+	size := uint32(4)
+	if syscall.RegQueryValueEx(k, n, nil, &typ, (*byte)(unsafe.Pointer(&v)), &size) != nil || typ != syscall.REG_DWORD {
+		return 0
+	}
+	return v
+}
+
 // steamDir is the Steam install folder, "" when Steam is not installed.
 func steamDir() string {
 	for _, c := range []struct {
@@ -97,22 +114,22 @@ func shortcutFiles() []string {
 const lnkScript = `$ErrorActionPreference='Stop'
 $s=(New-Object -ComObject WScript.Shell).CreateShortcut($env:RO_LNK)
 $s.TargetPath=$env:RO_EXE
-$s.Arguments='play'
+$s.Arguments=''
 $s.WorkingDirectory=$env:RO_DIR
 $s.IconLocation=$env:RO_ICON
-$s.Description='Play Resident Evil Re:Verse offline (starts the server and the game)'
+$s.Description='RE:Nascido: abre o painel'
 $s.WindowStyle=7
 $s.Save()`
 
-// createShortcuts makes "Re-Verse Offline" on the desktop and in the Start menu: this program with "play",
-// minimized, with the game's icon.
+// createShortcuts makes ShortcutName on the desktop and in the Start menu: this program (the panel only),
+// minimized, with the program's own icon.
 func createShortcuts(exe, icon string) ([]string, error) {
 	var made []string
 	for _, s := range shortcuts() {
 		if err := os.MkdirAll(filepath.Dir(s.file), 0o755); err != nil {
 			return made, err
 		}
-		cmd := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", lnkScript)
+		cmd := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-Command", lnkScript)
 		cmd.Env = append(os.Environ(), "RO_LNK="+s.file, "RO_EXE="+exe, "RO_DIR="+filepath.Dir(exe), "RO_ICON="+icon+",0")
 		if out, err := cmd.CombinedOutput(); err != nil {
 			return made, fmt.Errorf("%s: %v: %s", s.label, err, strings.TrimSpace(string(out)))
@@ -126,7 +143,7 @@ func createShortcuts(exe, icon string) ([]string, error) {
 func LaunchGame(port int) error {
 	steam := steamDir()
 	if steam == "" {
-		return errors.New("Steam was not found on this PC")
+		return errors.New("a Steam não foi encontrada neste PC")
 	}
 	return exec.Command(filepath.Join(steam, "steam.exe"), "-applaunch", AppID, ServerArg(port)).Start()
 }

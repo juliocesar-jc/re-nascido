@@ -10,62 +10,143 @@ import (
 
 // Server is the UDP signaling server. All connection state is touched only by its goroutine.
 type Server struct {
-	conn  *net.UDPConn
-	conns map[string]*dtlsConn
-	dir   *Directory
-	bots  BotHandler
+	conns  map[string]*dtlsConn
+	dir    *Directory
+	bots   BotHandler
+	allow  func(net.IP) bool // players that are not on this PC; nil = none
+	online chan packet       // from the socket opened for friends
+	done   chan struct{}     // closed when run has ended
 }
 
-// Start binds UDP port and runs the server; it returns the Directory for the lobby.
-func Start(root string, port int, hostFor func(string) string, bots BotHandler) (*Directory, error) {
+type packet struct {
+	sock *net.UDPConn
+	addr *net.UDPAddr
+	data []byte
+}
+
+// perFriend is how many UDP associations one friend's address may hold at a time (the game uses one).
+const perFriend = 4
+
+// Start binds UDP port on this PC (and on listen, for the addresses allow accepts) and runs the server;
+// it returns the Directory for the lobby.
+func Start(root, listen string, allow func(net.IP) bool, port int, hostFor func(string) string, bots BotHandler) (*Directory, error) {
 	if p := os.Getenv("REBE_SIGNALING_PORT"); p != "" {
 		fmt.Sscan(p, &port)
 	}
-	conn, err := net.ListenUDP("udp4", &net.UDPAddr{Port: port})
+	conn, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: port})
 	if err != nil {
 		return nil, err
 	}
 	if bots == nil {
 		bots = mirrorBot{}
 	}
+	s := &Server{conns: map[string]*dtlsConn{}, dir: newDirectory(root, port, hostFor), bots: bots, allow: allow, done: make(chan struct{})}
+	socks := []*net.UDPConn{conn}
+	if listen != "" {
+		// a socket of its own, so the port never exists on the PC's other networks
+		friends, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.ParseIP(listen), Port: port})
+		if err != nil {
+			conn.Close()
+			return nil, err
+		}
+		socks = append(socks, friends)
+		s.online = make(chan packet, 256)
+		go s.readFriends(friends)
+		logf("listening on UDP %s:%d (DTLS-PSK, invited players only)", listen, port)
+	}
+	s.dir.stop = func() {
+		for _, c := range socks {
+			c.Close()
+		}
+		<-s.done
+	}
 	bots.Warm()
-	s := &Server{conn: conn, conns: map[string]*dtlsConn{}, dir: newDirectory(root, port, hostFor), bots: bots}
-	go s.run()
-	logf("listening on UDP 0.0.0.0:%d (DTLS-PSK)", port)
+	go s.run(conn)
+	logf("listening on UDP 127.0.0.1:%d (DTLS-PSK)", port)
 	return s.dir, nil
+}
+
+// readFriends hands packets from invited addresses to run; anything else is dropped unread.
+func (s *Server) readFriends(sock *net.UDPConn) {
+	buf := make([]byte, 65535)
+	for {
+		n, addr, err := sock.ReadFromUDP(buf)
+		if err != nil {
+			if errors.Is(err, net.ErrClosed) {
+				return
+			}
+			time.Sleep(time.Millisecond)
+			continue
+		}
+		if s.allow == nil || !s.allow(addr.IP) {
+			continue
+		}
+		select {
+		case s.online <- packet{sock, addr, append([]byte(nil), buf[:n]...)}:
+		default: // flooded: UDP may lose packets, this PC's own game must not wait
+		}
+	}
 }
 
 func (s *Server) drop(a *net.UDPAddr) { delete(s.conns, a.String()) }
 
-func (s *Server) run() {
+// room: a new association fits, overall and for its address.
+func (s *Server) room(ip net.IP) bool {
+	if ip.IsLoopback() {
+		return len(s.conns) < 64
+	}
+	n := 0
+	for _, c := range s.conns {
+		if c.addr.IP.Equal(ip) {
+			n++
+		}
+	}
+	return n < perFriend
+}
+
+func (s *Server) handle(p packet) {
+	key := p.addr.String()
+	c := s.conns[key]
+	if c == nil && s.room(p.addr.IP) {
+		c = newDTLS(s, p.sock, p.addr)
+		s.conns[key] = c
+	}
+	if c == nil {
+		return
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			logf("%s error: %v", p.addr, r)
+			c.close(fmt.Sprint(r))
+		}
+	}()
+	c.datagram(p.data)
+}
+
+func (s *Server) run(conn *net.UDPConn) {
+	defer close(s.done)
 	buf := make([]byte, 65535)
 	last := time.Now()
 	for {
-		s.conn.SetReadDeadline(time.Now().Add(4 * time.Millisecond))
-		n, addr, err := s.conn.ReadFromUDP(buf)
-		if err == nil {
-			key := addr.String()
-			c := s.conns[key]
-			if c == nil && len(s.conns) < 64 {
-				c = newDTLS(s, addr)
-				s.conns[key] = c
-			}
-			if c != nil {
-				data := append([]byte(nil), buf[:n]...)
-				func() {
-					defer func() {
-						if r := recover(); r != nil {
-							logf("%s error: %v", addr, r)
-							c.close(fmt.Sprint(r))
-						}
-					}()
-					c.datagram(data)
-				}()
-			}
-		} else {
+		conn.SetReadDeadline(time.Now().Add(4 * time.Millisecond))
+		n, addr, err := conn.ReadFromUDP(buf)
+		if err == nil && addr.IP.IsLoopback() {
+			s.handle(packet{conn, addr, append([]byte(nil), buf[:n]...)})
+		} else if errors.Is(err, net.ErrClosed) {
+			return
+		} else if err != nil {
 			var ne net.Error
 			if !(errors.As(err, &ne) && ne.Timeout()) {
 				time.Sleep(time.Millisecond)
+			}
+		}
+	friends:
+		for i := 0; i < 64; i++ {
+			select {
+			case p := <-s.online:
+				s.handle(p)
+			default:
+				break friends
 			}
 		}
 		if t := time.Now(); t.Sub(last) >= 4*time.Millisecond {
