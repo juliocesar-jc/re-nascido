@@ -1,0 +1,37 @@
+﻿RE:NASCIDO - mod para o Resident Evil Re:Verse
+
+ANTES
+Tenha o jogo instalado na Steam. Instale o Radmin VPN e entre na rede de quem
+vai hospedar.
+
+JOGAR NO SERVIDOR DE ALGUÉM
+1. Passe para o host o seu IP do Radmin e peça o dele.
+2. Extraia o zip e abra "Instalar Mod RE-NASCIDO".
+3. Cole o IP do host e clique em INSTALAR MOD. Se a Steam estiver aberta, ele
+   pergunta antes de fechar e abre de novo no final.
+4. Quando o host avisar que abriu o servidor, clique em Jogar na Steam.
+Se o host mudar, abra o programa de novo e troque o IP.
+
+O AVISO AZUL DO WINDOWS
+O programa não tem assinatura paga, então o Windows pode mostrar "O Windows
+protegeu o computador". Isso quer dizer que ele não conhece o programa.
+Só continue se você recebeu o arquivo direto de quem te convidou. Nesse caso:
+Mais informações > Executar assim mesmo.
+Se o antivírus acusar alguma coisa, não desligue o antivírus. Avise quem te
+mandou.
+
+O QUE ELE MUDA
+- Coloca dois arquivos novos na pasta do jogo (imagens e textos). Nenhum
+  arquivo original do jogo muda.
+- Escreve o IP do host na opção de inicialização do Re:Verse na Steam, a mesma
+  que aparece em Propriedades. Outras opções suas ficam. Antes, guarda uma
+  cópia do arquivo da Steam ao lado do original:
+  localconfig.vdf.antes-do-RE-NASCIDO
+O instalador não pede administrador, não usa a internet e não traz o IP de
+ninguém. Para remover, abra o mesmo programa de novo.
+
+O código do instalador está na pasta "codigo". O Mod.cs é o que
+mexe no PC e o Janela.cs é a aparência. O Host.cs só é usado no programa de
+hospedar, que é outro arquivo. Este aqui não leva o servidor.
+
+Projeto de fã, sem ligação com a Capcom.

@@ -86,6 +86,15 @@ var services = []string{"mtms", "notification", "crossapp", "presence", "relatio
 type Server struct {
 	Root  string
 	Lobby *lobby.Lobby
+	// Address is the one opened for friends ("" = this PC only); Allow accepts the friends' own addresses.
+	Address string
+	Allow   func(net.IP) bool
+
+	mu     sync.Mutex
+	srvs   []*http.Server
+	lns    []net.Listener
+	conns  map[net.Conn]bool // every open connection, WebSockets included
+	closed bool
 }
 
 func logf(f string, a ...any) { logx.Log("http", f, a...) }
@@ -122,7 +131,8 @@ func makeToken(t int64) string {
 func (s *Server) respond(r *http.Request, body []byte) reply {
 	p := r.URL.Path
 	rel := path.Clean("/" + p)[1:]
-	if f := filepath.Join(paths.Root(s.Root).Responses(), filepath.FromSlash(rel)); rel != "" {
+	// IsLocal rejects anything that would leave the folder (on Windows "\\", drive letters and device names too).
+	if f := filepath.Join(paths.Root(s.Root).Responses(), filepath.FromSlash(rel)); rel != "" && filepath.IsLocal(filepath.FromSlash(rel)) {
 		if st, err := os.Stat(f); err == nil && !st.IsDir() {
 			data, _ := os.ReadFile(f)
 			logf("serving override file config/responses/%s", rel)
@@ -154,7 +164,13 @@ func (s *Server) respond(r *http.Request, body []byte) reply {
 		for k, v := range r.URL.Query() {
 			q[k] = v[len(v)-1]
 		}
-		res, err := s.Lobby.Handle(acct, m, p, q, r.Header.Get, req)
+		header := func(k string) string {
+			if k == "Host" {
+				return r.Host // Go keeps it out of r.Header; the lobby sends the player's game back to this address
+			}
+			return r.Header.Get(k)
+		}
+		res, err := s.Lobby.Handle(acct, m, p, q, header, req)
 		if err != nil {
 			if ae, ok := err.(*lobby.APIError); ok {
 				logf("lobby error %d: %s", ae.Status, ae.Msg)
@@ -163,6 +179,11 @@ func (s *Server) respond(r *http.Request, body []byte) reply {
 			return reply{500, map[string]any{"error": err.Error()}, ""}
 		}
 		return ok(res)
+	}
+	if asked := lobby.NoticesIn(p + " " + string(body)); len(asked) > 0 {
+		if v := s.noticeReply(p, asked); v != nil {
+			return ok(v)
+		}
 	}
 	switch {
 	case strings.HasPrefix(p, "/systems/") && strings.HasSuffix(p, "/system.json"):
@@ -223,7 +244,13 @@ func (s *Server) respond(r *http.Request, body []byte) reply {
 		return ok(map[string]any{})
 	case strings.HasPrefix(p, "/v2/relationship/friend/request"):
 		if m == "GET" {
-			return ok(map[string]any{"amount": 0, "requestType": "FRIEND_REQ", "requestList": []any{}})
+			list := []any{}
+			if r.URL.Query().Get("requestType") != "SENT" {
+				for _, a := range s.Lobby.NoticeAccounts() {
+					list = append(list, map[string]any{"accountId": a, "createdAt": t})
+				}
+			}
+			return ok(map[string]any{"amount": len(list), "requestType": "FRIEND_REQ", "requestList": list})
 		}
 		return ok(map[string]any{})
 	case strings.HasPrefix(p, "/v1/playarea/user"):
@@ -235,7 +262,14 @@ func (s *Server) respond(r *http.Request, body []byte) reply {
 		return ok(pa)
 	case p == "/v1/messaging/message":
 		if m == "GET" {
-			return ok(map[string]any{"messages": []any{}})
+			kind, list := r.URL.Query().Get("messageType"), []any{}
+			if kind == "" {
+				kind = "GAME_INV"
+			}
+			for _, a := range s.Lobby.NoticeAccounts() {
+				list = append(list, lobby.NoticeMessage(a, kind))
+			}
+			return ok(map[string]any{"messages": list})
 		}
 		h := md5.Sum([]byte(strconv.FormatInt(t, 10)))
 		return ok(map[string]any{"messageId": hex.EncodeToString(h[:])})
@@ -244,8 +278,41 @@ func (s *Server) respond(r *http.Request, body []byte) reply {
 	if strings.Contains(lp, "/eula") || strings.Contains(lp, "/privacy") || strings.Contains(lp, "/manual") {
 		return reply{200, []byte("<html><body><h1>Terms</h1><p>Accepted.</p></body></html>"), "text/html; charset=utf-8"}
 	}
-	logf("!! UNHANDLED ENDPOINT %s %s - returning {}", m, r.URL.RequestURI())
+	logf("!! UNHANDLED ENDPOINT %s %s - returning {}", m, safeURI(r))
 	return ok(map[string]any{})
+}
+
+// noticeReply answers questions about the made-up senders of a notice (their names, mostly).
+func (s *Server) noticeReply(p string, asked []string) map[string]any {
+	logf("NOTICE: game asked %s about %v", p, asked)
+	list := func(f func(a string) map[string]any) []any {
+		var r []any
+		for _, a := range asked {
+			r = append(r, f(a))
+		}
+		return r
+	}
+	switch {
+	case strings.HasPrefix(p, "/v1/nickname/by_match"):
+		return map[string]any{"users": list(func(a string) map[string]any {
+			return map[string]any{"service": "steam", "sub": a,
+				"nicknames": []any{map[string]any{"service": "steam", "nickname": s.Lobby.Nickname(a)}}}
+		})}
+	case strings.HasPrefix(p, "/v1/service_profile/by_sub"):
+		return map[string]any{"users": list(func(a string) map[string]any {
+			return map[string]any{"service": "steam", "sub": a, "service_profiles": []any{
+				map[string]any{"service": "steam", "service_user_id": a, "nickname": s.Lobby.Nickname(a)}}}
+		})}
+	case strings.HasPrefix(p, "/v1/batch-get/service-id"):
+		return map[string]any{"unmatched": []any{}, "matched": list(func(a string) map[string]any {
+			return map[string]any{"service": "steam", "sub": a, "service_user_id": a}
+		})}
+	case strings.HasPrefix(p, "/v1/presence/"):
+		return map[string]any{"presences": list(func(a string) map[string]any {
+			return map[string]any{"accountId": a, "online": true, "lastOfflineChangedAt": 0, "apps": []any{}}
+		})}
+	}
+	return nil
 }
 
 func playarea(id string) map[string]any {
@@ -255,18 +322,31 @@ func playarea(id string) map[string]any {
 
 // ServeHTTP logs and answers one request (or upgrades to the notification WebSocket).
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	body, _ := io.ReadAll(r.Body)
-	var hb strings.Builder
-	for k, v := range r.Header {
-		fmt.Fprintf(&hb, "%s: %s\n", k, strings.Join(v, ", "))
+	if !s.knownHost(r) {
+		logf("REQUEST for unknown host refused")
+		http.Error(w, "unknown host", http.StatusForbidden)
+		return
 	}
-	msg := fmt.Sprintf("REQUEST %s %s%s\n%s", r.Method, r.Host, r.URL.RequestURI(), strings.TrimRight(hb.String(), "\n"))
-	if len(body) > 0 {
+	// A launch option typed with a "/" at the end makes the game ask for "//systems/...".
+	if strings.HasPrefix(r.URL.Path, "//") {
+		r.URL.Path, r.URL.RawPath = "/"+strings.TrimLeft(r.URL.Path, "/"), ""
+	}
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody))
+	if err != nil {
+		logf("REQUEST %s %s refused: %v", r.Method, r.URL.Path, err)
+		http.Error(w, "request too large", http.StatusRequestEntityTooLarge)
+		return
+	}
+	// The login requests carry the player's Steam ticket and tokens: headers and login bodies are never logged.
+	msg := fmt.Sprintf("REQUEST %s %s%s", r.Method, r.Host, safeURI(r))
+	if len(body) > 0 && !logBody(r.URL.Path) {
+		msg += fmt.Sprintf("\nBODY (%d bytes, not logged)", len(body))
+	} else if len(body) > 0 {
 		b := string(body)
 		if len(b) > 4000 {
 			b = b[:4000]
 		}
-		msg += fmt.Sprintf("\nBODY (%d bytes): %s", len(body), b)
+		msg += fmt.Sprintf("\nBODY (%d bytes): %s", len(body), mask(b))
 	}
 	logf("%s", msg)
 	if strings.EqualFold(r.Header.Get("Upgrade"), "websocket") {
@@ -291,11 +371,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "HEAD" {
 		w.Write(data)
 	}
-	d := string(data)
+	d := mask(string(data))
 	if len(d) > 500 {
 		d = d[:500]
 	}
-	logf("RESPONSE %d %s -> %s", rep.status, r.URL.RequestURI(), d)
+	logf("RESPONSE %d %s -> %s", rep.status, safeURI(r), d)
 }
 
 // ---------------------------------------------------------------- WebSocket (notification hub)
@@ -312,6 +392,7 @@ func (s *Server) websocket(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer conn.Close()
+	conn.SetDeadline(time.Time{}) // the request time limit must not end the notification channel
 	resp := "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " +
 		base64.StdEncoding.EncodeToString(h[:]) + "\r\n"
 	if p := r.Header.Get("Sec-WebSocket-Protocol"); p != "" {
@@ -339,7 +420,7 @@ func (s *Server) websocket(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		if op == 1 {
-			d := string(payload)
+			d := mask(string(payload))
 			if len(d) > 500 {
 				d = d[:500]
 			}
@@ -362,11 +443,11 @@ func (s *Server) websocket(w http.ResponseWriter, r *http.Request) {
 			logf("WEBSOCKET closed: %v", err)
 			return
 		}
-		d := string(data)
-		if len(d) > 2000 {
-			d = d[:2000]
+		logf("WS <- op=%d len=%d", op, len(data))
+		if hub != nil {
+			s.Lobby.Seen(account)
+			hub.Goodbye = op == 8
 		}
-		logf("WS <- op=%d len=%d: %s", op, len(data), d)
 		switch op {
 		case 8:
 			send(nil, 8)
@@ -377,6 +458,7 @@ func (s *Server) websocket(w http.ResponseWriter, r *http.Request) {
 			var msg map[string]any
 			json.Unmarshal(data, &msg)
 			cmd, _ := msg["command"].(string)
+			logf("WS <- command %q", cmd)
 			switch {
 			case cmd == "session_assign":
 				if hub == nil {
@@ -418,7 +500,7 @@ func readFrame(r *bufio.Reader) (byte, []byte, error) {
 		}
 		n = binary.BigEndian.Uint64(b[:])
 	}
-	if n > 1<<24 {
+	if n > maxBody {
 		return 0, nil, fmt.Errorf("frame too large")
 	}
 	var mask [4]byte
@@ -450,6 +532,8 @@ type autoListener struct {
 	net.Listener
 	tls  *tls.Config
 	port int
+	gate *gate
+	srv  *Server
 }
 
 func (l *autoListener) Accept() (net.Conn, error) {
@@ -458,7 +542,21 @@ func (l *autoListener) Accept() (net.Conn, error) {
 		if err != nil {
 			return nil, err
 		}
+		leave, ok := l.gate.enter(c.RemoteAddr())
+		if !ok {
+			c.Close()
+			continue
+		}
+		gc := &gatedConn{Conn: c, leave: leave, srv: l.srv}
+		if !l.srv.track(gc) {
+			gc.Close()
+			continue
+		}
+		c = gc
 		logf("TCP CONNECT from %s on port %d", c.RemoteAddr(), l.port)
+		if l.tls == nil {
+			return c, nil // plain HTTP only: a silent client must not hold up the others in Peek below
+		}
 		c.SetReadDeadline(time.Now().Add(60 * time.Second))
 		br := bufio.NewReader(c)
 		first, err := br.Peek(1)
@@ -481,29 +579,78 @@ func (l *autoListener) Accept() (net.Conn, error) {
 	}
 }
 
-// Listen serves the API on each port (plain HTTP and, if certs/server.crt exists, TLS on the same port).
-func (s *Server) Listen(ports []int) (int, error) {
+// Listen serves the API on each address and port (plain HTTP and, if certs/server.crt exists, TLS on the same port).
+func (s *Server) Listen(addrs []string, ports []int) (int, error) {
 	var tcfg *tls.Config
 	if cert, err := tls.LoadX509KeyPair(filepath.Join(paths.Root(s.Root).Certs(), "server.crt"),
 		filepath.Join(paths.Root(s.Root).Certs(), "server.key")); err == nil {
 		tcfg = &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12}
 	}
 	n := 0
-	for _, port := range ports {
-		ln, err := net.Listen("tcp", fmt.Sprintf("0.0.0.0:%d", port))
-		if err != nil {
-			logf("Skipping port %d: %v", port, err)
-			continue
+	g := &gate{allow: s.Allow, open: map[string]int{}}
+	for _, addr := range addrs {
+		for _, port := range ports {
+			ln, err := net.Listen("tcp4", net.JoinHostPort(addr, strconv.Itoa(port)))
+			if err != nil {
+				logf("Skipping %s port %d: %v", addr, port, err)
+				continue
+			}
+			n++
+			srv := &http.Server{Handler: s, ReadHeaderTimeout: 60 * time.Second,
+				ReadTimeout: 2 * time.Minute, IdleTimeout: 5 * time.Minute, MaxHeaderBytes: 64 << 10}
+			s.mu.Lock()
+			s.srvs = append(s.srvs, srv)
+			s.lns = append(s.lns, ln)
+			s.mu.Unlock()
+			go srv.Serve(&autoListener{ln, tcfg, port, g, s})
+			logx.Log("main", "[reverse-offline] listening on %s:%d (plain HTTP%s)", addr, port, map[bool]string{true: " + TLS", false: ""}[tcfg != nil])
 		}
-		n++
-		srv := &http.Server{Handler: s, ReadHeaderTimeout: 60 * time.Second}
-		go srv.Serve(&autoListener{ln, tcfg, port})
-		logx.Log("main", "[reverse-offline] listening on 0.0.0.0:%d (plain HTTP%s)", port, map[bool]string{true: " + TLS", false: ""}[tcfg != nil])
 	}
 	if n == 0 {
 		return 0, fmt.Errorf("no port could be bound")
 	}
 	return n, nil
+}
+
+// track remembers an open connection; false = the server is closing.
+func (s *Server) track(c net.Conn) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return false
+	}
+	if s.conns == nil {
+		s.conns = map[net.Conn]bool{}
+	}
+	s.conns[c] = true
+	return true
+}
+
+func (s *Server) untrack(c net.Conn) {
+	s.mu.Lock()
+	delete(s.conns, c)
+	s.mu.Unlock()
+}
+
+// Close frees the ports and ends every connection.
+func (s *Server) Close() {
+	s.mu.Lock()
+	s.closed = true
+	var open []net.Conn
+	for c := range s.conns {
+		open = append(open, c)
+	}
+	srvs, lns := s.srvs, s.lns
+	s.mu.Unlock()
+	for _, l := range lns {
+		l.Close()
+	}
+	for _, v := range srvs {
+		v.Close()
+	}
+	for _, c := range open {
+		c.Close()
+	}
 }
 
 var _ = url.Parse

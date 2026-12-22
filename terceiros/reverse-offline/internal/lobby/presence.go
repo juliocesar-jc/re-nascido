@@ -1,0 +1,67 @@
+package lobby
+
+import (
+	"encoding/json"
+	"os"
+	"time"
+
+	"reverse-offline/internal/logx"
+)
+
+// Presence is where one player is right now, for the panel's friends list.
+type Presence struct {
+	State string `json:"state"` // menu, room, match, silent (nothing heard lately), left, dropped (while in a room)
+	Since int64  `json:"since"` // unix time the state began
+}
+
+// silentAfter: the game pings its notification channel every 10 seconds. Only shown, nobody is removed for it.
+const silentAfter = 35 * time.Second
+
+// Seen notes that a player's game has just been heard from.
+func (l *Lobby) Seen(account string) {
+	l.mu.Lock()
+	l.heard[account] = time.Now()
+	l.mu.Unlock()
+}
+
+// updatePresence refreshes every player's state and reports whether one changed.
+func (l *Lobby) updatePresence(t time.Time) bool {
+	changed := false
+	for a := range l.heard {
+		state := "menu"
+		if len(l.conns[a]) == 0 {
+			if state = "left"; l.dropped[a] {
+				state = "dropped"
+			}
+		} else if t.Sub(l.heard[a]) > silentAfter {
+			state = "silent"
+		} else {
+			for _, s := range l.sessionList() {
+				if s.Players[a] == nil {
+					continue
+				}
+				state = "room"
+				if s.Allocated && (s.JoinDisabled || !s.private()) { // a private room closes its door when the match starts
+					state = "match"
+				}
+			}
+		}
+		if l.presence[a].State != state {
+			l.presence[a] = Presence{state, t.Unix()}
+			changed = true
+		}
+	}
+	return changed
+}
+
+// writePresence saves the list for the panel, which runs as another process.
+func writePresence(file string, all map[string]Presence) {
+	b, _ := json.Marshal(all)
+	if err := os.WriteFile(file+".tmp", b, 0o644); err == nil {
+		err = os.Rename(file+".tmp", file)
+		if err == nil {
+			return
+		}
+	}
+	logx.Log("lobby", "could not save who is connected")
+}

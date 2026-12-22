@@ -1,0 +1,61 @@
+using System;using System.Drawing;using System.Drawing.Imaging;using System.IO;using System.Linq;using System.Text;using System.Windows.Forms;using System.Collections.Generic;
+class Falso:Mod{public string P;public bool SteamOn,JogoOn,NaoFecha;public string Meu="26.9.9.9";public Falso(){Host="26.1.2.3";}public List<string> Log=new List<string>();public Action AoFechar;
+protected override string LerSteam(){return P;}protected override bool Aberto(string p){return p=="steam"?SteamOn:JogoOn;}
+protected override void FecharSteam(string s){Log.Add("fechou");if(NaoFecha)throw new Aviso("A Steam não fechou. Feche pelo menu Steam > Sair e tente de novo.");SteamOn=false;if(AoFechar!=null)AoFechar();}
+protected override void AbrirSteam(string s){Log.Add("abriu");SteamOn=true;}protected override IEnumerable<string> MeusIps(){return new[]{Meu};}}
+class FalsoHost:Hospedar{public string Reg,Mesa;public bool Aberto;protected override string LerPasta(){return Reg;}protected override void GravarPasta(string p){Reg=p;}protected override string[] Lugares(){return new[]{Mesa,Mesa+"\\menu"};}protected override bool Rodando(string e){return Aberto;}}
+static class T{static int ok,ruim;static Encoding L=Encoding.GetEncoding(28591);
+static void C(bool b,string n){if(b)ok++;else{ruim++;Console.WriteLine("FALHOU: "+n);}}
+static string Erro(Action a){try{a();return null;}catch(Aviso e){return e.Message;}}
+static string raiz;static int n;
+static Falso Nova(params string[] vdf){string p=raiz+"\\s"+(n++);Directory.CreateDirectory(p+@"\steamapps\common\Resident Evil ReVerse");File.WriteAllText(p+@"\steamapps\common\Resident Evil ReVerse\re_chunk_000.pak","x");
+for(int i=0;i<vdf.Length;i++){Directory.CreateDirectory(p+@"\userdata\"+i+@"\config");File.WriteAllText(p+@"\userdata\"+i+@"\config\localconfig.vdf",vdf[i],L);}return new Falso{P=p.Replace('\\','/')};}
+static string V(Falso f,int i){return f.P+"/userdata/"+i+"/config/localconfig.vdf";}static string LV(Falso f,int i){return File.ReadAllText(V(f,i),L);}
+static string J(Falso f,string a){return f.P+"/steamapps/common/Resident Evil ReVerse/"+a;}
+static string Bl(string apps){return "\"UserLocalConfigStore\"\n{\n\t\"Software\"\n\t{\n\t\t\"Valve\"\n\t\t{\n\t\t\t\"Steam\"\n\t\t\t{\n\t\t\t\t\"apps\"\n\t\t\t\t{\n"+apps+"\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}\n}\n";}
+static string App(string id,string o){return "\t\t\t\t\t\""+id+"\"\n\t\t\t\t\t{\n"+(o==null?"":"\t\t\t\t\t\t\"LaunchOptions\"\t\t\""+o+"\"\n")+"\t\t\t\t\t\t\"LastPlayed\"\t\t\"1\"\n\t\t\t\t\t}\n";}
+[STAThread]static int Main(string[] a){raiz=a[0];Directory.CreateDirectory(raiz);string real=File.ReadAllText(a[1],L);byte[] pak=File.ReadAllBytes(a[2]);const string O="/Rebe/HjmUriStr:http://26.1.2.3:5080";
+{var f=Nova(real);C(!f.Instalado(),"nao instalado");C(!f.PrecisaFecharSteam(true),"steam fechada nao pergunta");f.SteamOn=true;C(f.PrecisaFecharSteam(true),"pergunta");C(LV(f,0)==real,"olhar nao muda");
+C(Erro(()=>f.Executar(true,false))!=null&&LV(f,0)==real&&f.Log.Count==0,"sem permissao nao fecha");
+f.Executar(true,true);C(string.Join(",",f.Log)=="fechou,abriu","fecha e abre");C(LV(f,0).Contains(O),"opcao");C(File.ReadAllBytes(J(f,Mod.Pacote)).SequenceEqual(pak),"pacote igual");C(File.ReadAllText(V(f,0)+".antes-do-RE-NASCIDO",L)==real,"copia");C(f.Instalado(),"instalado");
+C(!f.PrecisaFecharSteam(true),"atualizar nao pede steam");f.Log.Clear();File.WriteAllText(J(f,Mod.Pacote),"velho");f.Executar(true,false);C(f.Log.Count==0&&new FileInfo(J(f,Mod.Pacote)).Length==pak.Length,"atualiza");
+C(f.PrecisaFecharSteam(false),"remover pergunta");f.Executar(false,true);C(LV(f,0)==real,"volta igual byte a byte");C(!File.Exists(J(f,Mod.Pacote))&&!File.Exists(J(f,Mod.Marca)),"sem arquivos");C(File.ReadAllText(J(f,"re_chunk_000.pak"))=="x","original");C(!f.Instalado(),"removido");C(Directory.GetFiles(f.P,"*novo*",SearchOption.AllDirectories).Length==0,"sem sobras");}
+{var f=Nova(Bl(App("1236300","-novid \\\"x y\\\""))+"");f.Executar(true,false);C(LV(f,0).Contains("\"-novid \\\"x y\\\" "+O+"\""),"guarda opcoes");f.Executar(false,false);C(LV(f,0)==Bl(App("1236300","-novid \\\"x y\\\"")),"volta com opcoes");}
+{var f=Nova(Bl(App("1236300","/Rebe/HjmUriStr:http://9.9.9.9:1 -w")));f.Executar(true,false);C(LV(f,0).Contains("\"-w "+O+"\"")&&!LV(f,0).Contains("9.9.9.9"),"troca endereco");}
+{var x=Bl(App("10","-a"));var f=Nova(x,Bl(App("1236300",null)));f.Executar(true,false);C(LV(f,0)==x&&LV(f,1).Contains(O),"so conta com jogo");}
+{var f=Nova(Bl(""));f.Executar(true,false);C(LV(f,0).Contains(O),"cria bloco");}
+{var f=Nova("\"UserLocalConfigStore\"\n{\n");C(Erro(()=>f.Executar(true,false))!=null&&LV(f,0)=="\"UserLocalConfigStore\"\n{\n","arquivo quebrado");}
+{var f=Nova();C(Erro(()=>f.PrecisaFecharSteam(true)).Contains("conta"),"sem conta");f.Executar(false,false);}
+{var f=Nova(real);f.JogoOn=true;C(Erro(()=>f.Executar(true,true)).Contains("aberto"),"jogo aberto");}
+{var f=Nova(real);File.Delete(J(f,"re_chunk_000.pak"));C(Erro(()=>f.Executar(true,true)).Contains("Não achei o Resident"),"sem jogo");}
+{var f=Nova(real);File.WriteAllText(J(f,Mod.Pacote),"outro");f.Executar(true,false);C(f.OutroModNoLugar&&File.ReadAllText(J(f,Mod.Pacote))=="outro","outro mod");f.Executar(false,false);C(File.Exists(J(f,Mod.Pacote)),"outro mod fica");}
+{var f=Nova(real);f.SteamOn=true;f.NaoFecha=true;C(Erro(()=>f.Executar(true,true)).Contains("não fechou")&&LV(f,0)==real&&!File.Exists(J(f,Mod.Pacote)),"steam nao fecha: nada muda");}
+{var f=Nova(real);f.SteamOn=true;f.AoFechar=()=>File.WriteAllText(V(f,0),real+"\n",L);f.Executar(true,true);C(LV(f,0).EndsWith("}\n\n")&&LV(f,0).Contains(O),"usa o arquivo regravado pela steam");}
+{var f=Nova(real);File.SetAttributes(V(f,0),FileAttributes.ReadOnly);string e=Erro(()=>f.Executar(true,false));Console.WriteLine("somente leitura: "+(e??"gravou"));C(Directory.GetFiles(f.P,"*novo*",SearchOption.AllDirectories).Length==0,"sem sobras ro");File.SetAttributes(V(f,0),FileAttributes.Normal);}
+{var f=Nova(real);string p2=f.P.Replace('/','\\')+"-d2";Directory.CreateDirectory(p2+@"\steamapps\common");Directory.Move(J(f,""),p2+@"\steamapps\common\Resident Evil ReVerse");File.WriteAllText(f.P+"/steamapps/libraryfolders.vdf","\"path\"\t\t\""+p2.Replace("\\","\\\\")+"\"");f.Executar(true,false);C(File.Exists(p2+@"\steamapps\common\Resident Evil ReVerse\"+Mod.Pacote),"outro disco");}
+{var f=Nova(real);f.Host="26.9.9.9";f.Executar(true,false);C(LV(f,0).Contains("http://127.0.0.1:5080"),"pc do dono");C(f.HostAtual()=="127.0.0.1","host atual proprio");}
+{var f=Nova(real);C(f.HostAtual()=="","sem host");f.Host=" 26.1.2.3 ";f.Executar(true,false);C(f.HostAtual()=="26.1.2.3","host atual");f.Host="26.4.5.6:6000";f.Executar(true,false);C(LV(f,0).Contains("http://26.4.5.6:6000")&&!LV(f,0).Contains("26.1.2.3")&&f.HostAtual()=="26.4.5.6:6000","troca host e porta");f.Host="";f.Executar(false,false);C(LV(f,0)==real,"remove sem ip");}
+foreach(var x in new[]{"","26.1.2","26.1.2.256","192.168.0.1","8.8.8.8","26.1.2.3:70000","26.1.2.3 -x","http://26.1.2.3","26.1.2.3\" \"","26.1.2.3:0"}){var f=Nova(real);f.Host=x;C(Mod.HostCerto(x)==null&&Erro(()=>f.Executar(true,false))!=null&&LV(f,0)==real&&!File.Exists(J(f,Mod.Pacote)),"recusa "+x);}
+C(Mod.AcharHost("Bora jogar!\n1. ele comeca com 26, ok.\n\n26.1.2.3\n\n4. fim.")=="26.1.2.3","cola convite");C(Mod.AcharHost("x http://26.1.2.3:6000 y")=="26.1.2.3:6000","cola url");C(Mod.AcharHost("IP 26.1.2.3.")=="26.1.2.3","ponto final");C(Mod.AcharHost("126.1.2.3")==null&&Mod.AcharHost("26.1.2.3.4")==null,"nao confunde");
+{string b=raiz+"\\Pasta é teste";Directory.CreateDirectory(b+"\\mesa\\menu");var h=new FalsoHost{Mesa=b+"\\mesa"};string p=b+"\\RE-Nascido",e=p+"\\RE-Nascido.exe";
+C(h.Instalada()==null&&h.Conferir(b)==p&&!Directory.Exists(p),"conferir nao cria");C(Hospedar.Completar("D:\\")=="D:\\RE-Nascido"&&Hospedar.Completar(p)==p,"completar");
+foreach(var x in new[]{"","abc","\\\\pc\\x","C:\\a|b"})C(Erro(()=>h.Conferir(x))!=null,"pasta ruim "+x);
+var f=Nova(real);f.Host="127.0.0.1";f.AntesDaSteam=()=>h.Instalar(b);f.Executar(true,false);
+C(File.ReadAllBytes(e).SequenceEqual(File.ReadAllBytes(a[4])),"servidor igual");C(h.Instalada()==p,"instalada");C(File.Exists(p+"\\config\\templates\\host.json")&&File.Exists(p+"\\LICENCAS.txt"),"modelos e licenca");C(File.Exists(h.Mesa+"\\"+Hospedar.Atalho)&&File.Exists(h.Mesa+"\\menu\\"+Hospedar.Atalho),"atalhos");C(LV(f,0).Contains("127.0.0.1:5080"),"host joga no proprio pc");
+File.WriteAllText(p+"\\config\\panel_settings.json","meus");h.Instalar(b);C(File.ReadAllText(p+"\\config\\panel_settings.json")=="meus","atualizar guarda ajustes");
+C(Erro(()=>h.Conferir(raiz+"\\outra"))!=null,"nao instala duas vezes");h.Aberto=true;C(Erro(()=>h.Conferir(b))!=null&&Erro(()=>h.Remover())!=null&&File.Exists(e),"aberto nao mexe");h.Aberto=false;
+File.WriteAllText(p+"\\minha foto.txt","x");Directory.CreateDirectory(p+"\\logs");File.Copy(h.Mesa+"\\"+Hospedar.Atalho,h.Mesa+"\\RE-Nascido.lnk");h.Remover();C(!File.Exists(e)&&!Directory.Exists(p+"\\config")&&File.Exists(p+"\\minha foto.txt"),"remove so o nosso");C(Directory.GetFiles(h.Mesa,"*",SearchOption.AllDirectories).Length==0,"atalhos removidos");C(h.Instalada()==null,"removido");
+C(Erro(()=>h.Conferir(b)).Contains("outras coisas"),"pasta com coisas");File.Delete(p+"\\minha foto.txt");h.Instalar(b);
+if(a.Length>5){Console.WriteLine("PASTA "+p);}
+else{}
+if(a.Length>5){Directory.CreateDirectory(a[5]);foreach(var d in Directory.GetDirectories(p,"*",SearchOption.AllDirectories))Directory.CreateDirectory(d.Replace(p,a[5]));foreach(var y in Directory.GetFiles(p,"*",SearchOption.AllDirectories))File.Copy(y,y.Replace(p,a[5]),true);}
+h.Remover();C(!Directory.Exists(p),"pasta vazia some");
+h.Instalar(b);Directory.CreateDirectory(p+"\\conta-guardada\\1");File.WriteAllText(p+"\\conta-guardada\\1\\original.bin","x");h.Remover();C(File.Exists(p+"\\conta-guardada\\1\\original.bin")&&Directory.GetFileSystemEntries(p).Length==1,"progresso guardado fica");C(Erro(()=>h.Instalar(b))==null&&File.Exists(p+"\\conta-guardada\\1\\original.bin"),"instala de novo com progresso guardado");h.Remover();Directory.Delete(p,true);
+var g=new FalsoHost{Mesa=h.Mesa};string bl=Environment.GetFolderPath(Environment.SpecialFolder.Windows)+"\\System32";C(Erro(()=>g.Instalar(bl))!=null&&g.Reg==null,"pasta protegida");}
+Console.WriteLine(ok+" certos, "+ruim+" errados");
+Application.EnableVisualStyles();var m=Nova(real);var hh=new FalsoHost{Mesa=raiz+"\\m2"};Directory.CreateDirectory(hh.Mesa+"\\menu");
+Action<string,Action<Janela>> foto=(nome,ac)=>{using(var j=new Janela(m,hh)){j.StartPosition=FormStartPosition.Manual;j.Location=new Point(-5000,-5000);j.ShowInTaskbar=false;j.Show();ac(j);for(int i=0;i<30;i++){Application.DoEvents();System.Threading.Thread.Sleep(10);}using(var b=new Bitmap(j.Width,j.Height)){j.DrawToBitmap(b,new Rectangle(0,0,b.Width,b.Height));b.Save(a[3]+"\\"+nome+".png");}
+j.Pronto(true);j.Close();}};
+foto("1",j=>j.Aba(false));foto("2",j=>j.Aba(true));foto("3",j=>j.PerguntarSteam(true));foto("4",j=>{j.Aba(true);j.Trabalhando(true);});foto("5",j=>{j.Aba(false);j.Pronto(true);});foto("6",j=>{j.Aba(true);j.Pronto(true);});m.Host="26.1.2.3";m.Executar(true,false);foto("7",j=>j.Aba(false));hh.Instalar(raiz+"\\Jogos");foto("8",j=>{});foto("9",j=>j.PerguntarRemover());foto("10",j=>{j.Aba(false);j.Erro(true,new Aviso("A pasta D:\\Jogos\\RE-Nascido já tem outras coisas dentro e eu não vou mexer nela. Escolha outro lugar."));});
+{var im=Enumerable.Range(1,10).Select(i=>Image.FromFile(a[3]+"\\"+i+".png")).ToArray();int w=im[0].Width,h=im[0].Height;Console.WriteLine(w+"x"+h);using(var b=new Bitmap(w*2,h*5)){using(var g=Graphics.FromImage(b))for(int i=0;i<10;i++)g.DrawImage(im[i],new Rectangle(i%2*w,i/2*h,w,h));b.Save(a[3]+"\\todas.png");}}
+return ruim;}}

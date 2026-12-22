@@ -55,6 +55,7 @@ type Lobby struct {
 	FillWait     int
 	Bots         int
 	Sig          Signaling
+	PresenceFile string // "" = not kept
 
 	mu           sync.Mutex
 	conns        map[string]map[*Conn]bool
@@ -64,7 +65,11 @@ type Lobby struct {
 	queueChanged map[string]float64
 	nextOrder    int
 	hosts        map[string]string
-	hostsMu      sync.Mutex // separate from mu: HostFor is called back from signaling while mu is held
+	heard        map[string]time.Time // people seen since the start, and when last
+	dropped      map[string]bool      // lost while in a session
+	presence     map[string]Presence
+	done         chan struct{} // closed by Close
+	hostsMu      sync.Mutex    // separate from mu: HostFor is called back from signaling while mu is held
 }
 
 // New creates a lobby and starts its matcher.
@@ -79,6 +84,10 @@ func New(root string, matchPlayers, fillWait, bots int) *Lobby {
 		tickets:      map[string]*Ticket{},
 		queueChanged: map[string]float64{},
 		hosts:        map[string]string{},
+		heard:        map[string]time.Time{},
+		dropped:      map[string]bool{},
+		presence:     map[string]Presence{},
+		done:         make(chan struct{}),
 	}
 	go l.loop()
 	return l
@@ -86,11 +95,20 @@ func New(root string, matchPlayers, fillWait, bots int) *Lobby {
 
 // loop expires old tickets and sessions and runs the matcher four times a second.
 func (l *Lobby) loop() {
+	t := time.NewTicker(250 * time.Millisecond)
+	defer t.Stop()
 	for {
-		time.Sleep(250 * time.Millisecond)
-		l.tick()
+		select {
+		case <-l.done:
+			return
+		case <-t.C:
+			l.tick()
+		}
 	}
 }
+
+// Close stops the background loop.
+func (l *Lobby) Close() { close(l.done) }
 
 func (l *Lobby) tick() {
 	defer func() {
@@ -102,6 +120,9 @@ func (l *Lobby) tick() {
 	defer l.mu.Unlock()
 	l.sweep()
 	l.match()
+	if l.PresenceFile != "" && l.updatePresence(time.Now()) {
+		writePresence(l.PresenceFile, l.presence)
+	}
 }
 
 func clamp(v, lo, hi int) int { return min(hi, max(lo, v)) }

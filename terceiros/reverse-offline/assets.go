@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 )
 
-//go:embed config/templates config/bot_script.json
+//go:embed config/templates
 //go:embed data/nav/index.json data/nav/map_*.json
 //go:embed data/game/static_hello_ids.json data/game/loadouts.json
 //go:embed data/recordings/host_timer7_f2722fd2.log
