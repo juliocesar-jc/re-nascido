@@ -86,6 +86,23 @@ func openGame() (process, error) {
 	return nil, nil
 }
 
+// ProcessName reports whether pid is a running program called name (a stale pid may belong to something else).
+func ProcessName(pid int, name string) bool {
+	snap, err := syscall.CreateToolhelp32Snapshot(th32csSnapProcess, 0)
+	if err != nil {
+		return false
+	}
+	defer syscall.CloseHandle(snap)
+	var e syscall.ProcessEntry32
+	e.Size = uint32(unsafe.Sizeof(e))
+	for err = syscall.Process32First(snap, &e); err == nil; err = syscall.Process32Next(snap, &e) {
+		if int(e.ProcessID) == pid {
+			return strings.EqualFold(syscall.UTF16ToString(e.ExeFile[:]), name)
+		}
+	}
+	return false
+}
+
 // moduleBase is where Windows loaded Reverse.exe (it is ASLR-enabled).
 func moduleBase(pid int) uint64 {
 	snap, err := syscall.CreateToolhelp32Snapshot(th32csSnapModule|th32csSnapModule32, uint32(pid))

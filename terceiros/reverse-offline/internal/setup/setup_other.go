@@ -16,6 +16,8 @@ func steamDir() string {
 	return filepath.Join(h, ".local", "share", "Steam")
 }
 
+func steamAccount() uint32 { return 0 }
+
 func shortcutFiles() []string { return nil }
 
 func createShortcuts(exe, icon string) ([]string, error) {

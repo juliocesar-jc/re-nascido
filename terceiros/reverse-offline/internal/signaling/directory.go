@@ -79,6 +79,7 @@ func (a *Allocation) repNumber() int {
 
 // Directory implements lobby.Signaling.
 type Directory struct {
+	stop       func() // closes the sockets
 	mu         sync.Mutex
 	sessions   map[string]*Allocation
 	identities map[string]*Peer
@@ -283,3 +284,6 @@ func (d *Directory) lookup(identity string) *Peer {
 	}
 	return nil
 }
+
+// Close ends the signaling server; its ports are free when it returns.
+func (d *Directory) Close() { d.stop() }

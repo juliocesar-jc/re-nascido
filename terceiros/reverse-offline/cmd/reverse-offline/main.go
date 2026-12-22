@@ -9,6 +9,7 @@ package main
 import (
 	"bufio"
 	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"reverse-offline/internal/paths"
@@ -19,12 +20,9 @@ import (
 
 	assets "reverse-offline"
 
-	"reverse-offline/internal/bots"
 	"reverse-offline/internal/httpapi"
-	"reverse-offline/internal/lobby"
-	"reverse-offline/internal/logx"
 	"reverse-offline/internal/panel"
-	"reverse-offline/internal/signaling"
+	"reverse-offline/internal/server"
 	"reverse-offline/internal/tracker"
 )
 
@@ -96,8 +94,22 @@ func usage() {
                                                    one-click install: shortcuts, optional achievement blocker (Windows)
   reverse-offline uninstall [--game DIR]           undo setup
   reverse-offline serve [ports...] [--bots N] [--players N] [--fill-wait S] [--root DIR] [--tu PATCH|none]
+                         [--listen IP --friend IP...]  also accept these friends, on this PC's address IP
   reverse-offline tools ...                        developer tools (run without arguments for help)`)
 	os.Exit(2)
+}
+
+// listenAddr checks the address opened for friends: one specific IPv4 address of this PC, never "all networks".
+func listenAddr(a string) string {
+	ip := net.ParseIP(a).To4()
+	if ip == nil || ip.IsUnspecified() || ip.IsMulticast() {
+		fmt.Fprintf(os.Stderr, "%q is not a single IPv4 address\n", a)
+		os.Exit(2)
+	}
+	if ip.IsLoopback() {
+		return ""
+	}
+	return ip.String()
 }
 
 func main() {
@@ -143,6 +155,11 @@ func main() {
 			}
 			return
 		}
+	}
+	if !autoPlay && browser && panel.Running(port) {
+		// opened a second time: just show the panel that is already open
+		panel.OpenURL(fmt.Sprintf("http://127.0.0.1:%d/", port))
+		return
 	}
 	exe, _ := os.Executable()
 	root := findRoot()
@@ -225,6 +242,8 @@ func serve(args []string) {
 	root := findRoot()
 	nbots, players, fill := 0, 2, 15
 	var ports []int
+	listen, tu := "", httpapi.DefaultTU
+	friends := map[string]bool{}
 	for i := 0; i < len(args); i++ {
 		a := args[i]
 		val := func() string {
@@ -250,8 +269,16 @@ func serve(args []string) {
 			fill = num()
 		case "--root":
 			root = val()
+		case "--listen":
+			listen = listenAddr(val())
+		case "--friend":
+			ip := listenAddr(val())
+			if ip == "" {
+				usage()
+			}
+			friends[ip] = true
 		case "--tu":
-			tu := val()
+			tu = val()
 			if tu == "none" {
 				tu = ""
 			}
@@ -259,7 +286,6 @@ func serve(args []string) {
 				fmt.Fprintf(os.Stderr, "--tu: %q is not \"none\" or one of %v\n", tu, httpapi.PatchTypes)
 				os.Exit(2)
 			}
-			httpapi.TUVer = tu
 		default:
 			n, err := strconv.Atoi(a)
 			if err != nil {
@@ -271,24 +297,14 @@ func serve(args []string) {
 	if len(ports) == 0 {
 		ports = []int{5080}
 	}
+	if (listen != "") != (len(friends) > 0) {
+		fmt.Fprintln(os.Stderr, "--listen and --friend go together: the server only opens for people named one by one")
+		os.Exit(2)
+	}
 	unpack(root)
-	os.MkdirAll(paths.Root(root).Logs(), 0o755)
-	logx.Open(paths.Root(root).Logs())
-	lb := lobby.New(root, players, fill, nbots)
-	if lb.Bots > 0 {
-		logx.Log("lobby", "BOT MODE: %d bot player(s) will fill matches/lobbies (public match size %d)", lb.Bots, lb.MatchPlayers)
-	}
-	tr := tracker.Start(root)
-	handler := bots.NewHandler(root, lb.Nickname, tr.Latest)
-	dir, err := signaling.Start(root, 5070, lb.HostFor, handler)
-	if err != nil {
-		logx.Log("signaling", "DISABLED: cannot bind UDP port (%v)", err)
-	} else {
-		lb.Sig = dir
-	}
-	srv := &httpapi.Server{Root: root, Lobby: lb}
-	if _, err := srv.Listen(ports); err != nil {
-		logx.Log("main", "%v - exiting", err)
+	if _, err := server.Start(server.Options{Root: root, Ports: ports, Bots: nbots, Players: players, FillWait: fill, TU: tu,
+		Listen: listen, Friends: friends}); err != nil {
+		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 	select {}

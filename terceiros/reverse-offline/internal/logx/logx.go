@@ -14,20 +14,40 @@ import (
 var (
 	mu   sync.Mutex
 	file io.Writer
+	left int64     // bytes this run may still write
 	out  io.Writer = os.Stdout
 )
+
+const (
+	keepLog = 20 << 20  // a log bigger than this is put aside on the next start
+	maxLog  = 200 << 20 // most one run may write
+)
+
+// SetOutput sends the lines that would go to stdout to w instead.
+func SetOutput(w io.Writer) {
+	mu.Lock()
+	out = w
+	mu.Unlock()
+}
 
 // Open starts appending to <dir>/requests.log.
 func Open(dir string) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	f, err := os.OpenFile(filepath.Join(dir, "requests.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	name := filepath.Join(dir, "requests.log")
+	if st, err := os.Stat(name); err == nil && st.Size() > keepLog {
+		os.Rename(name, name+".1") // keep one old log
+	}
+	f, err := os.OpenFile(name, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
 	if err != nil {
 		return err
 	}
 	mu.Lock()
-	file = f
+	if c, ok := file.(io.Closer); ok {
+		c.Close()
+	}
+	file, left = f, maxLog
 	mu.Unlock()
 	return nil
 }
@@ -48,7 +68,20 @@ func Log(who, format string, args ...any) {
 	mu.Lock()
 	defer mu.Unlock()
 	if file != nil {
+		if left -= int64(b.Len()); left < 0 {
+			return // a player must not be able to fill the disk
+		}
 		io.WriteString(file, b.String())
 	}
 	io.WriteString(out, b.String())
+}
+
+// Close stops logging to the file (tests: Windows cannot delete an open file).
+func Close() {
+	mu.Lock()
+	defer mu.Unlock()
+	if c, ok := file.(io.Closer); ok {
+		c.Close()
+	}
+	file = nil
 }

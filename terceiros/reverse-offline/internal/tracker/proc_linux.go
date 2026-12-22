@@ -59,6 +59,9 @@ func openGame() (process, error) {
 	return nil, nil
 }
 
+// ProcessName is only checked on Windows.
+func ProcessName(pid int, name string) bool { return true }
+
 // moduleBase is the lowest mapping of Reverse.exe (Wine maps the image at its preferred base).
 func moduleBase(pid int) uint64 {
 	f, err := os.Open(fmt.Sprintf("/proc/%d/maps", pid))

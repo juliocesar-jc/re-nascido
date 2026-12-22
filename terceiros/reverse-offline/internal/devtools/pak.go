@@ -1,3 +1,5 @@
+//go:build devtools
+
 // Package devtools holds the offline developer tools (reverse-offline tools ...): the game archive reader,
 // collision path finder, navigation grid builder and type database reader. Players never need them; their
 // outputs live in data/.

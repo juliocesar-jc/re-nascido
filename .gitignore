@@ -1,0 +1,24 @@
+# compilador e arquivos temporários: cada PC tem o seu
+/ferramentas/go-*/
+/ferramentas/gocache/
+/ferramentas/gopath/
+/ferramentas/*.git/
+
+# resultado da montagem
+/prontos/
+*.exe
+*.zip
+
+# dados de quem usa: nunca entram no repositório
+conta-guardada/
+logs/
+players.json
+panel_settings.json
+presence.json
+trail.jsonl
+aviso.txt
+data00-1.bin
+localconfig.vdf*
+
+# binário pronto do projeto original, que não usamos
+steam_api64.dll

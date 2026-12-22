@@ -58,6 +58,8 @@ type botState struct {
 	slot          int
 	stageSeen     bool
 	timerSeen     bool
+	syncAt        map[string]time.Time // last time each round step was confirmed to the host (roundSync)
+	syncSerial    int
 	hostSD        *wire.StreamDecoder
 	accepted      map[string]bool
 	rpcDone       map[string]bool
@@ -98,7 +100,7 @@ type combat struct {
 
 func newBotState(bot, game uint32, slot int) *botState {
 	return &botState{ao: wire.NewAckOnly(bot, game), slot: slot, hostSD: wire.NewStreamDecoder(),
-		accepted: map[string]bool{}, rpcDone: map[string]bool{}, serial: 0x2ff,
+		accepted: map[string]bool{}, rpcDone: map[string]bool{}, syncAt: map[string]time.Time{}, serial: 0x2ff,
 		combat: combat{ammo: 50, spread: 8000, low: 39, r: 39, v94: 0x1f400027, reloadT0: -1}}
 }
 
@@ -366,6 +368,47 @@ func (h *Handler) matchLength(c *Ctx, st *botState, script map[string]any) {
 	send(0.5+want-defaultMatchSeconds, timerMsg(0x4c90fa8a, true, 0x2f4), "SwitchTimerMsg on")
 }
 
+// ---- round steps. The host clears one flag per player each time the round enters a step (countdown, start, main,
+// final, time's up, result) and only leaves the step once every player has confirmed it with RPCGameModeSysn
+// (e0c614c0, slot). In the main step this is what lets it send RPCGameModeToFinalState (f67ef985) near the end;
+// without it the round timer runs out and the round goes on forever. A real client confirms each step as it enters it.
+
+var roundSteps = []struct {
+	name string
+	pat  []byte
+}{
+	{"countdown over", []byte{0xce, 0x6e, 0x51, 0x8f, 0x98, 0xce, 0x48, 0xc1, 0x45, 0xa4}},
+	{"round running", timerOn},
+	{"final step", []byte{0xce, 0x6e, 0x51, 0x8f, 0x98, 0xce, 0xf6, 0x7e, 0xf9, 0x85}},
+	{"time's up", []byte{0xce, 0x77, 0xb8, 0x11, 0x50, 0xce, 0x94, 0xf6, 0x37, 0x4b}},
+	{"result step", []byte{0xce, 0x6e, 0x51, 0x8f, 0x98, 0xce, 0x56, 0xca, 0x99, 0xc3}},
+}
+
+// A confirmation that reaches the host just before it changes step is wiped with the old step's flags, so it is
+// repeated: the host only sets a flag, an extra one does no harm.
+var roundSyncDelays = []float64{0.3, 2, 6}
+
+const roundSyncRearm = 20 * time.Second // the host may repeat a step's message; a later round starts over
+
+func roundSyncMsg(slot, serial int) []byte {
+	m := append([]byte{0xdd, 0, 0, 0, 4}, msgpack.Marshal([]any{0, msgpack.Bin{1}, 4, serial, 0})...)
+	return append(m, 0xce, 0x6e, 0x51, 0x8f, 0x98, 0xce, 0xe0, 0xc6, 0x14, 0xc0, byte(slot))
+}
+
+func (h *Handler) roundSync(c *Ctx, st *botState, plain []byte) {
+	for _, step := range roundSteps {
+		if !bytes.Contains(plain, step.pat) || time.Since(st.syncAt[step.name]) < roundSyncRearm {
+			continue
+		}
+		st.syncAt[step.name] = time.Now()
+		h.log("hostbot", "bot %d: %s, confirming it to the host", c.BotNumber, step.name)
+		for _, d := range roundSyncDelays {
+			st.syncSerial = (st.syncSerial + 1) & 0xff
+			c.Schedule(d, h.sendReliable(c, st, roundSyncMsg(st.slot, 0x400+st.syncSerial), 0x31, "GameModeSysn"))
+		}
+	}
+}
+
 func (h *Handler) sendReliable(c *Ctx, st *botState, plain []byte, fl byte, what string) func() []byte {
 	return func() []byte {
 		d := plain
@@ -550,6 +593,7 @@ func (h *Handler) handleMsg(c *Ctx, st *botState, plain []byte, script map[strin
 		st.timerSeen = true
 		h.matchLength(c, st, script)
 	}
+	h.roundSync(c, st, plain)
 	// table-driven replies (loading phases, post-puppet messages, game-mode sync)
 	if rules, ok := script["rpc_replies"].(map[string]any); ok {
 		for _, pat := range h.ordered("rpc_replies", rules) {

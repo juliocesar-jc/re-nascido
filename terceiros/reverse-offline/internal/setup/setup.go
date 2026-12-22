@@ -17,6 +17,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"reverse-offline/scripts/steamblock"
@@ -24,7 +25,7 @@ import (
 
 const (
 	AppID        = "1236300"
-	ShortcutName = "Re-Verse Offline" // ':' is not allowed in file names
+	ShortcutName = "RE-Nascido" // ':' is not allowed in file names
 	gameExe      = "Reverse.exe"
 	defaultDir   = "Resident Evil ReVerse"
 	dllName      = "steam_api64.dll"
@@ -97,14 +98,14 @@ func gameIn(lib string) string {
 func GameDir() (string, error) {
 	steam := steamDir()
 	if steam == "" || !exists(steam) {
-		return "", errors.New("Steam was not found on this PC")
+		return "", errors.New("A Steam não foi encontrada neste PC.")
 	}
 	for _, lib := range libraries(steam) {
 		if g := gameIn(lib); g != "" {
 			return g, nil
 		}
 	}
-	return "", errors.New("Resident Evil Re:Verse is not installed in any Steam library")
+	return "", errors.New("O Resident Evil Re:Verse não está instalado em nenhuma biblioteca da Steam.")
 }
 
 // CheckGameDir validates a folder given by hand.
@@ -147,6 +148,9 @@ func hint(err error) error {
 // InstallBlocker puts the blocker in front of the game's steam_api64.dll, or updates/repairs it.
 // The game must not be running.
 func InstallBlocker(game string) (string, error) {
+	if len(steamblock.DLL) == 0 {
+		return "", errors.New("not included in this build (choose to allow achievements)")
+	}
 	dll, orig, marker := filepath.Join(game, dllName), filepath.Join(game, origName), filepath.Join(game, markerName)
 	cur, err := os.ReadFile(dll)
 	if err != nil {
@@ -290,7 +294,7 @@ func Install(exe, keepIn, game string, block, gameRunning bool) (lines []string,
 		}
 		lines = append(lines, "Achievements: allowed - blocker "+msg)
 	}
-	made, err := createShortcuts(exe, filepath.Join(game, gameExe))
+	made, err := createShortcuts(exe, exe)
 	if err != nil {
 		return lines, fmt.Errorf("shortcuts: %w", err)
 	}
@@ -345,3 +349,32 @@ func copyFile(src, dst string) error {
 
 // ServerArg is the game argument that points it at this server.
 func ServerArg(port int) string { return fmt.Sprintf("/Rebe/HjmUriStr:http://127.0.0.1:%d", port) }
+
+// SaveFile is the game's save of the account signed in to Steam (or of the only account that has one here).
+func SaveFile() (path string, account uint32, err error) {
+	users := filepath.Join(steamDir(), "userdata")
+	file := func(id string) string {
+		return filepath.Join(users, id, "1236300", "remote", "win64_save", "data00-1.bin")
+	}
+	if a := steamAccount(); a != 0 {
+		if f := file(strconv.FormatUint(uint64(a), 10)); exists(f) {
+			return f, a, nil
+		}
+		return "", 0, errors.New("esta conta da Steam ainda não tem progresso salvo no jogo; abra o jogo uma vez e tente de novo")
+	}
+	dirs, _ := os.ReadDir(users)
+	for _, d := range dirs {
+		id, e := strconv.ParseUint(d.Name(), 10, 32)
+		if e != nil || !exists(file(d.Name())) {
+			continue
+		}
+		if path != "" {
+			return "", 0, errors.New("há mais de uma conta da Steam com progresso neste PC; abra a Steam na conta certa e tente de novo")
+		}
+		path, account = file(d.Name()), uint32(id)
+	}
+	if path == "" {
+		return "", 0, errors.New("não achei progresso salvo do jogo neste PC; abra o jogo uma vez e tente de novo")
+	}
+	return path, account, nil
+}

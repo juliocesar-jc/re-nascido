@@ -58,6 +58,9 @@ func trunc(s string, n int) string {
 
 // Nickname is the display name: players.json by account or IP, else "Bot N" / "Player N".
 func (l *Lobby) Nickname(account string) string {
+	if IsNotice(account) {
+		return l.noticeName(account)
+	}
 	names := l.names()
 	if v, ok := names[account]; ok {
 		return trunc(fmt.Sprint(v), 31)

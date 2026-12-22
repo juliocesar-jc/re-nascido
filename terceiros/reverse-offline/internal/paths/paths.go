@@ -20,8 +20,12 @@ func (r Root) Path(rel string) string {
 	return r.j(filepath.FromSlash(rel))
 }
 
-func (r Root) BotScript() string     { return r.j("config", "bot_script.json") }
-func (r Root) Players() string       { return r.j("config", "players.json") }
+func (r Root) BotScript() string { return r.j("config", "bot_script.json") }
+func (r Root) Players() string   { return r.j("config", "players.json") }
+
+// Notice is the optional text shown to everyone who connects.
+func (r Root) Notice() string { return r.j("config", "aviso.txt") }
+
 func (r Root) PanelSettings() string { return r.j("config", "panel_settings.json") }
 func (r Root) Templates() string     { return r.j("config", "templates") }
 func (r Root) Responses() string     { return r.j("config", "responses") }
@@ -36,6 +40,9 @@ func (r Root) Game(name string) string {
 func (r Root) Trail() string { return r.j("data", "recordings", "trail.jsonl") }
 
 func (r Root) Logs(name ...string) string { return r.j(append([]string{"logs"}, name...)...) }
+
+// Presence is where the server writes who is connected while it is open to friends.
+func (r Root) Presence() string { return r.j("logs", "presence.json") }
 
 // Template is the bot script template of a panel mode ("host" or "joiner").
 func (r Root) Template(mode string) string {

@@ -1,0 +1,51 @@
+"UserLocalConfigStore"
+{
+	"Broadcast"
+	{
+		"Permissions"		"1"
+	}
+	"friends"
+	{
+		"PersonaName"		"Jogador de teste {com chaves} \"e aspas\""
+	}
+	"Software"
+	{
+		"Valve"
+		{
+			"Steam"
+			{
+				"SteamDefaultDialog"		"#app_store"
+				"apps"
+				{
+					"7"
+					{
+						"cloud"
+						{
+							"last_sync_state"		"synchronized"
+						}
+					}
+					"1236300"
+					{
+						"LastPlayed"		"1"
+						"Playtime"		"10"
+						"cloud"
+						{
+							"last_sync_state"		"synchronized"
+						}
+					}
+					"999"
+					{
+						"LaunchOptions"		"-novid"
+					}
+				}
+			}
+		}
+	}
+	"apps"
+	{
+		"1236300"
+		{
+			"OverlayAppEnable"		"1"
+		}
+	}
+}

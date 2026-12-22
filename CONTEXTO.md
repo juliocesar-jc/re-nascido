@@ -1,0 +1,60 @@
+# RE:NASCIDO: contexto do projeto
+
+Este arquivo reúne o contexto para quem nunca viu o projeto. O histórico completo está em `ANOTACOES.md`; onde os dois diferem, vale este.
+
+## O projeto
+O servidor oficial do Resident Evil Re:Verse (Steam 1236300, build 11027038) foi desligado. O RE:NASCIDO é um servidor local com painel, mais um mod visual e dois instaladores, para jogar contra bots ou com amigos pelo Radmin VPN. Quem criou é o autor (assina como o autor). O projeto foi passado a um amigo para continuar em outro PC.
+
+Responda em português do Brasil, em linguagem simples.
+
+## Como funciona
+- O jogo aceita outro servidor pela opção de inicialização da Steam: `/Rebe/HjmUriStr:http://<ip>:5080`. Nenhum arquivo original do jogo muda, e ele abre pela Steam normalmente.
+- `RE-Nascido.exe` é o painel (http://127.0.0.1:5090) com o servidor dentro (TCP 5080 e UDP 5070). Fechar o painel fecha o servidor.
+- Modo bots: escuta só em 127.0.0.1. Modo amigos: escuta também no IP do Radmin, só para os IPs da lista, com regras temporárias no Firewall do Windows (pede administrador e abre uma janela visível).
+- Mod visual: um arquivo novo, `re_chunk_000.pak.patch_001.pak`, ao lado do original.
+
+## Onde está cada coisa
+- `terceiros/reverse-offline`: servidor e painel, em Go. Base: https://github.com/Ryan6795/reverse-offline, commit 675d4a0, MIT. O primeiro commit deste repositório é essa base (sem a DLL pronta); o segundo traz as nossas mudanças, então `git diff` entre os dois mostra o que é nosso.
+  - `internal/panel/page.html`: a interface inteira, embutida no exe. `panel.go`: ações. `online.go` e `elevate_windows.go`: modo amigos e firewall. `conta.go`: "Conta no máximo".
+  - `internal/server`: liga e desliga o servidor. `internal/httpapi`: login e API, com controle de acesso (`access.go`) e registro sem segredos (`privacy.go`). `internal/lobby`: salas. `internal/signaling`: UDP/DTLS. `internal/bots` e `internal/brain`: bots. `internal/save`: formato do save.
+  - `docs/`: protocolo e engenharia reversa, do autor original.
+- `instalador-amigos/codigo`: `Mod.cs` (o que muda no PC), `Host.cs` (hospedar), `Janela.cs` (aparência), `montar.ps1`, `teste/`. `logo.pak` é o mod visual pronto.
+- `mod-visual/fonte/montar.js`: refaz o `logo.pak`: `node montar.js <re_chunk_000.pak do jogo> <../../logo/RE-NASCIDO-logo-branca.png> <saida.pak>`. Só lê o arquivo do jogo.
+- `ferramentas/gerar-icone.js <ico> <syso>`: refaz `cmd/reverse-offline/icone_windows_amd64.syso`.
+- `banner/`: O autor ainda não escolheu entre o `verde` e o `vermelho`. Os outros dois são uma versão desenhada anterior.
+
+## Compilar e testar
+- Tudo de uma vez: `powershell -ExecutionPolicy Bypass -File montar-tudo.ps1` (precisa do Go, ver `LEIA-ME.md`). Resultado em `prontos/`.
+- Só o servidor, no Git Bash: `. ferramentas/go-env.sh; cd terceiros/reverse-offline; go vet ./... && go test -count=1 ./internal/... && go build -trimpath -o RE-Nascido.exe ./cmd/reverse-offline`
+- Testar o painel sem mexer no que a pessoa usa: copie o exe e `config/templates` para uma pasta vazia e rode `RE-Nascido.exe --port 5191 --no-browser`.
+- Teste opcional com um save de verdade: use uma cópia e a variável `RENASCIDO_SAVE=<cópia>`.
+- `serve --listen` e o modo amigos fazem o Windows mostrar avisos: avise a pessoa antes.
+- Compilar com `-buildvcs=false` (os scripts já usam) dá o mesmo exe em qualquer PC com o mesmo Go.
+
+## Decisões do autor
+- Nome RE:Nascido em tudo que aparece. Estilo Resident Evil, escuro, vermelho da logo. Sem crédito pessoal no mod.
+- Abrir o atalho abre só o painel; o jogo só abre no botão. Dois botões vermelhos: "Jogar com bots" e "Jogar com amigos".
+- A aba da lista se chama Jogadores e não tem botão de jogar.
+- Nada de .bat para mandar aos amigos: instalador com janela e logo.
+- Instalador sem o IP de ninguém: a pessoa digita o IP do host. Dois pacotes: "Instalar Mod" (só jogar, sem o servidor) e "Hospedar".
+- Segurança muito rigorosa. Código de terceiros é lido antes de rodar, e o resultado é contado à pessoa. Não usar binários prontos.
+
+## Limites combinados
+- Não simular a posse de DLC. O Passe Premium e os 8 pacotes de visuais (`DLC_00_Pass`, `DLC_01` a `DLC_08_Skin`) são conferidos na Steam pelo jogo, por isso não há botão para eles.
+- A Steam e a verificação de posse continuam funcionando normalmente. Guardar cópia de qualquer arquivo original antes de alterar.
+- Instalador: sem administrador, sem baixar nada, pergunta antes de fechar a Steam, código legível dentro do zip.
+- Antivírus: nunca pedir para liberar, criar exceção ou restaurar da quarentena. Se acusar, parar, avisar e corrigir o que o programa faz. Em 21/12/2026 o Defender acusou uma versão antiga (`Behavior:Win32/DefenseEvasion.A!ml`); o servidor em processo separado e o PowerShell oculto saíram por causa disso.
+- Não colocar no repositório nem nos zips: IPs, listas de jogadores, saves, registros, caminhos com nome de usuário.
+
+## O que já funcionou no jogo
+Login, partida com bots, partida com um amigo pelo Radmin (cerca de 1 minuto, em 21/12/2026) e a logo na tela inicial.
+
+## O que falta conferir no jogo
+- Partida de 5 minutos com bots até o fim, depois da correção em `internal/bots/hostbot.go` (`roundSync`).
+- Modo amigos com a janela nova do firewall.
+- "Conta no máximo" dentro do jogo. Só foi testado em cópias do save. Pode liberar duas conquistas.
+- Visual do carregamento, do resultado e as mensagens (versão 4 do mod).
+- Os instaladores no PC de outra pessoa.
+
+## Ideias guardadas
+Diagnóstico em português no painel e perfis de partida. Aviso na tela de quem conecta, só pelo servidor: o primeiro teste não deu certo (ver `ANOTACOES.md`), e a função está desligada.

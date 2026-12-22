@@ -113,6 +113,7 @@ type Tracker struct {
 	root   string
 	latest atomic.Pointer[bots.Positions]
 	at     atomic.Int64
+	done   chan struct{}
 }
 
 // Latest returns the newest snapshot (nil if none in the last 3 s).
@@ -125,9 +126,22 @@ func (t *Tracker) Latest() *bots.Positions {
 
 // Start runs the tracker in the background; it waits for the game and follows restarts.
 func Start(root string) *Tracker {
-	t := &Tracker{root: root}
+	t := &Tracker{root: root, done: make(chan struct{})}
 	go t.run()
 	return t
+}
+
+// Stop ends the tracker.
+func (t *Tracker) Stop() { close(t.done) }
+
+// wait pauses for d; false = the tracker was stopped.
+func (t *Tracker) wait(d time.Duration) bool {
+	select {
+	case <-t.done:
+		return false
+	case <-time.After(d):
+		return true
+	}
 }
 
 func logf(f string, a ...any) { logx.Log("tracker", f, a...) }
@@ -137,7 +151,9 @@ func (t *Tracker) run() {
 	for {
 		p, err := openGame()
 		if err != nil || p == nil {
-			time.Sleep(2 * time.Second)
+			if !t.wait(2 * time.Second) {
+				return
+			}
 			continue
 		}
 		m := &mem{p: p, base: p.Base()}
@@ -181,7 +197,10 @@ func (t *Tracker) run() {
 					}
 				}
 			}
-			time.Sleep(100 * time.Millisecond)
+			if !t.wait(100 * time.Millisecond) {
+				p.Close()
+				return
+			}
 		}
 		p.Close()
 		logf("game exited; waiting for it to start again")

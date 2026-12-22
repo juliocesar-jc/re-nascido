@@ -122,6 +122,14 @@ var (
 	goals  = map[*Brain][2]float64{}
 )
 
+// Reset forgets the bots of an earlier server run.
+func Reset() {
+	teamMu.Lock()
+	clear(team)
+	clear(goals)
+	teamMu.Unlock()
+}
+
 type teamEntry struct {
 	x, y, z, t float64
 }
