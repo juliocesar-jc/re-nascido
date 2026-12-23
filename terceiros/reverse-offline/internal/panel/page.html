@@ -238,6 +238,7 @@ async function copiar(b,t){try{await navigator.clipboard.writeText(t);}catch(e){
 let amigosVistos=null;
 function amigo(f){if($('lista-amigos').children.length>=5)return;
  const ip=el('input',{type:'text',className:'fi',maxLength:15,placeholder:'IP do Radmin (26.x.x.x)',value:f?f.ip:''}), n=el('input',{type:'text',className:'fn',maxLength:16,placeholder:'Nome no jogo',value:f?f.name:''});
+ ip.onpaste=e=>{const m=e.clipboardData.getData('text').match(/(?<![\d.])26(\.\d{1,3}){3}(?![\d.]*\d)/); if(m){e.preventDefault(); ip.value=m[0]; dirty=true; labels();}};
  ip.setAttribute('aria-label','IP do Radmin do jogador'); n.setAttribute('aria-label','Nome do jogador');
  const x=el('button',{textContent:'Remover'}), linha=el('div',{className:'bot amigo'},ip,n,x); x.setAttribute('aria-label','Remover '+(f&&f.name||'jogador'));
  x.onclick=()=>{linha.remove(); if(!$('lista-amigos').children.length)amigo(); $('b-mais').hidden=false; if(f||ip.value||n.value){dirty=true;labels();}};
