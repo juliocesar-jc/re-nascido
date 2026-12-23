@@ -12,6 +12,8 @@ try {
     "/resource:$srv\config\templates\host.json,host.json" "/resource:$srv\config\templates\bot-hosts.json,bot-hosts.json" "/resource:$raiz\logo\RE-NASCIDO.ico,icone.ico" `
     /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll "/out:$t\teste.exe" "$aqui\Teste.cs" "$codigo\Mod.cs" "$codigo\Host.cs" "$codigo\Janela.cs"
   if ($LASTEXITCODE) { throw 'O teste não compilou.' }
-  & "$t\teste.exe" "$t\pastas" "$aqui\exemplo.vdf" "$pasta\logo.pak" $t $Programa
+  $de = New-Object IO.Compression.GZipStream ([IO.File]::OpenRead("$pasta\logo.pak.gz")), ([IO.Compression.CompressionMode]::Decompress)
+  $para = [IO.File]::Create("$t\logo.pak"); $de.CopyTo($para); $para.Dispose(); $de.Dispose()
+  & "$t\teste.exe" "$t\pastas" "$aqui\exemplo.vdf" "$t\logo.pak" $t $Programa
   if ($LASTEXITCODE) { throw 'Algum teste do instalador falhou.' }
 } finally { Remove-Item $t -Recurse -Force -ErrorAction SilentlyContinue }
