@@ -52,7 +52,12 @@ else{}
 if(a.Length>5){Directory.CreateDirectory(a[5]);foreach(var d in Directory.GetDirectories(p,"*",SearchOption.AllDirectories))Directory.CreateDirectory(d.Replace(p,a[5]));foreach(var y in Directory.GetFiles(p,"*",SearchOption.AllDirectories))File.Copy(y,y.Replace(p,a[5]),true);}
 h.Remover();C(!Directory.Exists(p),"pasta vazia some");
 h.Instalar(b);Directory.CreateDirectory(p+"\\conta-guardada\\1");File.WriteAllText(p+"\\conta-guardada\\1\\original.bin","x");h.Remover();C(File.Exists(p+"\\conta-guardada\\1\\original.bin")&&Directory.GetFileSystemEntries(p).Length==1,"progresso guardado fica");C(Erro(()=>h.Instalar(b))==null&&File.Exists(p+"\\conta-guardada\\1\\original.bin"),"instala de novo com progresso guardado");h.Remover();Directory.Delete(p,true);
-var g=new FalsoHost{Mesa=h.Mesa};string bl=Environment.GetFolderPath(Environment.SpecialFolder.Windows)+"\\System32";C(Erro(()=>g.Instalar(bl))!=null&&g.Reg==null,"pasta protegida");}
+var g=new FalsoHost{Mesa=h.Mesa};string bl=raiz+"\\bloqueada";Directory.CreateDirectory(bl);
+// pasta com gravação negada: vale também para administrador, e não encosta nas pastas do Windows
+var quem=System.Security.Principal.WindowsIdentity.GetCurrent().User;var nega=new System.Security.AccessControl.FileSystemAccessRule(quem,System.Security.AccessControl.FileSystemRights.Write,System.Security.AccessControl.InheritanceFlags.ContainerInherit|System.Security.AccessControl.InheritanceFlags.ObjectInherit,System.Security.AccessControl.PropagationFlags.None,System.Security.AccessControl.AccessControlType.Deny);
+var acl=Directory.GetAccessControl(bl);acl.AddAccessRule(nega);Directory.SetAccessControl(bl,acl);
+try{var er=Erro(()=>g.Instalar(bl));C(er!=null&&er.Contains("gravar")&&g.Reg==null&&Directory.GetFileSystemEntries(bl).Length==0,"pasta protegida");}
+finally{acl.RemoveAccessRule(nega);Directory.SetAccessControl(bl,acl);}}
 Console.WriteLine(ok+" certos, "+ruim+" errados");
 Application.EnableVisualStyles();var m=Nova(real);var hh=new FalsoHost{Mesa=raiz+"\\m2"};Directory.CreateDirectory(hh.Mesa+"\\menu");
 Action<string,Action<Janela>> foto=(nome,ac)=>{using(var j=new Janela(m,hh)){j.StartPosition=FormStartPosition.Manual;j.Location=new Point(-5000,-5000);j.ShowInTaskbar=false;j.Show();ac(j);for(int i=0;i<30;i++){Application.DoEvents();System.Threading.Thread.Sleep(10);}using(var b=new Bitmap(j.Width,j.Height)){j.DrawToBitmap(b,new Rectangle(0,0,b.Width,b.Height));b.Save(a[3]+"\\"+nome+".png");}
