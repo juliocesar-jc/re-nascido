@@ -6,8 +6,8 @@ package httpapi
 import (
 	"bufio"
 	"crypto/md5"
+	"crypto/rand"
 	"crypto/sha1"
-	"crypto/sha256"
 	"crypto/tls"
 	"encoding/base64"
 	"encoding/binary"
@@ -33,10 +33,16 @@ import (
 
 const app = "RVS-B-WW"
 
-var sessionKey = func() string {
-	h := sha256.Sum256([]byte("rebe-mock-session"))
-	return strings.ToUpper(hex.EncodeToString(h[:]))
-}()
+// randomHex is n random bytes as text.
+func randomHex(n int) string {
+	b := make([]byte, n)
+	rand.Read(b) // never fails: it ends the program instead
+	return hex.EncodeToString(b)
+}
+
+// sessionKey and gcpToken only fill fields the game expects; new ones are drawn each time the program opens. They
+// open nothing: who may connect is decided by address (see access.go).
+var sessionKey, gcpToken = strings.ToUpper(randomHex(32)), randomHex(16)
 
 // TUVer is the title update the server reports ("TUVer" in custom_property), one of PatchTypes; "" = not sent.
 // The game takes its current patch from it (ExtraContentsManager.CurrentPatchType) and every character carries
@@ -124,8 +130,7 @@ func (s *Server) bases(r *http.Request) (string, string) {
 func makeToken(t int64) string {
 	p, _ := json.Marshal(map[string]any{"iat": t, "exp": t + 7*86400, "linked": true})
 	enc := strings.TrimRight(base64.StdEncoding.EncodeToString(p), "=")
-	h := md5.Sum([]byte(strconv.FormatInt(t, 10)))
-	return "header." + enc + "." + hex.EncodeToString(h[:])
+	return "header." + enc + "." + randomHex(16)
 }
 
 func (s *Server) respond(r *http.Request, body []byte) reply {
@@ -205,7 +210,7 @@ func (s *Server) respond(r *http.Request, body []byte) reply {
 			"authsessionParameter":           map[string]any{"gameServiceActivatedAfterOpenTime": 1},
 			"services":                       svc})
 	case strings.HasPrefix(p, "/v1/steam-steam/sign/") || strings.HasPrefix(p, "/v1/refresh/") || trim == "/v1/token/refresh":
-		return ok(map[string]any{"rebe_token": makeToken(t), "gcp_token": "local-rebe-token", "gcp_token_expire": t + 7*86400})
+		return ok(map[string]any{"rebe_token": makeToken(t), "gcp_token": gcpToken, "gcp_token_expire": t + 7*86400})
 	case strings.HasPrefix(p, "/v1/open/"):
 		return ok(map[string]any{"expires_at": t + 86400, "session_key": sessionKey})
 	case strings.HasPrefix(p, "/v1/verify/"):
