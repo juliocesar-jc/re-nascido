@@ -3,7 +3,7 @@
 Este arquivo reúne o contexto para quem nunca viu o projeto. O histórico completo está em `ANOTACOES.md`; onde os dois diferem, vale este.
 
 ## O projeto
-O servidor oficial do Resident Evil Re:Verse (Steam 1236300, build 11027038) foi desligado. O RE:NASCIDO é um servidor local com painel, mais um mod visual e dois instaladores, para jogar contra bots ou com amigos pelo Radmin VPN. Quem criou é o autor (assina como o autor). O projeto foi passado a um amigo para continuar em outro PC.
+O servidor oficial do Resident Evil Re:Verse (Steam 1236300, build 11027038) foi desligado. O RE:NASCIDO é um servidor local com painel, mais um mod visual e dois instaladores, para jogar contra bots ou com amigos pelo Radmin VPN. É um projeto de fã, mantido pela equipe do RE:NASCIDO.
 
 Responda em português do Brasil, em linguagem simples.
 
@@ -18,31 +18,33 @@ Responda em português do Brasil, em linguagem simples.
   - `internal/panel/page.html`: a interface inteira, embutida no exe. `panel.go`: ações. `online.go` e `elevate_windows.go`: modo amigos e firewall. `conta.go`: "Conta no máximo".
   - `internal/server`: liga e desliga o servidor. `internal/httpapi`: login e API, com controle de acesso (`access.go`) e registro sem segredos (`privacy.go`). `internal/lobby`: salas. `internal/signaling`: UDP/DTLS. `internal/bots` e `internal/brain`: bots. `internal/save`: formato do save.
   - `docs/`: protocolo e engenharia reversa, do autor original.
-- `instalador-amigos/codigo`: `Mod.cs` (o que muda no PC), `Host.cs` (hospedar), `Janela.cs` (aparência), `montar.ps1`, `teste/`. `logo.pak` é o mod visual pronto.
-- `mod-visual/fonte/montar.js`: refaz o `logo.pak`: `node montar.js <re_chunk_000.pak do jogo> <../../logo/RE-NASCIDO-logo-branca.png> <saida.pak>`. Só lê o arquivo do jogo.
+- `instalador-amigos/codigo`: `Mod.cs` (o que muda no PC), `Host.cs` (hospedar), `Janela.cs` (aparência), `montar.ps1`, `teste/`. `logo.pak.gz` é o mod visual pronto, compactado com gzip.
+- `mod-visual/fonte/montar.js`: refaz o `logo.pak` (depois compacte em `logo.pak.gz`): `node montar.js <re_chunk_000.pak do jogo> <../../logo/RE-NASCIDO-logo-branca.png> <saida.pak>`. Só lê o arquivo do jogo.
+- `ferramentas/gerar-marca.ps1`: refaz todos os ícones a partir da logo do jogo, `logo/RE-NASCIDO-logo-branca.png`. É a única logo do projeto; não crie outra versão dela.
 - `ferramentas/gerar-icone.js <ico> <syso>`: refaz `cmd/reverse-offline/icone_windows_amd64.syso`.
-- `banner/`: O autor ainda não escolheu entre o `verde` e o `vermelho`. Os outros dois são uma versão desenhada anterior.
+- `banner/`: a equipe ainda não escolheu entre o `verde` e o `vermelho`. Os outros dois são uma versão desenhada anterior.
 
 ## Compilar e testar
-- Tudo de uma vez: `powershell -ExecutionPolicy Bypass -File montar-tudo.ps1` (precisa do Go, ver `LEIA-ME.md`). Resultado em `prontos/`.
+- Tudo de uma vez: `powershell -ExecutionPolicy Bypass -File montar-tudo.ps1` (precisa do Go, ver `README.md`). Resultado em `prontos/`.
 - Só o servidor, no Git Bash: `. ferramentas/go-env.sh; cd terceiros/reverse-offline; go vet ./... && go test -count=1 ./internal/... && go build -trimpath -o RE-Nascido.exe ./cmd/reverse-offline`
 - Testar o painel sem mexer no que a pessoa usa: copie o exe e `config/templates` para uma pasta vazia e rode `RE-Nascido.exe --port 5191 --no-browser`.
 - Teste opcional com um save de verdade: use uma cópia e a variável `RENASCIDO_SAVE=<cópia>`.
 - `serve --listen` e o modo amigos fazem o Windows mostrar avisos: avise a pessoa antes.
 - Compilar com `-buildvcs=false` (os scripts já usam) dá o mesmo exe em qualquer PC com o mesmo Go.
 
-## Decisões do autor
-- Nome RE:Nascido em tudo que aparece. Estilo Resident Evil, escuro, vermelho da logo. Sem crédito pessoal no mod.
+## Decisões da equipe
+- Nome RE:Nascido em tudo que aparece. Estilo Resident Evil, escuro, vermelho da logo. Sem nome de pessoa no mod, nos programas nem nos documentos.
 - Abrir o atalho abre só o painel; o jogo só abre no botão. Dois botões vermelhos: "Jogar com bots" e "Jogar com amigos".
 - A aba da lista se chama Jogadores e não tem botão de jogar.
 - Nada de .bat para mandar aos amigos: instalador com janela e logo.
-- Instalador sem o IP de ninguém: a pessoa digita o IP do host. Dois pacotes: "Instalar Mod" (só jogar, sem o servidor) e "Hospedar".
+- Instalador sem o IP de ninguém: a pessoa cola o IP do host. Uma pasta só, `Instalar RE-NASCIDO`, com "Instalar Mod" (só jogar, sem o servidor), "Hospedar" e um `readme.txt` com os passos mínimos.
+- Quem vai jogar usa o Re:Verse instalado pela Steam. Não adaptar os instaladores para cópias crackeadas nem distribuir arquivos do jogo.
 - Segurança muito rigorosa. Código de terceiros é lido antes de rodar, e o resultado é contado à pessoa. Não usar binários prontos.
 
 ## Limites combinados
 - Não simular a posse de DLC. O Passe Premium e os 8 pacotes de visuais (`DLC_00_Pass`, `DLC_01` a `DLC_08_Skin`) são conferidos na Steam pelo jogo, por isso não há botão para eles.
 - A Steam e a verificação de posse continuam funcionando normalmente. Guardar cópia de qualquer arquivo original antes de alterar.
-- Instalador: sem administrador, sem baixar nada, pergunta antes de fechar a Steam, código legível dentro do zip.
+- Instalador: sem administrador, sem baixar nada, pergunta antes de fechar a Steam, código legível no repositório.
 - Antivírus: nunca pedir para liberar, criar exceção ou restaurar da quarentena. Se acusar, parar, avisar e corrigir o que o programa faz. Em 21/12/2026 o Defender acusou uma versão antiga (`Behavior:Win32/DefenseEvasion.A!ml`); o servidor em processo separado e o PowerShell oculto saíram por causa disso.
 - Não colocar no repositório nem nos zips: IPs, listas de jogadores, saves, registros, caminhos com nome de usuário.
 

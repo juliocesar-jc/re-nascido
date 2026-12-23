@@ -9,13 +9,12 @@ $g = [Drawing.Image]::FromFile("$pasta\..\logo\RE-NASCIDO-logo-branca.png")
 $b = New-Object Drawing.Bitmap 1100, ([int](1100 * $g.Height / $g.Width))
 $d = [Drawing.Graphics]::FromImage($b); $d.InterpolationMode = 'HighQualityBicubic'; $d.PixelOffsetMode = 'HighQuality'
 $d.DrawImage($g, 0, 0, $b.Width, $b.Height); $b.Save("$tmp\logo.png"); $d.Dispose(); $b.Dispose(); $g.Dispose()
-# visual do jogo e programa do servidor, compactados
+# visual do jogo (já guardado compactado) e programa do servidor, compactado aqui
+Copy-Item "$pasta\logo.pak.gz" "$tmp\visual.gz" -Force
 $srv = "$pasta\..\terceiros\reverse-offline"; if (-not $Programa) { $Programa = "$srv\RE-Nascido.exe" }
-foreach ($x in @(@("$pasta\logo.pak", 'visual.gz'), @($Programa, 'servidor.gz'))) {
-  $de = [IO.File]::OpenRead($x[0]); $para = [IO.File]::Create("$tmp\" + $x[1])
-  $z = New-Object IO.Compression.GZipStream $para, ([IO.Compression.CompressionLevel]::Optimal)
-  $de.CopyTo($z); $z.Dispose(); $para.Dispose(); $de.Dispose()
-}
+$de = [IO.File]::OpenRead($Programa); $para = [IO.File]::Create("$tmp\servidor.gz")
+$z = New-Object IO.Compression.GZipStream $para, ([IO.Compression.CompressionLevel]::Optimal)
+$de.CopyTo($z); $z.Dispose(); $para.Dispose(); $de.Dispose()
 $comum = @('/nologo', '/target:winexe', '/platform:anycpu', '/optimize+', '/utf8output', '/codepage:65001', '/warnaserror+',
   "/win32icon:$pasta\..\logo\RE-NASCIDO.ico", "/win32manifest:$aqui\programa.manifest",
   "/resource:$tmp\visual.gz,visual.gz", "/resource:$tmp\logo.png,logo.png", "/resource:$pasta\..\logo\RE-NASCIDO.ico,icone.ico",

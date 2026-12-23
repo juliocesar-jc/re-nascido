@@ -9,6 +9,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Net;
+using System.Net.NetworkInformation;
 using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -20,7 +21,7 @@ class Aviso : Exception { public Aviso(string texto) : base(texto) { } }
 
 class Mod
 {
-    public const string Versao = "6";
+    public const string Versao = "7";
     const string Jogo = "1236300";                            // número do Re:Verse na Steam
     const string Opcao = "/Rebe/HjmUriStr:";                  // opção do próprio jogo que diz qual servidor usar
     public const string Pacote = "re_chunk_000.pak.patch_001.pak"; // imagens e textos novos, com o nome que o jogo procura
@@ -221,6 +222,13 @@ class Mod
     // Acha o IP no meio de um texto colado, como o convite inteiro.
     public static string AcharHost(string texto) { return Conferir(Regex.Match(texto, @"(?<![\d.])" + FormaIp + @"(?![\d.]*\d)")); }
 
+    // O mesmo, para o que a pessoa já tinha copiado. O IP dela não serve: é o que ela copiou para mandar ao host.
+    public static string HostColado(string texto, string meu)
+    {
+        string achado = AcharHost(texto ?? "");
+        return achado == null || achado.StartsWith("127.") || achado.Split(':')[0] == meu ? null : achado;
+    }
+
     string Servidor()
     {
         string host = HostCerto(Host);
@@ -233,6 +241,19 @@ class Mod
     protected virtual IEnumerable<string> MeusIps()
     {
         try { return Dns.GetHostAddresses(Dns.GetHostName()).Select(a => a.ToString()).ToList(); } catch { return new string[0]; }
+    }
+    // O IP deste PC na rede do Radmin, para a janela mostrar. Vazio se o Radmin não estiver ligado. Só olha.
+    public virtual string MeuRadmin()
+    {
+        try
+        {
+            foreach (NetworkInterface i in NetworkInterface.GetAllNetworkInterfaces())
+                if (i.OperationalStatus == OperationalStatus.Up && (i.Name + i.Description).IndexOf("radmin", StringComparison.OrdinalIgnoreCase) >= 0)
+                    foreach (UnicastIPAddressInformation a in i.GetIPProperties().UnicastAddresses)
+                        if (HostCerto(a.Address.ToString()) != null) return a.Address.ToString();
+        }
+        catch { }
+        return "";
     }
     // O host que já está gravado na Steam, para a janela mostrar. Vazio se não houver. Só olha.
     public string HostAtual()
@@ -271,6 +292,7 @@ class Mod
     }
 
     // ---------- O que a janela usa ----------
+    public static void AbrirJogo() { Process.Start("steam://rungameid/" + Jogo); } // o mesmo que clicar em Jogar
     // Diz se alguma parte do mod já está neste PC. Só olha, não muda nada.
     public bool Instalado()
     {

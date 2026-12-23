@@ -1,6 +1,6 @@
 # RE:Nascido: RE:Verse em servidor local
 
-Diário do projeto, em ordem. Alguns arquivos e caminhos citados nas partes antigas não existem mais; o estado atual está em `CONTEXTO.md` e `LEIA-ME.md`.
+Diário do projeto, em ordem. Alguns arquivos e caminhos citados nas partes antigas não existem mais; o estado atual está em `CONTEXTO.md` e `README.md`.
 
 ## O que foi descoberto (21/12/2026)
 - O aviso "Service for this title has ended" vem de um arquivo que a Capcom ainda publica:
@@ -31,7 +31,7 @@ Diário do projeto, em ordem. Alguns arquivos e caminhos citados nas partes anti
 - Com bots ligados, cada pessoa cai numa partida separada na busca pública. Para jogar com amigos: 0 bots ou sala privada.
 
 ## Interface RE:Nascido (21/12/2026)
-- Abrir pelo atalho `RE-Nascido` ou por `Abrir RE-Nascido.bat`: os dois abrem só o painel, e o botão Jogar liga o servidor e abre o jogo (pedido do autor). O programa é `RE-Nascido.exe`.
+- Abrir pelo atalho `RE-Nascido` ou por `Abrir RE-Nascido.bat`: os dois abrem só o painel, e o botão Jogar liga o servidor e abre o jogo (pedido da equipe). O programa é `RE-Nascido.exe`.
 - O painel é um arquivo só: `internal/panel/page.html`. Ele fica dentro do .exe, então mudou, precisa compilar.
 - Estilo Resident Evil, sempre escuro, com o vermelho da logo. Linha do topo: vermelha e reta com o servidor desligado, verde e batendo com ele ligado.
 - Ícone: `logo/RE-NASCIDO.ico` vira `cmd/reverse-offline/icone_windows_amd64.syso` com `node ferramentas/gerar-icone.js <ico> <syso>`, e o build embute sozinho.
@@ -46,8 +46,8 @@ Diário do projeto, em ordem. Alguns arquivos e caminhos citados nas partes anti
   Duas liberam TCP 5080 e UDP 5070 só para os amigos; duas bloqueiam o resto na rede do Radmin. Também apaga a permissão ampla criada pelo aviso do Windows.
 - Todo o Radmin é uma rede só (26.0.0.0/8), então filtrar por "sub-rede" não protege: precisa ser por IP.
 - Corrigido: um jogador mal-intencionado travava o servidor com um fragmento vazio (teste em `internal/signaling/session_test.go`).
-- O amigo só usa a opção de inicialização da Steam com o IP do Radmin do autor. Não recebe nenhum arquivo.
-- Testar `serve --listen` à mão faz o Windows mostrar o aviso do firewall para o autor: avisar antes.
+- O amigo só usa a opção de inicialização da Steam com o IP do Radmin da equipe. Não recebe nenhum arquivo.
+- Testar `serve --listen` à mão faz o Windows mostrar o aviso do firewall para a equipe: avisar antes.
 
 - Painel: "Jogar com amigos" abre o servidor e o jogo; "Copiar convite" monta o texto com o IP atual do Radmin.
 - "Quem está aqui": o servidor grava `logs/presence.json` (`internal/lobby/presence.go`) e o painel lê. "Sem resposta" é só aviso, ninguém é removido por isso.
@@ -59,7 +59,7 @@ Diário do projeto, em ordem. Alguns arquivos e caminhos citados nas partes anti
 
 ## O que falta
 - Conferir com o amigo o "Jogar com amigos" em um clique e a lista "Quem está aqui" em uma partida real.
-- Ideias do autor deixadas para depois: diagnóstico em português e perfis de partida.
+- Ideias da equipe deixadas para depois: diagnóstico em português e perfis de partida.
 
 ## Projetos da comunidade
 - https://github.com/Ryan6795/reverse-offline (Go, MIT): partidas, salas, bots, LAN/VPN. Criado em 17/12/2026;
@@ -78,11 +78,11 @@ O `servidor.js` (nosso primeiro servidor, só login, não é mais usado pelo ata
 
 ### Resultado do teste (21/12/2026, 19:39) e busca por anúncios
 
-- O autor testou: não deu certo. O jogo pediu a lista e recebeu os 2 pedidos e os 2 convites, consultou a presença dos remetentes, mas não pediu os nomes nem reagiu ao aviso ao vivo. O login e a partida com bot funcionaram com o aviso ligado.
+- A equipe testou: não deu certo. O jogo pediu a lista e recebeu os 2 pedidos e os 2 convites, consultou a presença dos remetentes, mas não pediu os nomes nem reagiu ao aviso ao vivo. O login e a partida com bot funcionaram com o aviso ligado.
 - Erro provável nosso: `messageType` ia só dentro de `data.data`; pelos textos do executável o jogo lê em `data`. Corrigido, não testado no jogo. O aviso está DESLIGADO (`config/aviso.txt` apagado).
 - Anúncios da época oficial: janela "Novidades da atualização" (`Msg_UpdateInfo_*`, `UpdateInfoUserData`). Os textos estão dentro dos arquivos do jogo; só a versão `TUVer` vem do servidor. Não há tela de notícias nem endereço de notícias no executável.
 - Páginas web do jogo (termos, privacidade) têm endereço fixo da Capcom em https, fora do que o servidor controla.
-- O autor decidiu (21/12/2026): manter o launcher, sem mod.
+- A equipe decidiu (21/12/2026): manter o launcher, sem mod.
 
 ## Mod só visual: logo RE:NASCIDO (21/12/2026, falta testar no jogo)
 
@@ -90,21 +90,20 @@ O `servidor.js` (nosso primeiro servidor, só login, não é mais usado pelo ata
 - O executável do jogo tem o padrão `%ls.patch_%03d.pak`, então o mod é um arquivo novo, `re_chunk_000.pak.patch_001.pak`; o original não muda.
 - Troca `UI/GUI/StartGameUI/Texture/T_StartGameUI_Logo_RE.tex` e `_BIO.tex` (versão 31, 1024x512, BC7 sRGB). O campo de verificação do pacote foi com zero.
 - O aviso de amizade continua desligado.
-- O mod foi aceito pelo jogo (o autor viu a logo na tela inicial em 21/12/2026). Versão 2: logo alinhada com a margem da original e a frase "UM PROJETO DE FÃ" embaixo (Bahnschrift negrito, `fonte/frase.png`), a pedido do autor.
-- Versão 3: a frase virou "CRIADO POR RE:NASCIDO", a pedido do autor.
+- O mod foi aceito pelo jogo (a equipe viu a logo na tela inicial em 21/12/2026). Versão 2: logo alinhada com a margem da original e a frase "UM PROJETO DE FÃ" embaixo (Bahnschrift negrito, `fonte/frase.png`), a pedido da equipe.
 
 ## Mod instalável para os amigos (21/12/2026)
 
-- Pasta `instalador-amigos`, pacote `RE-NASCIDO mod.zip`. O autor pediu: instalar uma vez e depois só clicar em Jogar na Steam, sem atalho nem perguntas (a versão com atalho foi descartada).
+- Pasta `instalador-amigos`, pacote `RE-NASCIDO mod.zip`. A equipe pediu: instalar uma vez e depois só clicar em Jogar na Steam, sem atalho nem perguntas (a versão com atalho foi descartada).
 - `RE-NASCIDO.ps1`: põe a logo e grava `/Rebe/HjmUriStr:http://<servidor.txt>` na opção de inicialização do jogo (localconfig.vdf da Steam), com a Steam fechada, cópia do arquivo antes, opções da pessoa preservadas e remover que tira só a nossa parte.
 - No PC do dono do servidor (IP do servidor.txt é do próprio PC) usa 127.0.0.1, porque o modo bots só escuta aí.
 - O `config.ini` do jogo não serve: o código do jogo lê o endereço só das opções de inicialização.
-- Funcionou na Steam de verdade no PC do autor (21/12/2026, 20:34): jogo aberto pela Steam com 127.0.0.1:5080, conectado, com a logo. Falta testar no PC de um amigo.
-- Se o IP do Radmin do autor mudar, trocar `servidor.txt`; se a logo mudar, copiar o pacote de `mod-visual` para `logo.pak`; depois refazer o zip.
+- Funcionou na Steam de verdade no PC da equipe (21/12/2026, 20:34): jogo aberto pela Steam com 127.0.0.1:5080, conectado, com a logo. Falta testar no PC de um amigo.
+- Se o IP do Radmin da equipe mudar, trocar `servidor.txt`; se a logo mudar, copiar o pacote de `mod-visual` para `logo.pak`; depois refazer o zip.
 
 ## Mod visual versão 4: mais RE:NASCIDO no jogo (21/12/2026, falta conferir no jogo)
 
-- O autor deu liberdade para mais adições: logo nas telas de carregamento e mensagens de obrigado.
+- A equipe deu liberdade para mais adições: logo nas telas de carregamento e mensagens de obrigado.
 - `mod-visual/fonte`: `montar.js` (monta tudo), `bc.js` (compressão das imagens), `textos.js` (frases, em inglês e português; os outros idiomas não mudam), `resultado-*.png` (fundos originais abertos).
 - Muda: T_Loading_Tutorial/RPD/BakerHouse/Village, T_Result_RPD/BH/Village, dicas de carregamento (a dica continua, a frase entra embaixo, só quando a dica tem até 3 linhas), "Carregando...", pergunta de sair e a janela "Novidades da atualização" (Msg_UpdateInfo_TU3 e TU3_A, porque o servidor manda TITLE_UPDATE_3_5).
 - Só os blocos da logo são regravados nas imagens; o resto é idêntico ao original.
@@ -120,15 +119,15 @@ O `servidor.js` (nosso primeiro servidor, só login, não é mais usado pelo ata
 
 ## Instalador com janela (21/12/2026)
 
-- O autor pediu trocar o .bat por um instalador com logo e nome claro. É o `instalador-amigos/Instalar Mod RE-NASCIDO.exe`; para enviar, o zip de mesmo nome. A versão .bat ficou em `versao-antiga-bat`.
+- A equipe pediu trocar o .bat por um instalador com logo e nome claro. É o `instalador-amigos/Instalar Mod RE-NASCIDO.exe`; para enviar, o zip de mesmo nome. A versão .bat ficou em `versao-antiga-bat`.
 - C#, um arquivo só, com o visual e o `servidor.txt` dentro. `codigo/Mod.cs` (o que muda no PC), `codigo/Janela.cs` (aparência), `codigo/montar.ps1` (monta com o compilador do Windows, nada é baixado).
 - Mudou o IP do servidor ou o `logo.pak`: rodar `montar.ps1` e refazer o zip (exe, LEIA-ME.txt e codigo sem a pasta teste).
-- Testes: `codigo/teste/Teste.cs`, em pastas de Steam falsas, 34 certos. O Defender do PC do autor não acusou nada. Sem assinatura, então o aviso azul do Windows é esperado. Falta clicar em Instalar na Steam de verdade e testar no PC de um amigo.
+- Testes: `codigo/teste/Teste.cs`, em pastas de Steam falsas, 34 certos. O Defender do PC da equipe não acusou nada. Sem assinatura, então o aviso azul do Windows é esperado. Falta clicar em Instalar na Steam de verdade e testar no PC de um amigo.
 
 ## Instalador sem IP e com a aba Hospedar (21/12/2026, versão 5)
 
-- O autor não quer o próprio IP dentro do instalador: a pessoa cola o "IP do host" (aceita colar o convite inteiro). O `servidor.txt` não existe mais. Só aceita 26.x.x.x ou 127.0.0.1. Então mudar de IP não pede instalador novo.
-- Aba Hospedar (pedido do autor): instala o RE-Nascido.exe numa pasta escolhida, sempre numa subpasta `RE-Nascido` com marca própria; atalho "Hospedar RE-Nascido"; pasta anotada em HKCU\Software\RE-NASCIDO. Código em `codigo/Host.cs`. Atualizar guarda config; remover apaga só o que é nosso.
+- A equipe não quer o próprio IP dentro do instalador: a pessoa cola o "IP do host" (aceita colar o convite inteiro). O `servidor.txt` não existe mais. Só aceita 26.x.x.x ou 127.0.0.1. Então mudar de IP não pede instalador novo.
+- Aba Hospedar (pedido da equipe): instala o RE-Nascido.exe numa pasta escolhida, sempre numa subpasta `RE-Nascido` com marca própria; atalho "Hospedar RE-Nascido"; pasta anotada em HKCU\Software\RE-NASCIDO. Código em `codigo/Host.cs`. Atualizar guarda config; remover apaga só o que é nosso.
 - O exe do servidor cria sozinho o que falta (assets.go), com ajustes de fábrica. Ao mudar o servidor: compilar, rodar `montar.ps1` e refazer o zip.
 - Licenças: reverse-offline é MIT, pode distribuir com o aviso; Go é BSD. Ficam em `codigo/LICENCAS.txt`, que vai no zip e na pasta instalada.
 - Painel: a aba Jogadores mostra o IP do host com "Copiar IP", e o convite agora explica o instalador.
@@ -136,42 +135,50 @@ O `servidor.js` (nosso primeiro servidor, só login, não é mais usado pelo ata
 
 ## Alerta do Defender (21/12/2026, 23:49)
 
-- "Behavior:Win32/DefenseEvasion.A!ml" no `terceiros/reverse-offline/RE-Nascido.exe`, que foi para a quarentena. O autor não deve permitir, restaurar nem criar exclusão.
+- "Behavior:Win32/DefenseEvasion.A!ml" no `terceiros/reverse-offline/RE-Nascido.exe`, que foi para a quarentena. A equipe não deve permitir, restaurar nem criar exclusão.
 - Disparou 0,2 s depois de clicar para ligar com bots, quando o painel abre uma segunda cópia dele mesmo como servidor (não chegou a gravar o server.pid). Nenhum PowerShell nosso rodou nessa sessão. O Defender consultou a nuvem 4 s antes. Às 21:56 o modo amigos tinha rodado sem alerta.
 - O Defender não diz qual ação pesou. O mais suspeito do programa é o modo amigos: PowerShell codificado, janela oculta, administrador, mudando o firewall (`internal/panel/online.go`). Não está provado que foi isso.
 - Código-fonte igual ao patch salvo, fora o `bot_script.json`, que o painel regrava. O exe em quarentena não foi comparado byte a byte.
 - O instalador v5 leva o mesmo servidor dentro, até para quem só joga. Não mandar para ninguém até corrigir.
-- Correção proposta, esperando o sim do autor: sem PowerShell oculto ou codificado, firewall em janela visível, servidor no mesmo processo, instalador de jogador sem o servidor.
+- Correção proposta, esperando o sim da equipe: sem PowerShell oculto ou codificado, firewall em janela visível, servidor no mesmo processo, instalador de jogador sem o servidor.
 - 23:51: segundo alerta, igual, no `servidor-embutido.bin`. Era a cópia do servidor tirada do instalador durante a investigação, sem ser aberta. Detecção "FastPath": o Defender agora reconhece o arquivo só de ele ser gravado no disco. Não extrair nem recriar cópias dessa versão. Quem usar a aba Hospedar do v5 deve ter o servidor bloqueado.
 
 ## Correção depois do alerta (22/12/2026, instalador versão 6)
 
-- O autor autorizou as três mudanças. O servidor roda dentro do painel (`internal/server`, com Start/Stop); fechar o painel fecha o servidor. Não existe mais `server.pid`. Se o programa cair, o motivo fica em `logs/falha.log`.
+- A equipe autorizou as três mudanças. O servidor roda dentro do painel (`internal/server`, com Start/Stop); fechar o painel fecha o servidor. Não existe mais `server.pid`. Se o programa cair, o motivo fica em `logs/falha.log`.
 - Firewall: `internal/panel/elevate_windows.go` pede administrador e abre uma janela normal do PowerShell, com o comando em texto puro. O script não pode ter aspas duplas. As consultas também são texto puro, e saiu o "-ExecutionPolicy Bypass" da criação de atalhos.
 - `montar.ps1` gera dois programas: "Instalar Mod RE-NASCIDO" (só jogar, sem servidor) e "Hospedar RE-NASCIDO" (as duas abas). Cada zip leva o seu LEIA-ME.
 - Testado com o Defender ligado, sem exceção: ligar e desligar o servidor com bots várias vezes, instalar em pastas falsas, varredura dos arquivos. Nenhum alerta. Falta testar o modo amigos, que pede o UAC, e uma partida de verdade.
-- Se o Defender acusar de novo: parar e avisar o autor, sem ficar mudando o programa até o alerta sumir.
+- Se o Defender acusar de novo: parar e avisar a equipe, sem ficar mudando o programa até o alerta sumir.
 
 ## Conta no máximo (22/12/2026, madrugada)
-- Pedido do autor: um botão para tudo que era pago e outro para nível e pontos, os dois opcionais.
+- Pedido da equipe: um botão para tudo que era pago e outro para nível e pontos, os dois opcionais.
 - O progresso fica no save do jogador, não no servidor: `Steam\userdata\<conta>\1236300\remote\win64_save\data00-1.bin` (Steam Cloud). Vale só para a conta deste PC.
 - Formato: cabeçalho DSSS, conta da Steam dentro (conferida, nunca alterada), Blowfish CBC, murmur3 no fim. PR e BPP têm as metades de 16 bits trocadas. Código em `internal/save`.
 - Botão "Colocar no máximo" (Ajustes): PR 999.999 (limite do jogo) e 208.170 BPP (nível 120). Guarda o save em `conta-guardada\<conta>\original.bin`; enquanto ele existe, a opção está ligada e o painel completa os pontos ao abrir o jogo. "Voltar ao meu progresso" devolve o arquivo idêntico.
 - De fora: Passe Premium e os 8 pacotes de visuais (`DLC_00_Pass`, `DLC_01..08_Skin`). `isPremiumBattlePassUnlocked` chama `ExtraContentsManager.isAvailable`, que confere a posse na Steam. Combinado: não simular posse. Por isso não há botão para a parte paga.
 - Conquistas que podem sair: "Desafiante em Ascensão" (nível 10 do passe) e "Hehehe, Obrigado!" (gastar 10.000 PR).
-- Testado em cópias do save; falta o autor confirmar dentro do jogo. O programa anterior é `RE-Nascido.antes-da-conta.exe`.
+- Testado em cópias do save; falta a equipe confirmar dentro do jogo. O programa anterior é `RE-Nascido.antes-da-conta.exe`.
 
 ## Revisão de segurança dos pacotes (22/12/2026)
 - Zips válidos: `Mandar para amigos\Instalar Mod RE-NASCIDO.zip` (SHA-256 31e113a546e29554944be44f2c6d31650aa74084c40c92b796ee1d2188ff8234) e `Mandar para amigos\Hospedar RE-NASCIDO.zip` (bf793cb2bc20ba08840325b23ccda86d385f6c5a45071c853eae99ae77d00058). Qualquer remontagem muda esses números.
-- Mudou nesta revisão: `config/bot_script.json` (ajuste de bots do autor, sem dado pessoal) saiu de dentro do servidor; o painel manda `X-Frame-Options: DENY`; reinstalar funciona quando sobrou a pasta `conta-guardada`; LEIA-ME de hospedar fala do "Conta no máximo"; `montar.ps1 -Programa <exe>` escolhe o servidor a levar.
+- Mudou nesta revisão: `config/bot_script.json` (ajuste de bots da equipe, sem dado pessoal) saiu de dentro do servidor; o painel manda `X-Frame-Options: DENY`; reinstalar funciona quando sobrou a pasta `conta-guardada`; LEIA-ME de hospedar fala do "Conta no máximo"; `montar.ps1 -Programa <exe>` escolhe o servidor a levar.
 
 ## Organização da pasta (22/12/2026, vale sobre os caminhos citados acima)
-- `C:\RE-Nascido`: atalho `RE-Nascido.lnk`, `Mandar para amigos` (os dois zips válidos), `Programa` (o que o autor roda: RE-Nascido.exe, config, conta-guardada, logs) e `Projeto` (código, compilador, logos, licença, estas anotações). Os caminhos relativos deste arquivo partem de `Projeto`.
-- Não apagar `Programa\config` (lista de jogadores e ajustes) nem `Programa\conta-guardada` (progresso original do autor).
+- `C:\RE-Nascido`: atalho `RE-Nascido.lnk`, `Mandar para amigos` (os dois zips válidos), `Programa` (o que a equipe roda: RE-Nascido.exe, config, conta-guardada, logs) e `Projeto` (código, compilador, logos, licença, estas anotações). Os caminhos relativos deste arquivo partem de `Projeto`.
+- Não apagar `Programa\config` (lista de jogadores e ajustes) nem `Programa\conta-guardada` (progresso original da equipe).
 - Atualizar o programa: rodar `montar-tudo.ps1` e, com o painel fechado, copiar `prontos\RE-Nascido.exe` para `Programa`. Os zips novos também saem em `prontos`.
 - O RE-Nascido.exe de `Programa` é igual ao que vai no pacote de hospedar (SHA-256 43647a114c2ce4f7f0272798939e67752bd03dfdc79a5cf569a3b00afdddc872).
 - O antigo foi para a Lixeira. O zip que termina em `-03be` é o do alerta do Defender: não restaurar.
 
 ## Repositório git (22/12/2026)
-- `Projeto` virou um repositório git. O git do autor original foi guardado em `ferramentas/reverse-offline-original.git` (fora do repositório), e o arquivo `reverse-offline-nossas-correcoes.patch` deixou de ser necessário: as nossas mudanças são o segundo commit.
-- `montar-tudo.ps1` compila com `-buildvcs=false`, então o SHA-256 do exe é diferente do que o autor já usa, com o mesmo código.
+- `Projeto` virou um repositório git, para continuar em outro PC. O git do autor original foi guardado em `ferramentas/reverse-offline-original.git` (fora do repositório), e o arquivo `reverse-offline-nossas-correcoes.patch` deixou de ser necessário: as nossas mudanças são o segundo commit.
+- `montar-tudo.ps1` compila com `-buildvcs=false`, então o SHA-256 do exe é diferente do que a equipe já usa, com o mesmo código.
+
+## Uma pasta só e revisão de dados pessoais (23/12/2026, instalador versão 7)
+- Saíram os nomes de pessoas (programas, textos do jogo, documentos) e o `config/bot_script.json`, que tinha ajustes pessoais de bots. O painel cria esse arquivo sozinho.
+- O `logo.pak.gz` (compactado) é o pacote novo da equipe, sem a frase embaixo da logo. `mod-visual/fonte` foi acertada para gerar o mesmo texto; o pacote não foi refeito a partir dela.
+- Servidor: a chave de sessão e os tokens eram fixos no código. Agora são sorteados a cada abertura. Falta conferir o login no jogo.
+- Instalador: mostra o IP do Radmin da pessoa para copiar, já traz no campo o IP do host que estiver copiado e abre o jogo no final. No painel, colar uma mensagem inteira no campo de IP deixa só o IP.
+- Os dois zips viraram a pasta `Instalar RE-NASCIDO`, com um `readme.txt`. O GitHub testa e monta a cada envio (`.github/workflows/montar.yml`).
+- Marca única (23/12/2026): tudo usa a logo que aparece dentro do jogo. Os ícones saem de `ferramentas/gerar-marca.ps1` (até 32 px, só o "RE:" dela) e os banners verde e vermelho trocaram a logo escura pela branca.

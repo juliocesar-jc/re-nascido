@@ -17,7 +17,7 @@ using System.Windows.Forms;
 [assembly: AssemblyProduct("RE:NASCIDO")]
 [assembly: AssemblyDescription("Mod de fã para Resident Evil Re:Verse. Sem ligação com a Capcom.")]
 [assembly: AssemblyCompany("Projeto de fã RE:NASCIDO")]
-[assembly: AssemblyVersion("6.0.0.0")]
+[assembly: AssemblyVersion("7.0.0.0")]
 
 // Campo de texto que aceita colar o convite inteiro: ele fica só com o IP.
 class CampoIp : TextBox
@@ -46,6 +46,7 @@ class Janela : Form
     readonly float escala;
     readonly Label titulo = new Label(), texto = new Label(), rodape = new Label(), rotulo = new Label(), dica = new Label();
     readonly CampoIp campo = new CampoIp();
+    readonly LinkLabel meuIp = new LinkLabel();                // o IP desta pessoa, que o host precisa colocar na lista
     readonly Panel moldura = new Panel();
     readonly Button principal = new Button(), segundo = new Button(), escolher = new Button(), abaJogar = new Button(), abaHost = new Button();
     readonly Hospedar host;
@@ -79,7 +80,7 @@ class Janela : Form
         Rotulo(titulo, 39, 212, 552, 40, Fonte("Bahnschrift SemiBold Condensed", 20f), Texto);
         Rotulo(texto, 41, 252, 560, 84, Fonte("Segoe UI", 11f), Color.FromArgb(205, 199, 194));
         Rotulo(rodape, 41, 488, 552, 20, Fonte("Segoe UI", 8.5f), Fraco);
-        rodape.Text = "Projeto de fã. Sem ligação com a Capcom.";
+        rodape.Text = "Projeto de fã, sem ligação com a Capcom.";
 
         Rotulo(rotulo, 41, 312, 200, 20, Fonte("Segoe UI", 10f), Texto);
         moldura.SetBounds(E(44), E(336), E(250), E(40));
@@ -101,6 +102,13 @@ class Janela : Form
         Controls.Add(moldura);
         Rotulo(dica, 307, 338, 296, 40, Fonte("Segoe UI", 9.5f), Fraco);
         dica.TextAlign = ContentAlignment.MiddleLeft;
+        Rotulo(meuIp, 41, 380, 556, 22, Fonte("Segoe UI", 9.5f), Texto);
+        meuIp.LinkColor = Texto;
+        meuIp.ActiveLinkColor = MarcaClara;
+        meuIp.LinkClicked += delegate
+        {
+            try { Clipboard.SetText(mod.MeuRadmin()); MeuIp("Copiado. Agora mande para o host."); } catch { }
+        };
 
         barra.SetBounds(E(44), E(366), E(552), E(4));
         barra.BackColor = Color.FromArgb(45, 40, 38);
@@ -142,6 +150,8 @@ class Janela : Form
         bool servidor = host.Instalada() != null;
         querHospedar = Hospedar.Disponivel;
         if (servidor && ip == "127.0.0.1") ip = "";
+        // Quem acabou de copiar o convite não precisa colar: o IP já aparece no campo, para a pessoa conferir.
+        if (ip == "") try { ip = Mod.HostColado(Clipboard.GetText(), mod.MeuRadmin()) ?? ""; } catch { }
         Inicio();
     }
 
@@ -175,7 +185,7 @@ class Janela : Form
         campo.Width = moldura.Width - E(24);
         campo.Text = querHospedar ? pasta ?? pastaEscolhida : ip;
         Dica(null);
-        if (!querHospedar) { ActiveControl = campo; campo.SelectAll(); }
+        if (!querHospedar) { MeuIp(null); ActiveControl = campo; campo.SelectAll(); }
     }
     public void Aba(bool hospedar)
     {
@@ -194,6 +204,14 @@ class Janela : Form
         dica.ForeColor = erro != null ? Alerta : Fraco;
         dica.SetBounds(E(querHospedar ? 41 : 307), E(querHospedar ? 380 : 338), E(querHospedar ? 556 : 296), E(querHospedar ? 20 : 40));
         dica.Text = erro ?? (querHospedar ? (campo.ReadOnly ? "" : "Pode ser qualquer pasta deste PC. Não precisa ser a pasta do jogo.") : "É o IP do Radmin de quem abre o servidor. Quem te convidou manda para você.");
+    }
+    void MeuIp(string aviso)
+    {
+        string meu = mod.MeuRadmin();
+        meuIp.Text = aviso ?? (meu == "" ? "O Radmin VPN não está ligado neste PC. Ligue e entre na rede do host." : "Seu IP: " + meu + "  (clique para copiar e mande para o host)");
+        meuIp.ForeColor = meu == "" ? Alerta : Fraco;
+        meuIp.LinkArea = aviso != null || meu == "" ? new LinkArea(0, 0) : new LinkArea(8, meu.Length);
+        meuIp.Visible = true;
     }
     void EscolherPasta()
     {
@@ -268,10 +286,11 @@ class Janela : Form
                 (mod.OutroModNoLugar ? " Já existia outro mod visual no jogo, então o nosso visual ficou de fora." : ""),
                 "ABRIR O RE:NASCIDO", delegate { try { host.AbrirPrograma(); Close(); } catch (Exception e) { Erro(true, e); } }, "Fechar", Close);
         else if (mod.OutroModNoLugar)
-            Tela("Servidor ligado, visual não", "Já existe outro mod visual no jogo e eu não mexi nele.\nQuando o host abrir o servidor, clique em Jogar na Steam.", "FECHAR", Close, null, null);
+            Tela("Servidor ligado, visual não", "Já existe outro mod visual no jogo e eu não mexi nele.\nQuando o host avisar que abriu o servidor, abra o jogo.", "ABRIR O JOGO", AbrirJogo, "Fechar", Close);
         else
-            Tela("Mod instalado", "Quando o host abrir o servidor, é só clicar em Jogar na Steam.\nDeixe o Radmin VPN ligado, na mesma rede do host.", "FECHAR", Close, null, null);
+            Tela("Mod instalado", "Quando o host avisar que abriu o servidor, abra o jogo.\nDeixe o Radmin VPN ligado, na mesma rede do host.", "ABRIR O JOGO", AbrirJogo, "Fechar", Close);
     }
+    void AbrirJogo() { try { Mod.AbrirJogo(); Close(); } catch (Exception e) { Erro(true, e); } }
     static string Explicar(Exception e) { return e is Aviso ? e.Message : "Aconteceu um erro que eu não esperava: " + e.Message; }
     public void Erro(bool instalar, Exception e)
     {
@@ -281,7 +300,7 @@ class Janela : Form
 
     void Tela(string t, string d, string p, Action ap, string s, Action sg)
     {
-        trabalhando = barra.Visible = rotulo.Visible = moldura.Visible = dica.Visible = escolher.Visible = abaJogar.Visible = abaHost.Visible = false;
+        trabalhando = barra.Visible = rotulo.Visible = moldura.Visible = dica.Visible = meuIp.Visible = escolher.Visible = abaJogar.Visible = abaHost.Visible = false;
         relogio.Stop();
         titulo.Text = t;
         texto.Text = d;
