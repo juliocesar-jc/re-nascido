@@ -181,3 +181,4 @@ O `servidor.js` (nosso primeiro servidor, só login, não é mais usado pelo ata
 - Servidor: a chave de sessão e os tokens eram fixos no código. Agora são sorteados a cada abertura. Falta conferir o login no jogo.
 - Instalador: mostra o IP do Radmin da pessoa para copiar, já traz no campo o IP do host que estiver copiado e abre o jogo no final. No painel, colar uma mensagem inteira no campo de IP deixa só o IP.
 - Os dois zips viraram a pasta `Instalar RE-NASCIDO`, com um `readme.txt`. O GitHub testa e monta a cada envio (`.github/workflows/montar.yml`).
+- Marca única (23/12/2026): tudo usa a logo que aparece dentro do jogo. Os ícones saem de `ferramentas/gerar-marca.ps1` (até 32 px, só o "RE:" dela) e os banners verde e vermelho trocaram a logo escura pela branca.
