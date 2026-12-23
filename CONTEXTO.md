@@ -20,6 +20,7 @@ Responda em português do Brasil, em linguagem simples.
   - `docs/`: protocolo e engenharia reversa, do autor original.
 - `instalador-amigos/codigo`: `Mod.cs` (o que muda no PC), `Host.cs` (hospedar), `Janela.cs` (aparência), `montar.ps1`, `teste/`. `logo.pak.gz` é o mod visual pronto, compactado com gzip.
 - `mod-visual/fonte/montar.js`: refaz o `logo.pak` (depois compacte em `logo.pak.gz`): `node montar.js <re_chunk_000.pak do jogo> <../../logo/RE-NASCIDO-logo-branca.png> <saida.pak>`. Só lê o arquivo do jogo.
+- `ferramentas/gerar-marca.ps1`: refaz todos os ícones a partir da logo do jogo, `logo/RE-NASCIDO-logo-branca.png`. É a única logo do projeto; não crie outra versão dela.
 - `ferramentas/gerar-icone.js <ico> <syso>`: refaz `cmd/reverse-offline/icone_windows_amd64.syso`.
 - `banner/`: a equipe ainda não escolheu entre o `verde` e o `vermelho`. Os outros dois são uma versão desenhada anterior.
 
