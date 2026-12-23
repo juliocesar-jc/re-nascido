@@ -24,7 +24,7 @@ func TestNotice(t *testing.T) {
 		t.Fatalf("notice without a file: %s %s", a, b)
 	}
 	os.MkdirAll(filepath.Join(root, "config"), 0o755)
-	os.WriteFile(filepath.Join(root, "config", "aviso.txt"), []byte("\ufeffServidor do autor\r\n\r\nJogo às 21h\r\n"), 0o644)
+	os.WriteFile(filepath.Join(root, "config", "aviso.txt"), []byte("\ufeffServidor de teste\r\n\r\nJogo às 21h\r\n"), 0o644)
 	if a := ask("GET", req, ""); !strings.Contains(a, "aviso-2") || strings.Contains(a, "aviso-3") {
 		t.Errorf("friend requests: %s", a)
 	}
@@ -35,7 +35,7 @@ func TestNotice(t *testing.T) {
 		t.Errorf("messages: %s", a)
 	}
 	a := ask("POST", "/v1/nickname/by_match/x", `{"ids":["aviso-1","aviso-2"]}`)
-	if !strings.Contains(a, "Servidor do Ren") || !strings.Contains(a, "Jogo") {
+	if !strings.Contains(a, "Servidor de teste") || !strings.Contains(a, "Jogo") {
 		t.Errorf("names: %s", a)
 	}
 }

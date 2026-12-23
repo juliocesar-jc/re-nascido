@@ -4,7 +4,7 @@ $ErrorActionPreference = 'Stop'
 $raiz = $PSScriptRoot; $srv = "$raiz\terceiros\reverse-offline"; $inst = "$raiz\instalador-amigos"; $saida = "$raiz\prontos"
 $go = "$raiz\ferramentas\go-1.27.5\go\bin\go.exe"
 if (Test-Path $go) { $env:GOROOT = "$raiz\ferramentas\go-1.27.5\go" }
-else { $c = Get-Command go -ErrorAction SilentlyContinue; if (-not $c) { throw 'Falta o compilador Go. Veja "Preparar o PC" no LEIA-ME.md.' }; $go = $c.Source }
+else { $c = Get-Command go -ErrorAction SilentlyContinue; if (-not $c) { throw 'Falta o compilador Go. Veja "Montar" no README.md.' }; $go = $c.Source }
 $env:GOPATH = "$raiz\ferramentas\gopath"; $env:GOCACHE = "$raiz\ferramentas\gocache"
 $env:GOTOOLCHAIN = 'local'; $env:GOPROXY = 'off'; $env:GOFLAGS = '-mod=readonly -buildvcs=false'
 function Passo($nome, $comando) { Write-Host "== $nome" -ForegroundColor Red; & $comando; if ($LASTEXITCODE) { throw "Parou em: $nome" } }
@@ -16,14 +16,10 @@ try {
 } finally { Pop-Location }
 Passo 'Montando os instaladores' { & "$inst\codigo\montar.ps1" }
 Passo 'Testando os instaladores' { & "$inst\codigo\teste\testar.ps1" }
-Write-Host '== Fazendo os zips' -ForegroundColor Red
-New-Item -ItemType Directory -Force $saida | Out-Null
-foreach ($x in @(@('Instalar Mod RE-NASCIDO', 'LEIA-ME jogar.txt'), @('Hospedar RE-NASCIDO', 'LEIA-ME hospedar.txt'))) {
-  $d = Join-Path ([IO.Path]::GetFullPath($env:TEMP)) ('re-nascido-zip-' + [guid]::NewGuid().ToString('N').Substring(0, 8)); New-Item -ItemType Directory "$d\codigo" | Out-Null
-  Copy-Item "$inst\$($x[0]).exe" $d; Copy-Item "$inst\$($x[1])" "$d\LEIA-ME.txt"
-  Get-ChildItem "$inst\codigo" -File | Copy-Item -Destination "$d\codigo"
-  Compress-Archive -Path "$d\*" -DestinationPath "$saida\$($x[0]).zip" -Force
-  Remove-Item $d -Recurse -Force
-}
-Copy-Item "$srv\RE-Nascido.exe" $saida
-Get-ChildItem $saida -File | Get-FileHash | ForEach-Object { $_.Hash.ToLower() + '  ' + (Split-Path $_.Path -Leaf) }
+Write-Host '== Montando a pasta para mandar aos amigos' -ForegroundColor Red
+$pacote = "$saida\Instalar RE-NASCIDO"
+if (Test-Path $pacote) { Remove-Item $pacote -Recurse -Force }   # resultado da montagem anterior
+New-Item -ItemType Directory -Force $pacote | Out-Null
+Copy-Item "$inst\Instalar Mod RE-NASCIDO.exe", "$inst\Hospedar RE-NASCIDO.exe", "$inst\readme.txt" $pacote
+Compress-Archive -Path $pacote -DestinationPath "$saida\Instalar RE-NASCIDO.zip" -Force
+Get-ChildItem $saida -File -Recurse | Get-FileHash | ForEach-Object { $_.Hash.ToLower() + '  ' + (Split-Path $_.Path -Leaf) }

@@ -2,7 +2,7 @@
 const V=t=>`<COLOR E0263C>${t}</COLOR>`;
 const FRASES=[ // entram no fim das dicas de carregamento
 ['Thanks for playing RE:NASCIDO!','Obrigado por jogar o RE:NASCIDO!'],
-['RE:NASCIDO: they shut it down. We brought it back.','RE:NASCIDO: desligaram. A gente trouxe de volta.'],
+['RE:VERSE was shut down.\r\nThe RE:NASCIDO team brought it back.\r\nThis is not an official product.','RE:VERSE foi desligado.\r\nA equipe do RE:NASCIDO trouxe de volta.\r\nNão é um produto oficial.'],
 ['Good to have you here. Welcome to RE:NASCIDO.','Que bom ter você aqui. Boas-vindas ao RE:NASCIDO.'],
 ['RE:NASCIDO lives because you keep playing.','O RE:NASCIDO vive porque você continua jogando.']];
 const TROCAS={

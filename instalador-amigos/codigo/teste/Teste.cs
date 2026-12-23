@@ -2,7 +2,7 @@ using System;using System.Drawing;using System.Drawing.Imaging;using System.IO;u
 class Falso:Mod{public string P;public bool SteamOn,JogoOn,NaoFecha;public string Meu="26.9.9.9";public Falso(){Host="26.1.2.3";}public List<string> Log=new List<string>();public Action AoFechar;
 protected override string LerSteam(){return P;}protected override bool Aberto(string p){return p=="steam"?SteamOn:JogoOn;}
 protected override void FecharSteam(string s){Log.Add("fechou");if(NaoFecha)throw new Aviso("A Steam não fechou. Feche pelo menu Steam > Sair e tente de novo.");SteamOn=false;if(AoFechar!=null)AoFechar();}
-protected override void AbrirSteam(string s){Log.Add("abriu");SteamOn=true;}protected override IEnumerable<string> MeusIps(){return new[]{Meu};}}
+protected override void AbrirSteam(string s){Log.Add("abriu");SteamOn=true;}protected override IEnumerable<string> MeusIps(){return new[]{Meu};}public string Radmin="26.9.9.9";public override string MeuRadmin(){return Radmin;}}
 class FalsoHost:Hospedar{public string Reg,Mesa;public bool Aberto;protected override string LerPasta(){return Reg;}protected override void GravarPasta(string p){Reg=p;}protected override string[] Lugares(){return new[]{Mesa,Mesa+"\\menu"};}protected override bool Rodando(string e){return Aberto;}}
 static class T{static int ok,ruim;static Encoding L=Encoding.GetEncoding(28591);
 static void C(bool b,string n){if(b)ok++;else{ruim++;Console.WriteLine("FALHOU: "+n);}}
@@ -36,7 +36,8 @@ C(f.PrecisaFecharSteam(false),"remover pergunta");f.Executar(false,true);C(LV(f,
 {var f=Nova(real);f.Host="26.9.9.9";f.Executar(true,false);C(LV(f,0).Contains("http://127.0.0.1:5080"),"pc do dono");C(f.HostAtual()=="127.0.0.1","host atual proprio");}
 {var f=Nova(real);C(f.HostAtual()=="","sem host");f.Host=" 26.1.2.3 ";f.Executar(true,false);C(f.HostAtual()=="26.1.2.3","host atual");f.Host="26.4.5.6:6000";f.Executar(true,false);C(LV(f,0).Contains("http://26.4.5.6:6000")&&!LV(f,0).Contains("26.1.2.3")&&f.HostAtual()=="26.4.5.6:6000","troca host e porta");f.Host="";f.Executar(false,false);C(LV(f,0)==real,"remove sem ip");}
 foreach(var x in new[]{"","26.1.2","26.1.2.256","192.168.0.1","8.8.8.8","26.1.2.3:70000","26.1.2.3 -x","http://26.1.2.3","26.1.2.3\" \"","26.1.2.3:0"}){var f=Nova(real);f.Host=x;C(Mod.HostCerto(x)==null&&Erro(()=>f.Executar(true,false))!=null&&LV(f,0)==real&&!File.Exists(J(f,Mod.Pacote)),"recusa "+x);}
-C(Mod.AcharHost("Bora jogar!\n1. ele comeca com 26, ok.\n\n26.1.2.3\n\n4. fim.")=="26.1.2.3","cola convite");C(Mod.AcharHost("x http://26.1.2.3:6000 y")=="26.1.2.3:6000","cola url");C(Mod.AcharHost("IP 26.1.2.3.")=="26.1.2.3","ponto final");C(Mod.AcharHost("126.1.2.3")==null&&Mod.AcharHost("26.1.2.3.4")==null,"nao confunde");
+C(Mod.AcharHost("Bora jogar!\n1. ele comeca com 26, ok.\n\n26.1.2.3\n\n4. fim.")=="26.1.2.3","cola convite");C(Mod.AcharHost("x http://26.1.2.3:6000 y")=="26.1.2.3:6000","cola url");C(Mod.AcharHost("IP 26.1.2.3.")=="26.1.2.3","ponto final");C(Mod.HostColado("Meu IP e 26.1.2.3","26.9.9.9")=="26.1.2.3","ip copiado");C(Mod.HostColado("26.9.9.9","26.9.9.9")==null&&Mod.HostColado("127.0.0.1","")==null&&Mod.HostColado("oi","")==null&&Mod.HostColado(null,"")==null,"ip copiado que nao serve");
+C(Mod.AcharHost("126.1.2.3")==null&&Mod.AcharHost("26.1.2.3.4")==null,"nao confunde");
 {string b=raiz+"\\Pasta é teste";Directory.CreateDirectory(b+"\\mesa\\menu");var h=new FalsoHost{Mesa=b+"\\mesa"};string p=b+"\\RE-Nascido",e=p+"\\RE-Nascido.exe";
 C(h.Instalada()==null&&h.Conferir(b)==p&&!Directory.Exists(p),"conferir nao cria");C(Hospedar.Completar("D:\\")=="D:\\RE-Nascido"&&Hospedar.Completar(p)==p,"completar");
 foreach(var x in new[]{"","abc","\\\\pc\\x","C:\\a|b"})C(Erro(()=>h.Conferir(x))!=null,"pasta ruim "+x);
@@ -51,7 +52,12 @@ else{}
 if(a.Length>5){Directory.CreateDirectory(a[5]);foreach(var d in Directory.GetDirectories(p,"*",SearchOption.AllDirectories))Directory.CreateDirectory(d.Replace(p,a[5]));foreach(var y in Directory.GetFiles(p,"*",SearchOption.AllDirectories))File.Copy(y,y.Replace(p,a[5]),true);}
 h.Remover();C(!Directory.Exists(p),"pasta vazia some");
 h.Instalar(b);Directory.CreateDirectory(p+"\\conta-guardada\\1");File.WriteAllText(p+"\\conta-guardada\\1\\original.bin","x");h.Remover();C(File.Exists(p+"\\conta-guardada\\1\\original.bin")&&Directory.GetFileSystemEntries(p).Length==1,"progresso guardado fica");C(Erro(()=>h.Instalar(b))==null&&File.Exists(p+"\\conta-guardada\\1\\original.bin"),"instala de novo com progresso guardado");h.Remover();Directory.Delete(p,true);
-var g=new FalsoHost{Mesa=h.Mesa};string bl=Environment.GetFolderPath(Environment.SpecialFolder.Windows)+"\\System32";C(Erro(()=>g.Instalar(bl))!=null&&g.Reg==null,"pasta protegida");}
+var g=new FalsoHost{Mesa=h.Mesa};string bl=raiz+"\\bloqueada";Directory.CreateDirectory(bl);
+// pasta com gravação negada: vale também para administrador, e não encosta nas pastas do Windows
+var quem=System.Security.Principal.WindowsIdentity.GetCurrent().User;var nega=new System.Security.AccessControl.FileSystemAccessRule(quem,System.Security.AccessControl.FileSystemRights.Write,System.Security.AccessControl.InheritanceFlags.ContainerInherit|System.Security.AccessControl.InheritanceFlags.ObjectInherit,System.Security.AccessControl.PropagationFlags.None,System.Security.AccessControl.AccessControlType.Deny);
+var acl=Directory.GetAccessControl(bl);acl.AddAccessRule(nega);Directory.SetAccessControl(bl,acl);
+try{var er=Erro(()=>g.Instalar(bl));C(er!=null&&er.Contains("gravar")&&g.Reg==null&&Directory.GetFileSystemEntries(bl).Length==0,"pasta protegida");}
+finally{acl.RemoveAccessRule(nega);Directory.SetAccessControl(bl,acl);}}
 Console.WriteLine(ok+" certos, "+ruim+" errados");
 Application.EnableVisualStyles();var m=Nova(real);var hh=new FalsoHost{Mesa=raiz+"\\m2"};Directory.CreateDirectory(hh.Mesa+"\\menu");
 Action<string,Action<Janela>> foto=(nome,ac)=>{using(var j=new Janela(m,hh)){j.StartPosition=FormStartPosition.Manual;j.Location=new Point(-5000,-5000);j.ShowInTaskbar=false;j.Show();ac(j);for(int i=0;i<30;i++){Application.DoEvents();System.Threading.Thread.Sleep(10);}using(var b=new Bitmap(j.Width,j.Height)){j.DrawToBitmap(b,new Rectangle(0,0,b.Width,b.Height));b.Save(a[3]+"\\"+nome+".png");}
