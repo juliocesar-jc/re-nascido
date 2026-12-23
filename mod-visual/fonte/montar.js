@@ -7,11 +7,6 @@ const logo=execFileSync('ffmpeg',['-v','error','-i',LOGO,'-vf',`scale=${LW}:${LH
 const X0=Math.round(CX-LW/2),Y0=Math.round(CY-LH/2);
 const la=new Float64Array(W*H),col=new Float64Array(W*H*3);
 for(let y=0;y<LH;y++)for(let x=0;x<LW;x++){const s=(y*LW+x)*4,d=(y+Y0)*W+x+X0;la[d]=logo[s+3]/255;for(let c=0;c<3;c++)col[d*3+c]=logo[s+c]}
-// frase embaixo, centralizada na logo (fonte/frase.png: Bahnschrift negrito, desenhada 4x maior)
-const FW=600,FH=80,fr=execFileSync('ffmpeg',['-v','error','-i',path.join(__dirname,'frase.png'),'-vf',`scale=${FW}:${FH}:flags=area,format=rgba`,'-f','rawvideo','-'],{maxBuffer:1e9});
-let fx0=FW,fx1=0;for(let y=0;y<FH;y++)for(let x=0;x<FW;x++)if(fr[(y*FW+x)*4+3]>40){fx0=Math.min(fx0,x);fx1=Math.max(fx1,x)}
-const FX=Math.round(CX-(fx0+fx1)/2),FY=350-50; // base das letras na linha 350
-for(let y=0;y<FH;y++)for(let x=0;x<FW;x++){const a=fr[(y*FW+x)*4+3]/255;if(!a)continue;const X=x+FX,Y=y+FY;if(X<0||X>=W||Y>=H)throw Error('frase fora da imagem');const d=Y*W+X;if(la[d]>.1&&a>.1)throw Error('frase em cima da logo');la[d]=Math.max(la[d],a);for(let c=0;c<3;c++)col[d*3+c]=255}
 // sombra suave preta, como na logo original
 let sh=Float64Array.from(la);const blur=(a,r)=>{for(const[n,m,sx,sy]of[[H,W,1,W],[W,H,W,1]]){const o=new Float64Array(a.length);for(let j=0;j<n;j++){let s=0;for(let i=-r;i<=r;i++)if(i>=0&&i<m)s+=a[j*sy+i*sx];for(let i=0;i<m;i++){o[j*sy+i*sx]=s/(2*r+1);if(i-r>=0)s-=a[j*sy+(i-r)*sx];if(i+r+1<m)s+=a[j*sy+(i+r+1)*sx]}}a=o}return a};
 for(let i=0;i<3;i++)sh=blur(sh,11);
@@ -25,7 +20,7 @@ for(const k of ['RE','BIO']){const p=`natives/stm/UI/GUI/StartGameUI/Texture/T_S
 if(r.readUInt16LE(8)!==W||r.readUInt16LE(10)!==H||r.readUInt32LE(16)!==99||r.length!==56+data.length)throw Error('formato inesperado em '+p);
 files.push({n:'logo_'+k+'.tex',e,d:Buffer.concat([r.subarray(0,56),data])})}
 
-// Carimbo: a logo com a frase e a sombra (o mesmo desenho da tela inicial), posta por cima de outra imagem.
+// Carimbo: a logo com a sombra (o mesmo desenho da tela inicial), posta por cima de outra imagem.
 const cx0=230,cy0=100,cw=712,ch=290; // parte do desenho que tem conteúdo
 const carimbo=(w)=>{const h=Math.round(ch*w/cw),raw=execFileSync('ffmpeg',['-v','error','-f','rawvideo','-pix_fmt','rgba','-s',W+'x'+H,'-i','-','-vf',`crop=${cw}:${ch}:${cx0}:${cy0},premultiply=inplace=1,scale=${w}:${h}:flags=area`,'-f','rawvideo','-pix_fmt','rgba','-'],{input:px,maxBuffer:1e9});return{w,h,raw}}; // cor já multiplicada pela transparência
 const por=(im,IW,c,x,y,luz)=>{for(let j=0;j<c.h;j++)for(let i=0;i<c.w;i++){const s=(j*c.w+i)*4,d=((y+j)*IW+x+i)*4,a=c.raw[s+3]/255;for(let k=0;k<3;k++)im[d+k]=Math.min(255,Math.round(c.raw[s+k]*luz+im[d+k]*(1-a)))}};
