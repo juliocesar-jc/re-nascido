@@ -13,6 +13,7 @@
 conta-guardada/
 logs/
 players.json
+bot_script.json
 panel_settings.json
 presence.json
 trail.jsonl
