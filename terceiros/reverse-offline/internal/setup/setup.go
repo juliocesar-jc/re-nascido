@@ -25,6 +25,7 @@ import (
 
 const (
 	AppID        = "1236300"
+	KnownBuild   = "11027038"   // the last build, and the one everything here was tested with
 	ShortcutName = "RE-Nascido" // ':' is not allowed in file names
 	gameExe      = "Reverse.exe"
 	defaultDir   = "Resident Evil ReVerse"
@@ -245,6 +246,62 @@ func Check() Status {
 		st.Shortcut = st.Shortcut || exists(l)
 	}
 	return st
+}
+
+// View is what the panel's "test everything" needs to know about Steam and the game. Look only reads.
+type View struct {
+	Steam, SteamOpen bool
+	Game             string // game folder, "" = not installed
+	Ready            bool   // fully downloaded and up to date
+	Build            string
+	Visual           bool   // our visual mod is in the game folder
+	Address          string // server written in the game's Steam launch options, "" = none
+}
+
+var vdfBuild = regexp.MustCompile(`(?m)^\s*"buildid"\s+"(\d+)"`)
+var vdfState = regexp.MustCompile(`(?m)^\s*"StateFlags"\s+"(\d+)"`)
+var hostOption = regexp.MustCompile(`/Rebe/HjmUriStr:https?://([^\s"\\/]+)`)
+
+const visualMarker = "RE-NASCIDO-visual.txt" // written by our installer (instalador-amigos/codigo/Mod.cs)
+
+func Look() View { return look(steamDir(), steamAccount()) }
+
+func look(steam string, account uint32) View {
+	v := View{Steam: steam != "" && exists(steam), SteamOpen: account != 0}
+	if !v.Steam {
+		return v
+	}
+	for _, lib := range libraries(steam) {
+		if v.Game = gameIn(lib); v.Game == "" {
+			continue
+		}
+		b, _ := os.ReadFile(filepath.Join(lib, "steamapps", "appmanifest_"+AppID+".acf"))
+		if m := vdfBuild.FindSubmatch(b); m != nil {
+			v.Build = string(m[1])
+		}
+		m := vdfState.FindSubmatch(b)
+		v.Ready = m == nil || string(m[1]) == "4" // 4 = installed, nothing pending
+		v.Visual = exists(filepath.Join(v.Game, visualMarker))
+		break
+	}
+	// The account signed in now; with Steam closed, the one used last.
+	files, _ := filepath.Glob(filepath.Join(steam, "userdata", "*", "config", "localconfig.vdf"))
+	if account != 0 {
+		files = []string{filepath.Join(steam, "userdata", strconv.FormatUint(uint64(account), 10), "config", "localconfig.vdf")}
+	}
+	var newest int64
+	for _, f := range files {
+		st, err := os.Stat(f)
+		if err != nil || st.ModTime().UnixNano() < newest {
+			continue
+		}
+		newest, v.Address = st.ModTime().UnixNano(), ""
+		b, _ := os.ReadFile(f)
+		if m := hostOption.FindSubmatch(b); m != nil {
+			v.Address = string(m[1])
+		}
+	}
+	return v
 }
 
 // Install is the whole one-click setup. exe is this program, game "" = find it through Steam.

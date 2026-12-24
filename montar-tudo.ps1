@@ -20,6 +20,7 @@ Write-Host '== Montando a pasta para mandar aos amigos' -ForegroundColor Red
 $pacote = "$saida\Instalar RE-NASCIDO"
 if (Test-Path $pacote) { Remove-Item $pacote -Recurse -Force }   # resultado da montagem anterior
 New-Item -ItemType Directory -Force $pacote | Out-Null
+Copy-Item "$inst\imagens" $pacote -Recurse
 Copy-Item "$inst\Instalar Mod RE-NASCIDO.exe", "$inst\Hospedar RE-NASCIDO.exe", "$inst\readme.txt" $pacote
 Compress-Archive -Path $pacote -DestinationPath "$saida\Instalar RE-NASCIDO.zip" -Force
 Get-ChildItem $saida -File -Recurse | Get-FileHash | ForEach-Object { $_.Hash.ToLower() + '  ' + (Split-Path $_.Path -Leaf) }

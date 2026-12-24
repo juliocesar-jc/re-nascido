@@ -182,3 +182,14 @@ O `servidor.js` (nosso primeiro servidor, só login, não é mais usado pelo ata
 - Instalador: mostra o IP do Radmin da pessoa para copiar, já traz no campo o IP do host que estiver copiado e abre o jogo no final. No painel, colar uma mensagem inteira no campo de IP deixa só o IP.
 - Os dois zips viraram a pasta `Instalar RE-NASCIDO`, com um `readme.txt`. O GitHub testa e monta a cada envio (`.github/workflows/montar.yml`).
 - Marca única (23/12/2026): tudo usa a logo que aparece dentro do jogo. Os ícones saem de `ferramentas/gerar-marca.ps1` (até 32 px, só o "RE:" dela) e os banners verde e vermelho trocaram a logo escura pela branca.
+
+## Overlay, código da sala e teste geral (24/12/2026, instalador versão 8)
+- Overlay (`internal/overlay`): F8 abre uma janela do próprio programa por cima do jogo, com código da sala, jogadores, bots, mapa, duração e desligar. O que tira alguém da partida pede uma segunda confirmação. Tecla e avisos em Ajustes, salvos na hora.
+- Avisos rápidos no alto da tela: alguém entrou, está na sala, saiu ou caiu; sala criada; servidor desligado. Não tiram o foco do jogo. É a ideia do "aviso de quem conecta", agora sem depender do jogo.
+- O código de quatro números da sala privada é criado pelo nosso servidor, então aparece sozinho no painel, no overlay e no programa dos amigos (endereço `/re-nascido`, só para quem está na lista). Some quando a partida começa ou a sala enche.
+- "Testar tudo" (`internal/panel/check.go`): Steam, jogo, versão, visual, endereço gravado na Steam, servidor respondendo de verdade, Radmin, lista, firewall e overlay.
+- O painel avisa se o jogo não abrir em 90 segundos, e oferece instalar pela Steam quando o jogo não está no PC.
+- "Instalar Mod" virou também o programa de jogar: botão JOGAR, estado do servidor do host, código da sala e F8. A versão do visual (`Mod.Versao`) continua 7, porque o pacote não mudou.
+- Corrigido: o texto "IP do host" ficava escondido atrás do texto de cima na janela de verdade.
+- Testado com um jogo de mentira (janela em tela cheia chamada Reverse.exe). Falta conferir no jogo.
+- `instalador-amigos/imagens`: prints dos programas, usados no README e mandados com o `readme.txt`. Feitos com nomes e IPs inventados. Ao refazer, não use dados de verdade nem capture a área de trabalho.

@@ -25,6 +25,7 @@ import (
 	"reverse-offline/internal/bots"
 	"reverse-offline/internal/httpapi"
 	"reverse-offline/internal/logx"
+	"reverse-offline/internal/overlay"
 	"reverse-offline/internal/server"
 	"reverse-offline/internal/setup"
 	"reverse-offline/internal/tracker"
@@ -68,10 +69,13 @@ type Settings struct {
 	BotChars   []string       `json:"bot_chars"`
 	Bot        map[string]any `json:"bot"`
 	Friends    []Friend       `json:"friends,omitempty"` // invited players; used only while the server is open online
+	// The overlay over the game (internal/overlay): its key, or "off", and whether it also shows short notices.
+	OverlayKey   string `json:"overlay_key"`
+	OverlayQuiet bool   `json:"overlay_quiet"`
 }
 
 func defaults() Settings {
-	return Settings{Mode: "host", Bots: 3, People: 1, Port: 5080, TU: httpapi.DefaultTU, PlayerName: "Player", BotNames: []string{"Bot 1", "Bot 2", "Bot 3", "Bot 4", "Bot 5"},
+	return Settings{Mode: "host", Bots: 3, People: 1, Port: 5080, TU: httpapi.DefaultTU, OverlayKey: overlay.DefaultKey, PlayerName: "Player", BotNames: []string{"Bot 1", "Bot 2", "Bot 3", "Bot 4", "Bot 5"},
 		BotChars: []string{"Random", "Random", "Random", "Random", "Random"},
 		Bot: map[string]any{"shoot": true, "fire_rate": 8.0, "burst": []any{5.0, 10.0}, "burst_pause": []any{0.4, 1.0},
 			"miss_chance": 0.05, "spread": 0.25, "shoot_range": 28.0, "reaction": []any{0.3, 0.7}, "speed": 3.9,
@@ -92,8 +96,10 @@ type Panel struct {
 	srv      *server.Server // nil = off; it runs inside this program
 	logf     *os.File
 	since    time.Time
-	online   string   // this PC's Radmin address while the server is open to friends ("" = this PC only)
-	invited  []Friend // who it was opened for
+	online   string           // this PC's Radmin address while the server is open to friends ("" = this PC only)
+	invited  []Friend         // who it was opened for
+	launched time.Time        // when Steam was asked to open the game, until it opens
+	over     *overlay.Overlay // nil until Serve
 }
 
 func (p *Panel) path(n string) string { return filepath.Join(p.Root, n) }
@@ -103,7 +109,7 @@ func (p *Panel) r() paths.Root { return paths.Root(p.Root) }
 func (p *Panel) load() Settings {
 	s := defaults()
 	if b, err := os.ReadFile(p.r().PanelSettings()); err == nil {
-		saved := Settings{TU: s.TU, People: 1} // settings saved before the setting existed get the default
+		saved := Settings{TU: s.TU, People: 1, OverlayKey: s.OverlayKey} // settings saved before the setting existed get the default
 		if json.Unmarshal(b, &saved) == nil {
 			bot := s.Bot
 			for k, v := range saved.Bot {
@@ -113,6 +119,9 @@ func (p *Panel) load() Settings {
 			s.Bot = bot
 			if s.Port == 0 {
 				s.Port = 5080
+			}
+			if !overlay.ValidKey(s.OverlayKey) {
+				s.OverlayKey = overlay.DefaultKey
 			}
 			for len(s.BotNames) < maxBots {
 				s.BotNames = append(s.BotNames, fmt.Sprintf("Bot %d", len(s.BotNames)+1))
@@ -158,6 +167,12 @@ func (p *Panel) clean(in map[string]any) Settings {
 	}
 	if tu, ok := in["tu"].(string); ok && httpapi.ValidTU(tu) {
 		s.TU = tu
+	}
+	if k, ok := in["overlay_key"].(string); ok && overlay.ValidKey(k) {
+		s.OverlayKey = k
+	}
+	if v, ok := in["overlay_quiet"].(bool); ok {
+		s.OverlayQuiet = v
 	}
 	if n, ok := in["player_name"].(string); ok {
 		n = strings.TrimSpace(n)
@@ -414,6 +429,7 @@ func (p *Panel) launch(port int) string {
 	if err := setup.LaunchGame(port); err != nil {
 		return ", mas o jogo não abriu: " + err.Error()
 	}
+	p.follow()
 	return ", abrindo o jogo pela Steam." + note
 }
 
@@ -507,7 +523,8 @@ func (p *Panel) status() map[string]any {
 	radminName, radminIP := radminAdapter()
 	st := map[string]any{"online": up && p.onlineIP() != "", "radmin": radminName != "", "radmin_ip": radminIP, "server": up, "game": game, "settings": s, "events": p.events(14),
 		"known_chars": p.knownChars(), "in_match": false, "players_seen": 0, "tracker": false, "setup": setup.Check(), "maxed": p.maxed(), "root": p.Root,
-		"patch_types": httpapi.PatchTypes, "default_tu": httpapi.DefaultTU}
+		"patch_types": httpapi.PatchTypes, "default_tu": httpapi.DefaultTU, "room": p.room().Code, "launching": p.launching(game, time.Now()),
+		"overlay_problem": p.overlayProblem()}
 	if up {
 		if p.onlineIP() != "" {
 			st["guests"] = p.guests()
@@ -515,9 +532,7 @@ func (p *Panel) status() map[string]any {
 		st["since"] = float64(p.since.Unix())
 		var used Settings
 		if b, err := os.ReadFile(p.r().Logs("panel_started.json")); err == nil && json.Unmarshal(b, &used) == nil {
-			a, _ := json.Marshal(used)
-			c, _ := json.Marshal(s)
-			st["restart_needed"] = string(a) != string(c)
+			st["restart_needed"] = needsRestart(used, s)
 		}
 	}
 	if fi, err := os.Stat(p.r().Logs("host_pos.json")); err == nil && time.Since(fi.ModTime()) < 3*time.Second && game {
@@ -576,7 +591,7 @@ func (p *Panel) Serve(port int, openBrowser bool) error {
 		var body map[string]any
 		json.NewDecoder(r.Body).Decode(&body)
 		act := strings.TrimPrefix(r.URL.Path, "/api/")
-		if act == "start" || act == "stop" || act == "restart" || act == "play" || act == "online" || act == "clearfw" || act == "setup" || act == "uninstall" || act == "maxon" || act == "maxoff" {
+		if act == "start" || act == "stop" || act == "restart" || act == "play" || act == "online" || act == "clearfw" || act == "setup" || act == "uninstall" || act == "check" || act == "maxon" || act == "maxoff" {
 			if !p.proc.TryLock() {
 				j(w, 409, map[string]any{"error": "Outra ação ainda está em andamento. Tente de novo em instantes."})
 				return
@@ -627,6 +642,14 @@ func (p *Panel) Serve(port int, openBrowser bool) error {
 				}
 			}
 			j(w, 200, map[string]any{"error": err.Error() + "."})
+		case "check":
+			j(w, 200, map[string]any{"results": p.check()})
+		case "overlay":
+			if !p.over.Show() {
+				j(w, 200, map[string]any{"error": "O Windows não deixou abrir o overlay."})
+				return
+			}
+			j(w, 200, map[string]any{"msg": "Aberto no canto da tela. Esc fecha."})
 		case "clearfw":
 			if p.onlineIP() != "" {
 				j(w, 200, map[string]any{"error": "Feche o servidor para os amigos primeiro."})
@@ -690,6 +713,8 @@ func (p *Panel) Serve(port int, openBrowser bool) error {
 			j(w, 404, map[string]any{"error": "not found"})
 		}
 	})
+	p.over = overlay.Start(overlay.Source{State: p.overlayState, Logo: logo,
+		Do: func(action string, m overlay.Match) string { return p.overlayDo(port, action, m) }})
 	os.MkdirAll(p.r().Logs(), 0o755)
 	if f, err := os.Create(p.r().Logs("falha.log")); err == nil { // the window closes with a crash; its text stays here
 		debug.SetCrashOutput(f, debug.CrashOptions{})
