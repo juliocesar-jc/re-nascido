@@ -129,6 +129,7 @@ footer{margin-top:56px;color:var(--mute);font-size:13px}
  <div class="linha" id="origem"><span>Origem do jogo</span><div class="acoes" style="align-items:center"><div class="seg" id="source" role="radiogroup" aria-label="Origem do jogo"></div><button id="b-pasta" hidden>Trocar pasta</button></div><small id="source-note" style="overflow-wrap:anywhere"></small></div>
  <div class="linha"><label for="player_name">Seu nome</label><input type="text" id="player_name" maxlength="16"></div>
  <div class="linha"><span>Bots</span><div class="seg" id="bots" role="radiogroup" aria-label="Quantidade de bots"></div><small id="bots-note"></small></div>
+ <div class="linha"><span>Bots com amigos</span><div class="seg" id="friend_bots" role="radiogroup" aria-label="Bots na sala dos amigos"></div><small id="fb-note"></small></div>
  <div class="linha"><label for="stage">Mapa</label><select id="stage"><option value="0">Aleatório</option>
   <option value="1">Delegacia de Raccoon City</option><option value="2">Casa dos Baker</option><option value="3">Vilarejo</option>
   <option value="4">Tutorial (não testado)</option><option value="5">Área de treino (não testada)</option></select><small id="stage-note">Escolher o mapa é experimental.</small></div>
@@ -220,6 +221,7 @@ function seg(id,ops){for(const[v,t]of ops)$(id).append(el('label',{},el('input',
 const segVal=id=>(document.querySelector(`input[name=${id}]:checked`)||{}).value;
 const segSet=(id,v)=>qa(`input[name=${id}]`).forEach(e=>e.checked=e.value===String(v));
 seg('bots',[1,2,3,4,5].map(n=>[n,n]));
+seg('friend_bots',[['nao','Sem bots'],['sim','Com bots']]);
 seg('nivel',[['facil','Fácil'],['medio','Médio'],['dificil','Difícil'],['meu','Personalizada']]);
 seg('source',[['steam','Steam'],['external','Externo']]);
 seg('mode',[['host','Você'],['joiner','Bot gravado']]);
@@ -270,7 +272,7 @@ qa('nav button').forEach(b=>b.onclick=()=>{qa('nav button').forEach(x=>x.setAttr
  qa('.aba').forEach(a=>a.hidden=a.id!=='aba-'+b.dataset.aba);if(b.dataset.aba==='ajustes')firewall();scrollTo(0,0);});
 
 function fill(s){
- S=s; segSet('mode',s.mode); segSet('bots',Math.max(1,s.bots)); $('player_name').value=s.player_name;
+ S=s; segSet('mode',s.mode); segSet('bots',Math.max(1,s.bots)); segSet('friend_bots',s.friend_bots?'sim':'nao'); $('player_name').value=s.player_name;
  const tu=$('tu'); if(!tu.options.length&&ST) for(const v of ['',...(ST.patch_types||[])])
   tu.append(el('option',{value:v,textContent:(v?v.replace('TITLE_UPDATE_','Atualização ').replace('MAIN_GAME','Lançamento').replace('PREMASTER','Pré-lançamento').replace('_','.'):'Não informar')+(v===ST.default_tu?' (recomendada)':'')}));
  tu.value=s.tu||''; $('stage').value=s.stage||0; $('match_min').value=s.match_min||0;
@@ -283,13 +285,17 @@ function fill(s){
 }
 function labels(){
  for(const[k,,,,,f]of FINOS)$('v-'+k).textContent=f($(k).value);
- const online=!!(ST&&ST.online), gravado=!online&&segVal('mode')==='joiner', nb=+segVal('bots');
- qa('input[name=bots]').forEach(e=>e.disabled=gravado||online);
+ const online=!!(ST&&ST.online), gravado=!online&&segVal('mode')==='joiner', nb=+segVal('bots'), junto=segVal('friend_bots')==='sim';
+ qa('input[name=bots]').forEach(e=>e.disabled=gravado||(online&&!junto));
+ const nomes=qa('#lista-amigos .fi').filter(e=>e.value.trim()).length, cabem=Math.max(0,Math.min(nb,5-nomes)), um=(n,a,b)=>n===1?'1 '+a:n+' '+b;
+ $('fb-note').textContent=!junto?'Com amigos, só entram pessoas.':segVal('mode')==='joiner'?'O bot gravado não joga com amigos. Mude em Ajustes para usar bots.'
+  :!cabem?'A sua lista já ocupa a sala toda, então não sobra lugar para bots.'
+  :'Só na sala privada que você criar: você, '+(nomes?um(nomes,'convidado','convidados'):'os convidados')+' e '+um(cabem,'bot','bots')+'. Cada convidado tem lugar guardado. Na partida pública, só pessoas.';
  $('aba-bots').classList.toggle('inativo',gravado);
  qa('#lista-bots .bot').forEach((e,i)=>e.hidden=i>=Math.max(1,gravado?1:nb));
  let n=Object.keys(NIVEIS).find(n=>Object.entries(NIVEIS[n]).every(([k,v])=>Math.abs($(k).value-v)<.001));
  segSet('nivel',n||'meu');
- $('bots-note').textContent=gravado?'O modo com bot gravado usa só 1 bot.':'Bots, mapa e duração valem só para Jogar com bots. Com amigos, a partida não tem bots e usa o padrão do jogo.';
+ $('bots-note').textContent=gravado?'O modo com bot gravado usa só 1 bot.':'Mapa e duração valem só para Jogar com bots. Com amigos, a partida usa o que for escolhido no jogo.';
  $('mode-note').textContent=gravado?'Você entra em uma partida gravada, com 1 bot que repete o que foi gravado.':'A partida roda no seu jogo, e os bots jogam por conta própria.';
  barra();
 }
@@ -301,7 +307,7 @@ function barra(){
 }
 function collect(){
  const g=k=>+$(k).value, r=g('reaction');
- return {mode:segVal('mode'),bots:+segVal('bots'),people:1,tu:$('tu').value,stage:g('stage'),match_min:g('match_min'),player_name:$('player_name').value,
+ return {mode:segVal('mode'),bots:+segVal('bots'),people:1,friend_bots:segVal('friend_bots')==='sim',tu:$('tu').value,stage:g('stage'),match_min:g('match_min'),player_name:$('player_name').value,
   friends:qa('#lista-amigos .bot').map(e=>({ip:e.querySelector('.fi').value,name:e.querySelector('.fn').value})).filter(f=>f.ip.trim()),
   bot_names:qa('.bn').map(e=>e.value),bot_chars:qa('.bc').map(e=>e.value),
   bot:{shoot:$('shoot').checked,move_shoot:$('move_shoot').checked,creature:$('creature').checked,infinite_ammo:$('infinite_ammo').checked,

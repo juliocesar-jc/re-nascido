@@ -50,6 +50,14 @@ func matchSize(s Settings) int {
 	return int(clampf(float64(s.Bots+max(s.People, 1)), 2, maxBots+1))
 }
 
+// friendBots: how many bots play along with friends. Each invited person keeps a seat; the recorded bot cannot join.
+func friendBots(s Settings) int {
+	if !s.FriendBots || s.Mode == "joiner" {
+		return 0
+	}
+	return max(0, min(s.Bots, maxBots-len(s.Friends)))
+}
+
 // charNames: the survivors the game lets you pick (CharacterSpawnUserData); Carlos (5) is in the enum only.
 var charNames = []string{"Random", "Leon", "Claire", "Hunk", "Jill", "Ada", "Chris",
 	"Umber Eyes", "Canine", "Lobo", "Night Howl", "Tundra"}
@@ -70,6 +78,7 @@ type Settings struct {
 	BotChars   []string       `json:"bot_chars"`
 	Bot        map[string]any `json:"bot"`
 	Friends    []Friend       `json:"friends,omitempty"` // invited players; used only while the server is open online
+	FriendBots bool           `json:"friend_bots"`       // bots also join the private room while it is open to friends
 	// The overlay over the game (internal/overlay): its key, or "off", and whether it also shows short notices.
 	OverlayKey   string `json:"overlay_key"`
 	OverlayQuiet bool   `json:"overlay_quiet"`
@@ -176,6 +185,9 @@ func (p *Panel) clean(in map[string]any) Settings {
 	}
 	if k, ok := in["overlay_key"].(string); ok && overlay.ValidKey(k) {
 		s.OverlayKey = k
+	}
+	if v, ok := in["friend_bots"].(bool); ok {
+		s.FriendBots = v
 	}
 	if v, ok := in["overlay_quiet"].(bool); ok {
 		s.OverlayQuiet = v
@@ -368,8 +380,8 @@ func (p *Panel) start(s Settings) string {
 		return "não ligou, falha ao gravar os registros: " + err.Error()
 	}
 	os.Remove(p.r().Presence()) // from the last time
-	online := p.onlineIP()
-	if online != "" { // people only: with bots each person would get a match of their own
+	online, withFriends := p.onlineIP(), friendBots(s)
+	if online != "" { // a public match waits for the people only; bots, if wanted, join the private room
 		s.Mode, s.Bots, s.People = "host", 0, 1+len(s.Friends)
 	}
 	opt := server.Options{Root: p.Root, Ports: []int{s.Port}, Bots: s.Bots, Players: matchSize(s), FillWait: 15, TU: s.TU, Listen: online}
@@ -377,6 +389,7 @@ func (p *Panel) start(s Settings) string {
 		opt.TU = httpapi.DefaultTU
 	}
 	if online != "" {
+		opt.Bots = withFriends
 		opt.Friends = map[string]bool{}
 		for _, f := range s.Friends {
 			opt.Friends[f.IP] = true
