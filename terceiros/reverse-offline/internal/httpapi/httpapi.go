@@ -77,7 +77,7 @@ func customProperty() string {
 		"D2Deadline": "655122816000000000", "ELOFormulaConstant": "400", "MR_Factor": "1.0",
 		"LoserValues": []any{map[string]any{"MR_Under": 1500, "LoserValue": 0.95},
 			map[string]any{"MR_Under": 2000, "LoserValue": 0.9}, map[string]any{"MR_Under": 3300, "LoserValue": 0.9}},
-		"Weapons": []any{}, "Skills": []any{}}
+		"Weapons": []any{}, "Skills": []any{}, "EulaVer": "0"}
 	if TUVer != "" {
 		m["TUVer"] = TUVer
 	}
