@@ -29,7 +29,7 @@ button:disabled{opacity:.4;cursor:default}
 button:active:not(:disabled){transform:scale(.98)}
 :focus-visible{outline:2px solid #fff;outline-offset:2px}
 .jogar,.barra .cheio{background:var(--marca);border-color:var(--marca);color:#fff}
-.jogar{font:26px/1 var(--cond);font-stretch:75%;font-weight:600;text-transform:uppercase;letter-spacing:.05em;padding:12px 44px 11px}
+.jogar{font:26px/1 var(--cond);font-stretch:75%;font-weight:600;text-transform:uppercase;letter-spacing:.05em;padding:12px 20px 11px;width:100%;text-align:center}
 .jogar:hover:not(:disabled),.barra .cheio:hover:not(:disabled){background:#e00434;border-color:#e00434}
 .topo{padding:0 0 24px}
 .pulso{position:relative;height:88px;padding:8px 0;overflow:hidden;color:var(--claro);border:1px solid rgba(255,84,112,.12);border-radius:6px;
@@ -56,6 +56,8 @@ h2{font-size:24px;line-height:1.2;letter-spacing:.03em;margin:36px 0 12px}
 .aba>h2:first-child{margin-top:0}
 .sub{color:var(--mute);margin:0 0 20px;max-width:58ch}
 .acoes{display:flex;gap:10px;flex-wrap:wrap;align-items:stretch}
+.acoes-main{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.acoes-sec{display:flex;gap:10px;flex-wrap:wrap}
 .msg{min-height:22px;margin:10px 0 0;color:var(--mute);font-size:13px}
 .erro{color:var(--alerta)!important}
 .linha{display:grid;grid-template-columns:140px minmax(0,1fr);gap:4px 20px;align-items:center;padding:14px 0;border-top:1px solid var(--line);transition:background .15s}
@@ -111,7 +113,8 @@ footer{margin-top:48px;color:var(--mute);font-size:12px}
  nav button{padding:9px 12px;margin:0 0 -1px;border-left:0;border-bottom:3px solid transparent}
  nav button[aria-selected=true]{border-bottom-color:var(--marca);background:none}
  h1{font-size:34px}.barra{padding:10px 14px}}
-@media (max-width:560px){nav button{font-size:17px;padding:9px 7px}.linha{grid-template-columns:1fr}.linha small{grid-column:1}.exame{grid-template-columns:12px minmax(0,1fr)}.exame span{grid-column:2}.bot,.bot.amigo{grid-template-columns:1fr}.amigo button{justify-self:start}}
+@media (max-width:560px){nav button{font-size:17px;padding:9px 7px}.linha{grid-template-columns:1fr}.linha small{grid-column:1}.exame{grid-template-columns:12px minmax(0,1fr)}.exame span{grid-column:2}.bot,.bot.amigo{grid-template-columns:1fr}.amigo button{justify-self:start}
+ .acoes-main{grid-template-columns:1fr}.jogar{font-size:22px;padding:11px 16px 10px}}
 @media (prefers-reduced-motion:reduce){.vivo .pulso .batida{animation:none}.pulso .dot{animation:none!important}}
 </style></head><body><main id="app">
 <header><div class="marca"><img src="/logo.png" width="1200" height="321" alt="RE:Nascido"><div class="lang" role="radiogroup" aria-label="Language">
@@ -133,9 +136,11 @@ footer{margin-top:48px;color:var(--mute);font-size:12px}
   </svg><div class="info"><span class="dot"></span><span id="pulse-label" data-t="st_offline">OFFLINE</span></div></div>
   <h1 id="estado" data-t="st_loading">Carregando</h1>
   <p class="sub" id="detalhe"></p>
-  <div class="acoes">
+  <div class="acoes-main">
    <button class="jogar" id="b-play" data-t="btn_play_bots">Jogar com bots</button>
    <button class="jogar" id="b-amigos" data-t="btn_play_friends">Jogar com amigos</button>
+  </div>
+  <div class="acoes-sec">
    <button id="b-start" data-t="btn_start">Ligar só o servidor</button>
    <button id="b-stop" hidden data-t="btn_stop">Desligar servidor</button>
    <button id="b-exame" data-t="btn_test">Testar tudo</button>
