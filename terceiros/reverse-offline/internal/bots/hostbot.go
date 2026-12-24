@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"reverse-offline/internal/brain"
+	"reverse-offline/internal/lobby"
 	"reverse-offline/internal/msgpack"
 	"reverse-offline/internal/nav"
 	"reverse-offline/internal/netid"
@@ -448,6 +449,9 @@ func (h *Handler) hostMode(c *Ctx, body []byte, script map[string]any) ([][]byte
 	var out [][]byte
 	if hb != nil {
 		out = append(out, c.Wrap(hb))
+	}
+	if h.Friends && c.PlayerAccount != lobby.HostAccount {
+		return out, "data from a friend -> ack only" // the match runs in the host's game; bots join only there
 	}
 	if v, _ := script["organic_join"].(bool); v && !wire.IsHeartbeat(body) && !st.jrStarted {
 		st.jrStarted = true
