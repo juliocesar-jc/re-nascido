@@ -1,7 +1,8 @@
 ﻿// RE:NASCIDO - o que o instalador faz de verdade. A parte da janela está em Janela.cs.
 // São duas coisas: põe o visual do RE:NASCIDO na pasta do jogo (dois arquivos novos) e escreve o endereço
 // do host, que a pessoa digita, na opção de inicialização do jogo na Steam. Nenhum IP vem dentro do programa.
-// Não pede administrador, não usa a internet e não altera nenhum arquivo original do jogo.
+// Não pede administrador e não altera nenhum arquivo original do jogo. A única conversa pela rede é com o servidor
+// do host, para saber se ele está aberto e qual é o código da sala.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -21,7 +22,7 @@ class Aviso : Exception { public Aviso(string texto) : base(texto) { } }
 
 class Mod
 {
-    public const string Versao = "7";
+    public const string Versao = "7";                         // versão do visual: só muda quando o logo.pak.gz muda
     const string Jogo = "1236300";                            // número do Re:Verse na Steam
     const string Opcao = "/Rebe/HjmUriStr:";                  // opção do próprio jogo que diz qual servidor usar
     public const string Pacote = "re_chunk_000.pak.patch_001.pak"; // imagens e textos novos, com o nome que o jogo procura
@@ -229,9 +230,10 @@ class Mod
         return achado == null || achado.StartsWith("127.") || achado.Split(':')[0] == meu ? null : achado;
     }
 
-    string Servidor()
+    string Servidor() { return Servidor(Host); }
+    string Servidor(string texto)
     {
-        string host = HostCerto(Host);
+        string host = HostCerto(texto);
         if (host == null) throw new Aviso("Confira o IP do host. Ele tem quatro números e começa com 26.");
         string[] p = host.Split(':');
         // No PC de quem hospeda, o jogo conversa com o servidor por dentro do próprio PC.
@@ -270,6 +272,34 @@ class Mod
         return "";
     }
 
+    // ---------- O servidor do host está aberto? ----------
+    public class EstadoDoHost { public bool Aberto; public string Sala = ""; }
+    // Pergunta ao servidor do host. Só aceita dele um código de quatro números; o resto da resposta é ignorado.
+    public virtual EstadoDoHost Olhar(string host)
+    {
+        var r = new EstadoDoHost();
+        try
+        {
+            var p = (HttpWebRequest)WebRequest.Create(Servidor(host) + "/re-nascido");
+            p.Proxy = null;
+            p.AllowAutoRedirect = false;
+            p.KeepAlive = false;
+            p.Timeout = p.ReadWriteTimeout = 3000;
+            using (WebResponse w = p.GetResponse())
+            using (var s = new StreamReader(w.GetResponseStream(), Encoding.UTF8))
+            {
+                var b = new char[2048];
+                int n = s.ReadBlock(b, 0, b.Length);
+                r.Aberto = true;
+                Match m = Regex.Match(new string(b, 0, n), "\"sala\"\\s*:\\s*\"(\\d{4})\"");
+                if (m.Success) r.Sala = m.Groups[1].Value;
+            }
+        }
+        catch (WebException e) { r.Aberto = e.Response != null; if (e.Response != null) e.Response.Close(); }
+        catch (Exception) { }                                 // IP errado ou rede desligada: conta como fechado
+        return r;
+    }
+
     // ---------- 5. Fechar e abrir a Steam ----------
     // A Steam regrava esse arquivo quando fecha, então ela precisa estar fechada na hora da mudança.
     protected virtual void FecharSteam(string steam)
@@ -303,6 +333,19 @@ class Mod
         }
         catch { return false; }
     }
+
+    // O visual instalado é o deste programa? Se há outro mod no lugar, não há o que atualizar.
+    public bool Atualizado()
+    {
+        try
+        {
+            string pasta = AcharJogo(Steam()), marca = pasta + "\\" + Marca;
+            if (pasta == null) return false;
+            return File.Exists(marca) ? File.ReadAllText(marca).Contains("Versão " + Versao + ".") : File.Exists(pasta + "\\" + Pacote);
+        }
+        catch { return false; }
+    }
+    public bool JogoAberto() { return Aberto("Reverse"); }
 
     // Diz se vai ser preciso fechar a Steam, para a janela perguntar antes. Também só olha.
     public bool PrecisaFecharSteam(bool instalar)

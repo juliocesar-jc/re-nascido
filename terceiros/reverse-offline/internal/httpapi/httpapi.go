@@ -325,6 +325,21 @@ func playarea(id string) map[string]any {
 		"areas": []any{map[string]any{"name": id, "regions": []any{map[string]any{"name": id, "state": "up", "latency": 1}}}}}
 }
 
+// StatePath is ours, not the game's: the friends' installer asks it whether the server is up and which room is open.
+// Only invited addresses get this far (access.go).
+const StatePath = "/re-nascido"
+
+func (s *Server) state(w http.ResponseWriter, r *http.Request) {
+	if r.Method != "GET" {
+		http.Error(w, "GET only", http.StatusMethodNotAllowed)
+		return
+	}
+	room := s.Lobby.Room()
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	json.NewEncoder(w).Encode(map[string]any{"app": "RE-NASCIDO", "sala": room.Code, "na_sala": room.Players})
+}
+
 // ServeHTTP logs and answers one request (or upgrades to the notification WebSocket).
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if !s.knownHost(r) {
@@ -335,6 +350,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// A launch option typed with a "/" at the end makes the game ask for "//systems/...".
 	if strings.HasPrefix(r.URL.Path, "//") {
 		r.URL.Path, r.URL.RawPath = "/"+strings.TrimLeft(r.URL.Path, "/"), ""
+	}
+	if r.URL.Path == StatePath { // asked every few seconds, so it stays out of the log
+		s.state(w, r)
+		return
 	}
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody))
 	if err != nil {

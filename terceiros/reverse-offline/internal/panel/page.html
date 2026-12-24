@@ -68,6 +68,10 @@ textarea{display:block;width:100%;max-width:640px;padding:12px 14px;border:1px s
 .bot.amigo{grid-template-columns:1fr 1fr auto}
 .meuip{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;margin-top:14px}
 .meuip b{font:40px/1 var(--cond);font-stretch:75%;font-weight:600;letter-spacing:.03em;user-select:all}
+.exame{display:grid;grid-template-columns:14px 180px minmax(0,1fr);gap:4px 14px;align-items:baseline;padding:11px 0;border-top:1px solid var(--line)}
+.exame i{width:10px;height:10px;background:var(--bem)}.exame.warn i{background:var(--alerta)}.exame.bad i{background:var(--claro)}
+.exame b{font:18px/1.3 var(--cond);font-stretch:75%;letter-spacing:.02em}.exame span{color:var(--mute);font-size:15px}
+.botao{display:inline-block;border:1px solid #514845;background:rgba(11,10,10,.5);padding:10px 18px;color:inherit;text-decoration:none}.botao:hover{border-color:var(--ink)}
 .marcas{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px 24px}
 .marcas label{display:flex;gap:10px;align-items:center}
 input[type=checkbox],input[type=range]{accent-color:var(--marca)}
@@ -90,7 +94,7 @@ footer{margin-top:56px;color:var(--mute);font-size:13px}
  nav button{padding:10px 14px;margin:0 0 -1px;border-left:0;border-bottom:3px solid transparent}
  nav button[aria-selected=true]{border-bottom-color:var(--marca);background:none}
  h1{font-size:38px}.barra{padding:12px 16px}}
-@media (max-width:560px){nav button{font-size:19px;padding:10px 8px}.linha{grid-template-columns:1fr}.linha small{grid-column:1}.bot,.bot.amigo{grid-template-columns:1fr}.amigo button{justify-self:start}}
+@media (max-width:560px){nav button{font-size:19px;padding:10px 8px}.linha{grid-template-columns:1fr}.linha small{grid-column:1}.exame{grid-template-columns:14px minmax(0,1fr)}.exame span{grid-column:2}.bot,.bot.amigo{grid-template-columns:1fr}.amigo button{justify-self:start}}
 @media (prefers-reduced-motion:reduce){.vivo .pulso .batida{animation:none}}
 </style></head><body><main id="app">
 <header><p class="marca"><img src="/logo.png" width="1200" height="321" alt="RE:Nascido"></p>
@@ -114,8 +118,12 @@ footer{margin-top:56px;color:var(--mute);font-size:13px}
    <button class="jogar" id="b-amigos">Jogar com amigos</button>
    <button id="b-start">Ligar só o servidor</button>
    <button id="b-stop" hidden>Desligar servidor</button>
+   <button id="b-exame">Testar tudo</button>
   </div>
   <p class="msg" id="msg" role="status"></p>
+  <div id="falta" hidden><p class="dica" style="margin:0 0 12px">Se o Re:Verse está na sua biblioteca da Steam, dá para instalar daqui. Depois volte para esta tela.</p><a class="botao" href="steam://install/1236300">Instalar pela Steam</a></div>
+  <div id="sala" hidden><h2>Código da sala</h2><div class="meuip"><b id="codigo"></b><button id="b-sala">Copiar convite da sala</button></div><p class="dica">Quem instalou o mod também vê este código no programa Instalar Mod RE-NASCIDO.</p></div>
+  <div id="exame" hidden><h2 id="exame-titulo"></h2><div id="exame-lista"></div></div>
   <div id="quem" hidden><h2>Quem está aqui</h2><div id="guests"></div></div>
  </div>
  <div class="linha"><label for="player_name">Seu nome</label><input type="text" id="player_name" maxlength="16"></div>
@@ -165,6 +173,12 @@ footer{margin-top:56px;color:var(--mute);font-size:13px}
  <p class="dica" id="max-texto" style="margin:0 0 14px"></p>
  <div class="acoes"><button id="b-max">Colocar no máximo</button><button id="b-normal" hidden>Voltar ao meu progresso</button></div>
  <p class="msg" id="max-msg" role="status"></p>
+ <h2>Overlay no jogo</h2>
+ <p class="dica" style="margin:0 0 14px">Uma janela do RE:Nascido por cima do jogo, para ver o código da sala, quem entrou e mudar a próxima partida sem dar Alt+Tab. Se ela não aparecer, use o modo janela sem bordas nas opções de vídeo do jogo.</p>
+ <div id="ov"><div class="linha"><label for="ov-tecla">Tecla</label><select id="ov-tecla"></select><small>Só funciona com o jogo aberto, então não atrapalha outros programas.</small></div>
+ <div class="marcas" style="padding-bottom:16px"><label><input type="checkbox" id="ov-avisos"> Mostrar avisos rápidos no jogo</label></div></div>
+ <div class="acoes"><button id="b-ov">Ver como fica</button></div>
+ <p class="msg" id="ov-msg" role="status"></p>
  <h2>Partida</h2>
  <div class="linha"><span>Quem hospeda</span><div class="seg" id="mode" role="radiogroup" aria-label="Quem hospeda"></div><small id="mode-note"></small></div>
  <div class="linha"><label for="tu">Conteúdo do jogo</label><select id="tu"></select><small>Define quais personagens aparecem. A 3.5 é a mais nova que o jogo aceita e tem todos. Vale depois de reiniciar o servidor e o jogo.</small></div>
@@ -230,9 +244,14 @@ const convite=()=>!opcao()?'Ligue o Radmin VPN para montar o convite.':`Bora jog
 
 ${meuIp()}
 
-4. Espere eu avisar que o servidor está aberto e só então clique em Jogar na Steam.
+4. O programa avisa quando o meu servidor estiver aberto e mostra o código da sala. Clique em JOGAR e entre na sala privada com esse código.
 
-O mod só precisa ser instalado uma vez. Para trocar o IP ou remover tudo, abra o mesmo programa de novo.`;
+O mod só precisa ser instalado uma vez. Nas próximas, abra o mesmo programa e clique em JOGAR.`;
+const conviteSala=()=>'RE:Nascido: a sala está aberta! Código: '+ST.room+(ST.online&&meuIp()?'. IP do host: '+meuIp():'');
+for(const k of ['F5','F6','F7','F8','F9','F10','F11'])$('ov-tecla').append(el('option',{value:k,textContent:k+(k==='F8'?' (padrão)':'')}));
+$('ov-tecla').append(el('option',{value:'off',textContent:'Desligado'}));
+async function overlay(){await post('/api/save',{mode:ST.settings.mode,overlay_key:$('ov-tecla').value,overlay_quiet:!$('ov-avisos').checked},'ov-msg','Salvo.');}
+$('ov-tecla').onchange=$('ov-avisos').onchange=overlay;
 async function copiar(b,t){try{await navigator.clipboard.writeText(t);}catch(e){const a=el('textarea',{value:t});document.body.append(a);a.select();document.execCommand('copy');a.remove();}
  b.dataset.t=b.dataset.t||b.textContent; b.textContent='Copiado'; setTimeout(()=>b.textContent=b.dataset.t,2000);}
 let amigosVistos=null;
@@ -288,6 +307,7 @@ function collect(){
    burst:[1,g('burst')],burst_pause:[g('burst_pause'),0],near:g('near'),far:g('far'),roll_chance:g('roll_chance')}};
 }
 document.addEventListener('input',e=>{
+ if(e.target.closest('#ov'))return; // o overlay salva na hora e não mexe no servidor
  if(e.target.name==='nivel'){const n=NIVEIS[e.target.value]; if(n)for(const k in n)$(k).value=n[k]; else qa('details')[0].open=true;}
  dirty=true; labels(); if(e.target.name==='nivel')segSet('nivel',e.target.value);
 });
@@ -300,7 +320,7 @@ async function post(path,body,msgId,okText,espera){
  busy=false; poll();
 }
 function botoes(){const up=ST&&ST.server, su=(ST&&ST.setup)||{};
- for(const id of ['b-amigos','b-limpar','b-start','b-stop','b-save','b-restart','b-setup','b-uninstall'])$(id).disabled=busy;
+ for(const id of ['b-exame','b-ov','ov-tecla','ov-avisos','b-amigos','b-limpar','b-start','b-stop','b-save','b-restart','b-setup','b-uninstall'])$(id).disabled=busy;
  for(const id of ['b-max','b-normal'])$(id).disabled=busy||!su.game||(ST&&ST.game);
  $('b-play').disabled=busy||!su.game||(up&&ST.game);
  $('b-amigos').disabled=busy||!su.game||(ST&&ST.online&&ST.game);
@@ -317,6 +337,16 @@ $('b-amigos').onclick=()=>{
  if(!document.querySelector('.fi'))amigo(); document.querySelector('.fi').focus();};
 $('b-limpar').onclick=async()=>{await post('/api/clearfw',{},'fw-msg'); setTimeout(firewall,4000);};
 $('b-ip').onclick=e=>copiar(e.target,meuIp()); $('b-copiar').onclick=e=>copiar(e.target,opcao()); $('b-convite').onclick=e=>copiar(e.target,convite());
+$('b-sala').onclick=e=>copiar(e.target,conviteSala());
+$('b-ov').onclick=()=>post('/api/overlay',{},'ov-msg');
+$('b-exame').onclick=async()=>{
+ if(busy)return; busy=true; botoes(); $('exame').hidden=false; $('exame-lista').textContent=''; $('exame-titulo').textContent='Testando…';
+ try{const j=await(await fetch('/api/check',{method:'POST'})).json(); if(j.error)throw j.error;
+  const ruins=j.results.filter(x=>x.state==='bad').length, avisos=j.results.filter(x=>x.state==='warn').length;
+  $('exame-titulo').textContent=ruins?(ruins===1?'1 problema para resolver':ruins+' problemas para resolver'):avisos?'Dá para jogar, com '+(avisos===1?'1 aviso':avisos+' avisos'):'Tudo certo';
+  $('exame-lista').append(...j.results.map(x=>el('div',{className:'exame '+x.state},el('i',{title:{ok:'Certo',warn:'Aviso',bad:'Problema'}[x.state]}),el('b',{textContent:x.name}),el('span',{textContent:x.text}))));
+ }catch(e){$('exame-titulo').textContent=typeof e==='string'?e:'O teste não terminou. Tente de novo.';}
+ busy=false; poll();};
 const sair=t=>!(ST&&ST.in_match)||confirm(t);
 $('b-play').onclick=async()=>{
  if(ST&&ST.online){ // sai do modo amigos: fecha para a rede antes de ligar só neste PC
@@ -353,7 +383,11 @@ async function poll(){
    :st.server?['Servidor ligado',st.online?'Aberto só para a sua lista de jogadores. Falta abrir o jogo.':'Falta abrir o jogo. Servidor com '+bots+'.']
    :st.game?['Servidor desligado','O jogo está aberto. Ligue o servidor, feche o jogo e abra por aqui.']
    :['Pronto para jogar','Com bots, o servidor fica só neste PC. Com amigos, ele abre só para a sua lista.'];
-  if($('estado').textContent!==t)$('estado').textContent=t; $('detalhe').textContent=d;
+  const abre={opening:['Abrindo o jogo','A Steam está abrindo o Re:Verse. Pode levar um minuto.'],failed:['O jogo ainda não abriu','Olhe a janela da Steam: ela pode estar pedindo login, atualizando ou esperando uma confirmação. Depois clique em jogar de novo.']}[st.server&&su.game?st.launching:'']||[t,d];
+  if($('estado').textContent!==abre[0])$('estado').textContent=abre[0]; $('detalhe').textContent=abre[1];
+  $('falta').hidden=!!su.game||!su.supported; $('sala').hidden=!st.room; $('codigo').textContent=st.room||'';
+  if(!busy&&!$('ov').contains(document.activeElement)){$('ov-tecla').value=s.overlay_key; $('ov-avisos').checked=!s.overlay_quiet;}
+  if(st.overlay_problem){$('ov-msg').textContent=st.overlay_problem; $('ov-msg').className='msg erro';}
   $('setup').hidden=!su.supported||!su.game; $('b-uninstall').hidden=!su.shortcut; $('b-setup').hidden=!!su.shortcut;
   $('su-short').textContent=su.shortcut?'O atalho RE-Nascido está na área de trabalho e no menu Iniciar.':'Cria o atalho RE-Nascido na área de trabalho e no menu Iniciar, que abre este painel.';
   $('b-max').hidden=!!st.maxed; $('b-normal').hidden=!st.maxed;

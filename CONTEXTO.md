@@ -3,7 +3,7 @@
 Este arquivo reúne o contexto para quem nunca viu o projeto. O histórico completo está em `ANOTACOES.md`; onde os dois diferem, vale este.
 
 ## O projeto
-O servidor oficial do Resident Evil Re:Verse (Steam 1236300, build 11027038) foi desligado. O RE:NASCIDO é um servidor local com painel, mais um mod visual e dois instaladores, para jogar contra bots ou com amigos pelo Radmin VPN. É um projeto de fã, mantido pela equipe do RE:NASCIDO.
+O servidor oficial do Resident Evil Re:Verse (Steam 1236300, build 11027038) foi desligado. O RE:NASCIDO é um servidor local com painel, mais um mod visual e dois instaladores, para jogar contra bots ou com amigos pelo Radmin VPN. É um projeto de fã, mantido pela equipe do RE:NASCIDO, feito a partir do reverse-offline de Ryan6795. O crédito a ele fica em destaque no README, no `readme.txt`, no painel e em cada release.
 
 Responda em português do Brasil, em linguagem simples.
 
@@ -15,10 +15,11 @@ Responda em português do Brasil, em linguagem simples.
 
 ## Onde está cada coisa
 - `terceiros/reverse-offline`: servidor e painel, em Go. Base: https://github.com/Ryan6795/reverse-offline, commit 675d4a0, MIT. O primeiro commit deste repositório é essa base (sem a DLL pronta); o segundo traz as nossas mudanças, então `git diff` entre os dois mostra o que é nosso.
-  - `internal/panel/page.html`: a interface inteira, embutida no exe. `panel.go`: ações. `online.go` e `elevate_windows.go`: modo amigos e firewall. `conta.go`: "Conta no máximo".
-  - `internal/server`: liga e desliga o servidor. `internal/httpapi`: login e API, com controle de acesso (`access.go`) e registro sem segredos (`privacy.go`). `internal/lobby`: salas. `internal/signaling`: UDP/DTLS. `internal/bots` e `internal/brain`: bots. `internal/save`: formato do save.
+  - `internal/panel/page.html`: a interface inteira, embutida no exe. `panel.go`: ações. `online.go` e `elevate_windows.go`: modo amigos e firewall. `conta.go`: "Conta no máximo". `check.go`: botão "Testar tudo". `overlay.go`: o que o overlay mostra e pode fazer.
+  - `internal/overlay`: a janela por cima do jogo (F8) e os avisos rápidos. Win32 puro, sem gancho de teclado e sem tocar no processo do jogo; a tecla só é registrada com o jogo aberto. Mantenha assim, por causa do antivírus.
+  - `internal/server`: liga e desliga o servidor. `internal/httpapi`: login e API, com controle de acesso (`access.go`), o endereço `/re-nascido` (servidor aberto e código da sala, para o programa dos amigos) e registro sem segredos (`privacy.go`). `internal/lobby`: salas. `internal/signaling`: UDP/DTLS. `internal/bots` e `internal/brain`: bots. `internal/save`: formato do save.
   - `docs/`: protocolo e engenharia reversa, do autor original.
-- `instalador-amigos/codigo`: `Mod.cs` (o que muda no PC), `Host.cs` (hospedar), `Janela.cs` (aparência), `montar.ps1`, `teste/`. `logo.pak.gz` é o mod visual pronto, compactado com gzip.
+- `instalador-amigos/codigo`: `Mod.cs` (o que muda no PC), `Host.cs` (hospedar), `Janela.cs` (aparência, tela de jogar e F8 dos amigos), `montar.ps1`, `teste/`. `logo.pak.gz` é o mod visual pronto, compactado com gzip.
 - `mod-visual/fonte/montar.js`: refaz o `logo.pak` (depois compacte em `logo.pak.gz`): `node montar.js <re_chunk_000.pak do jogo> <../../logo/RE-NASCIDO-logo-branca.png> <saida.pak>`. Só lê o arquivo do jogo.
 - `ferramentas/gerar-marca.ps1`: refaz todos os ícones a partir da logo do jogo, `logo/RE-NASCIDO-logo-branca.png`. É a única logo do projeto; não crie outra versão dela.
 - `ferramentas/gerar-icone.js <ico> <syso>`: refaz `cmd/reverse-offline/icone_windows_amd64.syso`.
@@ -57,6 +58,7 @@ Login, partida com bots, partida com um amigo pelo Radmin (cerca de 1 minuto, em
 - "Conta no máximo" dentro do jogo. Só foi testado em cópias do save. Pode liberar duas conquistas.
 - Visual do carregamento, do resultado e as mensagens (versão 4 do mod).
 - Os instaladores no PC de outra pessoa.
+- Overlay (F8), avisos e código da sala com o jogo de verdade. Só foram testados com uma janela de mentira chamada Reverse.exe. Conferir em tela cheia e em janela sem bordas.
 
 ## Ideias guardadas
-Diagnóstico em português no painel e perfis de partida. Aviso na tela de quem conecta, só pelo servidor: o primeiro teste não deu certo (ver `ANOTACOES.md`), e a função está desligada.
+Perfis de partida. Aviso na tela de quem conecta, só pelo servidor: o primeiro teste não deu certo (ver `ANOTACOES.md`), e a função está desligada.
