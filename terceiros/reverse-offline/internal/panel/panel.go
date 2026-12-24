@@ -662,7 +662,7 @@ func (p *Panel) Serve(port int, openBrowser bool) error {
 	})
 	mux.HandleFunc("/api/status", func(w http.ResponseWriter, r *http.Request) { j(w, 200, p.status()) })
 	mux.HandleFunc("/api/firewall", func(w http.ResponseWriter, r *http.Request) {
-		j(w, 200, map[string]any{"rules": firewallRules(), "wide": count(promptRules(p.Exe))})
+		j(w, 200, map[string]any{"rules": firewallRules(), "wide": wideRules(p.Exe)})
 	})
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != "POST" {
