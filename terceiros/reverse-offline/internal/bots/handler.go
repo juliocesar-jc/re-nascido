@@ -31,6 +31,7 @@ type Handler struct {
 	Nick      func(account string) string
 	Nav       *nav.Nav
 	Positions func() *Positions
+	Friends   bool // people from other PCs may be in the match: only the host's game gets the bots' join
 
 	timerGen   atomic.Int64 // counts round starts, so a delayed match-length message never hits a later round
 	mu         sync.Mutex
@@ -80,6 +81,10 @@ func (h *Handler) Script() map[string]any {
 	if st.ModTime().UnixNano() != h.scriptMT || h.script == nil {
 		var m map[string]any
 		if b, err := os.ReadFile(p); err == nil && json.Unmarshal(b, &m) == nil {
+			if h.Friends { // the round belongs to the host's room settings, not to the panel's "play with bots"
+				delete(m, "stage")
+				delete(m, "match_seconds")
+			}
 			h.script, h.scriptMT = m, st.ModTime().UnixNano()
 			h.keyOrder = keyOrders(b)
 		}
