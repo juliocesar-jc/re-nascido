@@ -28,7 +28,7 @@ Diário do projeto, em ordem. Alguns arquivos e caminhos citados nas partes anti
 - Compilar de novo (Git Bash, dentro de `terceiros/reverse-offline`):
   `. ../../ferramentas/go-env.sh && go test -count=1 ./internal/... && go build -trimpath -o RE-Nascido.exe ./cmd/reverse-offline`
 - Painel: http://127.0.0.1:5090. Portas do jogo: TCP 5080 e UDP 5070.
-- Com bots ligados, cada pessoa cai numa partida separada na busca pública. Para jogar com amigos: 0 bots ou sala privada.
+- Com bots ligados, cada pessoa cai numa partida separada na busca pública. Vale só para Jogar com bots; com a lista de amigos aberta, veja "Bots com amigos" no fim.
 
 ## Interface RE:Nascido (21/12/2026)
 - Abrir pelo atalho `RE-Nascido` ou por `Abrir RE-Nascido.bat`: os dois abrem só o painel, e o botão Jogar liga o servidor e abre o jogo (pedido da equipe). O programa é `RE-Nascido.exe`.
@@ -202,3 +202,11 @@ O `servidor.js` (nosso primeiro servidor, só login, não é mais usado pelo ata
 - "Conta no máximo" vale também no Externo, a pedido. O save (`win64_save\data00-1.bin`) é procurado só dentro da pasta do jogo, nunca no da Steam; pastas de backup não contam, e com mais de um save o painel não escolhe. Cada pasta de jogo guarda o próprio progresso, em `conta-guardada\externo-<conta>-<pasta>`. Se o jogo salvar fora da pasta dele, a opção não acha o save.
 - A pasta do servidor e a origem dividem a mesma chave do registro: remover o servidor agora apaga só o valor dele.
 - As imagens em `instalador-amigos/imagens` ainda são de antes do seletor.
+
+## Bots com amigos (24/12/2026, falta conferir no jogo)
+- Opção na aba Jogar, desligada por padrão e salva em `panel_settings.json` (`friend_bots`). Desligada, nada muda: com amigos, só pessoas.
+- Ligada, os bots entram só na sala privada criada por quem hospeda, porque eles andam lendo as posições do jogo deste PC. Sala criada por um amigo e partida pública ficam sem bots.
+- A sala tem 6 lugares e cada pessoa da lista tem o dela guardado, mesmo que não venha. Com 2 amigos na lista, cabem até 3 bots; com 5, nenhum.
+- Os lugares são separados quando a sala é criada. Não trocar um bot por uma pessoa no meio: os dois usariam o mesmo número na conexão e o jogo do host cairia.
+- Mapa e duração escolhidos no painel não valem com amigos: `internal/bots/handler.go` ignora os dois nesse modo.
+- Testado com jogadores simulados: host, 2 amigos e 3 bots na mesma sala, e a partida pública juntando só as pessoas. Falta ver no jogo como os bots tratam mais de uma pessoa: eles miram e seguem quem hospeda.
