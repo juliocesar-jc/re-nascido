@@ -26,9 +26,21 @@ func (l *Lobby) BotAccounts() []string {
 	return r
 }
 
+// HostAccount is the player on the PC that runs the server.
+var HostAccount = AccountForIP("127.0.0.1")
+
+// roomBots lists the bots for a new private room. While friends are invited each one keeps a seat, and only the
+// room of the person on this PC gets bots: they find their way with the positions read from this PC's game.
+func (l *Lobby) roomBots(owner string, capacity int) []string {
+	if l.Guests > 0 && owner != HostAccount {
+		return nil
+	}
+	return l.botsUpTo(capacity - 1 - l.Guests)
+}
+
 // botsUpTo is BotAccounts cut to at most n.
 func (l *Lobby) botsUpTo(n int) []string {
-	bots := l.BotAccounts()
+	bots, n := l.BotAccounts(), max(n, 0)
 	if len(bots) > n {
 		bots = bots[:n]
 	}
