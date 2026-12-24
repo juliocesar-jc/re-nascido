@@ -376,7 +376,7 @@ func (l *Lobby) sendMessage(r *request) (map[string]any, error) {
 }
 
 // createPrivate is POST /v1/gameSession: a private lobby with the caller as host, joined by keyword.
-// With bots on, they take the remaining seats.
+// With bots on, they take the remaining seats (roomBots).
 func (l *Lobby) createPrivate(account string, body map[string]any) (map[string]any, error) {
 	if l.inSession(account) {
 		return nil, apiErr(409, "Leave your current match before creating another.")
@@ -428,7 +428,7 @@ func (l *Lobby) createPrivate(account string, body map[string]any) (map[string]a
 	}
 	l.addPlayer(s, account, player)
 	logf("%s created private session %s (keyword %q, max %d players)", account, s.ID[:8], keyword, s.Capacity)
-	s.Reserved = append(s.Reserved, l.botsUpTo(s.Capacity-1)...)
+	s.Reserved = append(s.Reserved, l.roomBots(account, s.Capacity)...)
 	l.botsJoin(s)
 	return map[string]any{"gameSessions": []any{map[string]any{"sessionId": s.ID, "gameSessionSequenceNo": s.Sequence,
 		"keyword": keyword, "serviceEncryptionKey": "",
