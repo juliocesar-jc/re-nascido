@@ -77,6 +77,23 @@ func (s Source) Launch(port int) error {
 	return cmd.Process.Release()
 }
 
+// LaunchRemote opens the game pointed at a remote server (guest mode).
+func (s Source) LaunchRemote(host string, port int) error {
+	if !s.External {
+		return errors.New("guest mode requires an external game source")
+	}
+	dir, err := s.Dir()
+	if err != nil {
+		return err
+	}
+	cmd := exec.Command(s.Exe, ServerArgRemote(host, port))
+	cmd.Dir = dir
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	return cmd.Process.Release()
+}
+
 const mainPak = "re_chunk_000.pak"
 
 // serverOption is the name of the game's own option that chooses the server, as it is inside the program (UTF-16).

@@ -758,6 +758,28 @@ func (p *Panel) Serve(port int, openBrowser bool) error {
 			j(w, 200, map[string]any{"msg": strings.Replace("Servidor "+p.start(s)+".", "Servidor "+started, "Servidor reiniciado", 1)})
 		case "play":
 			j(w, 200, map[string]any{"msg": p.play(s)})
+		case "join":
+			hostIP, _ := body["host_ip"].(string)
+			port := 5080
+			if v, ok := body["port"].(float64); ok && v > 0 {
+				port = int(v)
+			}
+			ip := net.ParseIP(hostIP)
+			if ip == nil || !radminNet.Contains(ip.To4()) {
+				j(w, 200, map[string]any{"error": "IP inválido. Use o IP do Radmin do host (começa com 26)."})
+				return
+			}
+			src := p.source()
+			if !src.External || src.Exe == "" {
+				j(w, 200, map[string]any{"error": "Escolha a pasta do jogo antes de conectar."})
+				return
+			}
+			if err := src.LaunchRemote(hostIP, port); err != nil {
+				j(w, 200, map[string]any{"error": "O jogo não abriu: " + err.Error()})
+				return
+			}
+			p.follow()
+			j(w, 200, map[string]any{"msg": "Conectando ao host " + hostIP + ", abrindo o jogo."})
 		case "source":
 			which, _ := body["source"].(string)
 			folder, _ := body["folder"].(string)
