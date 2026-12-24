@@ -11,7 +11,7 @@ Responda em português do Brasil, em linguagem simples.
 - O jogo aceita outro servidor pela opção de inicialização da Steam: `/Rebe/HjmUriStr:http://<ip>:5080`. Nenhum arquivo original do jogo muda, e ele abre pela Steam normalmente.
 - Origem do jogo: Steam ou Externo (a pessoa aponta a pasta). No Externo, o programa é aberto direto, com a mesma opção. Ele é reconhecido pelo `re_chunk_000.pak` ao lado e pelo texto `HjmUriStr` dentro do exe, porque o nome pode ser outro. Ver `internal/setup/source.go` e `AcharPrograma` em `Mod.cs`: a regra é a mesma nos dois, mantenha assim.
 - `RE-Nascido.exe` é o painel (http://127.0.0.1:5090) com o servidor dentro (TCP 5080 e UDP 5070). Fechar o painel fecha o servidor.
-- Modo bots: escuta só em 127.0.0.1. Modo amigos: escuta também no IP do Radmin, só para os IPs da lista, com regras temporárias no Firewall do Windows (pede administrador e abre uma janela visível).
+- Modo bots: escuta só em 127.0.0.1. Modo amigos: escuta também no IP do Radmin, só para os IPs da lista, com regras temporárias no Firewall do Windows (pede administrador uma vez; o próprio programa cria e tira as regras, sem PowerShell).
 - Mod visual: um arquivo novo, `re_chunk_000.pak.patch_001.pak`, ao lado do original.
 
 ## Onde está cada coisa
