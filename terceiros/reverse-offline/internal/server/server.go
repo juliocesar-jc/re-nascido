@@ -55,6 +55,7 @@ func Start(o Options) (*Server, error) {
 	}
 	s.tr = tracker.Start(o.Root)
 	handler := bots.NewHandler(o.Root, s.lb.Nickname, s.tr.Latest)
+	s.lb.Guests, handler.Friends = len(o.Friends), len(o.Friends) > 0
 	dir, err := signaling.Start(o.Root, o.Listen, allow, 5070, s.lb.HostFor, handler)
 	if err != nil {
 		logx.Log("signaling", "DISABLED: cannot bind UDP port (%v)", err)
