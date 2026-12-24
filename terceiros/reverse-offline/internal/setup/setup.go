@@ -417,6 +417,11 @@ func copyFile(src, dst string) error {
 // ServerArg is the game argument that points it at this server.
 func ServerArg(port int) string { return fmt.Sprintf("/Rebe/HjmUriStr:http://127.0.0.1:%d", port) }
 
+// ServerArgRemote is the game argument that points it at a remote server.
+func ServerArgRemote(host string, port int) string {
+	return fmt.Sprintf("/Rebe/HjmUriStr:http://%s:%d", host, port)
+}
+
 // SaveFile is the game's save of the account signed in to Steam (or of the only account that has one here).
 func SaveFile() (path string, account uint32, err error) {
 	users := filepath.Join(steamDir(), "userdata")
