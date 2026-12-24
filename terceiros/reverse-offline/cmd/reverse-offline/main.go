@@ -21,6 +21,7 @@ import (
 	assets "reverse-offline"
 
 	"reverse-offline/internal/httpapi"
+	"reverse-offline/internal/launcher"
 	"reverse-offline/internal/panel"
 	"reverse-offline/internal/server"
 	"reverse-offline/internal/tracker"
@@ -112,6 +113,10 @@ func listenAddr(a string) string {
 	return ip.String()
 }
 
+func focusOrOpen(port int) {
+	panel.OpenURL(fmt.Sprintf("http://127.0.0.1:%d/", port))
+}
+
 func main() {
 	args := os.Args[1:]
 	if len(args) > 0 && args[0] == "serve" {
@@ -147,27 +152,35 @@ func main() {
 		}
 	}
 	if autoPlay {
-		// a panel that is already open does the work; this process only brings it to the front
 		if msg, ok := panel.RemotePlay(port); ok {
 			fmt.Println(msg)
 			if browser {
-				panel.OpenURL(fmt.Sprintf("http://127.0.0.1:%d/", port))
+				focusOrOpen(port)
 			}
 			return
 		}
 	}
 	if !autoPlay && browser && panel.Running(port) {
-		// opened a second time: just show the panel that is already open
-		panel.OpenURL(fmt.Sprintf("http://127.0.0.1:%d/", port))
+		focusOrOpen(port)
 		return
 	}
 	exe, _ := os.Executable()
 	root := findRoot()
 	unpack(root)
 	p := &panel.Panel{Root: root, Exe: exe, KeepIn: keepIn(root), AutoPlay: autoPlay}
-	if err := p.Serve(port, browser); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+	if browser {
+		go func() {
+			if err := p.Serve(port, false); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				os.Exit(1)
+			}
+		}()
+		launcher.Run(port, "RE:Nascido", 1100, 800, func() { os.Exit(0) })
+	} else {
+		if err := p.Serve(port, false); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
 	}
 }
 
