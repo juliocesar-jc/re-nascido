@@ -296,9 +296,10 @@ func (o *Overlay) run() {
 func llKeyboardProc(code int32, wParam, lParam uintptr) uintptr {
 	o := current
 	if code >= 0 && o != nil && o.keyVK != 0 && (wParam == wmKeyDownLL || wParam == wmSysKeyDown) {
-		vk := *(*uint32)(unsafe.Pointer(lParam))
+		// lParam points to KBDLLHOOKSTRUCT; read vkCode (first DWORD) via RtlMoveMemory
+		var vk uint32
+		pMoveMemory.Call(uintptr(unsafe.Pointer(&vk)), lParam, 4)
 		if uintptr(vk) == o.keyVK {
-			// Only trigger when the game window is in the foreground, or the overlay itself is shown
 			fg, _, _ := pGetForeground.Call()
 			gameWnd := o.findGameWindow()
 			if fg == gameWnd || (o.shown && fg == o.main) {
@@ -512,9 +513,8 @@ var topmostPos = ^uintptr(0) // HWND_TOPMOST
 // findGameWindow finds the game's main window by looking for a visible window whose process name
 // matches the game executable. This is more reliable than GetForegroundWindow on multi-monitor setups.
 func (o *Overlay) findGameWindow() uintptr {
-	type result struct{ hwnd uintptr }
-	var found result
-	cb := syscall.NewCallback(func(hwnd, lParam uintptr) uintptr {
+	var found uintptr
+	cb := syscall.NewCallback(func(hwnd, _ uintptr) uintptr {
 		vis, _, _ := pIsWindowVisible.Call(hwnd)
 		if vis == 0 {
 			return 1
@@ -524,7 +524,7 @@ func (o *Overlay) findGameWindow() uintptr {
 		if pid == 0 {
 			return 1
 		}
-		snap, err := syscall.CreateToolhelp32Snapshot(0x00000002, 0) // TH32CS_SNAPPROCESS
+		snap, err := syscall.CreateToolhelp32Snapshot(0x00000002, 0)
 		if err != nil {
 			return 1
 		}
@@ -535,17 +535,16 @@ func (o *Overlay) findGameWindow() uintptr {
 			if e.ProcessID == pid {
 				name := syscall.UTF16ToString(e.ExeFile[:])
 				if strings.EqualFold(name, "ReNascido.exe") || strings.EqualFold(name, "Reverse.exe") {
-					r := (*result)(unsafe.Pointer(lParam))
-					r.hwnd = hwnd
-					return 0 // stop enumeration
+					found = hwnd
+					return 0
 				}
 				break
 			}
 		}
 		return 1
 	})
-	pEnumWindows.Call(cb, uintptr(unsafe.Pointer(&found)))
-	return found.hwnd
+	pEnumWindows.Call(cb, 0)
+	return found
 }
 
 func (o *Overlay) show() {
