@@ -5,6 +5,7 @@ import (
 	"image"
 	"image/png"
 	"runtime"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -34,6 +35,10 @@ var (
 	pLayered         = user32.NewProc("SetLayeredWindowAttributes")
 	pRegisterHotKey  = user32.NewProc("RegisterHotKey")
 	pUnregister      = user32.NewProc("UnregisterHotKey")
+	pSetWindowsHookEx   = user32.NewProc("SetWindowsHookExW")
+	pUnhookWindowsHookEx = user32.NewProc("UnhookWindowsHookEx")
+	pCallNextHookEx     = user32.NewProc("CallNextHookEx")
+	pGetCurrentThreadId = kernel32.NewProc("GetCurrentThreadId")
 	pGetForeground   = user32.NewProc("GetForegroundWindow")
 	pSetForeground   = user32.NewProc("SetForegroundWindow")
 	pIsWindow        = user32.NewProc("IsWindow")
@@ -66,6 +71,9 @@ var (
 	pGlobalUnlock    = kernel32.NewProc("GlobalUnlock")
 	pGlobalFree      = kernel32.NewProc("GlobalFree")
 	pMoveMemory      = kernel32.NewProc("RtlMoveMemory")
+	pEnumWindows     = user32.NewProc("EnumWindows")
+	pGetWindowThread = user32.NewProc("GetWindowThreadProcessId")
+	pIsWindowVisible = user32.NewProc("IsWindowVisible")
 )
 
 const (
@@ -83,6 +91,9 @@ const (
 
 	hotKeyID    = 1
 	noticeTimer = 1
+	whKeyboardLL = 13 // WH_KEYBOARD_LL
+	wmKeyDownLL  = 0x0100
+	wmSysKeyDown = 0x0104
 
 	panelWidth  = 440
 	noticeWidth = 420
@@ -174,6 +185,8 @@ type Overlay struct {
 	shown   bool
 	prev    uintptr // the window that was in front, usually the game
 	key     string  // key registered now, "" = none
+	hook    uintptr // low-level keyboard hook handle
+	keyVK   uintptr // virtual key code being watched
 	pick    Match
 	synced  Match
 	sel     int
@@ -278,6 +291,26 @@ func (o *Overlay) run() {
 	}
 }
 
+// llKeyboardProc is the low-level keyboard hook callback. It runs on the overlay's thread and catches
+// key presses before the game's DirectInput can swallow them.
+func llKeyboardProc(code int32, wParam, lParam uintptr) uintptr {
+	o := current
+	if code >= 0 && o != nil && o.keyVK != 0 && (wParam == wmKeyDownLL || wParam == wmSysKeyDown) {
+		vk := *(*uint32)(unsafe.Pointer(lParam))
+		if uintptr(vk) == o.keyVK {
+			// Only trigger when the game window is in the foreground, or the overlay itself is shown
+			fg, _, _ := pGetForeground.Call()
+			gameWnd := o.findGameWindow()
+			if fg == gameWnd || (o.shown && fg == o.main) {
+				pPostMessage.Call(o.main, wmHotKey, 0, 0)
+				return 1
+			}
+		}
+	}
+	r, _, _ := pCallNextHookEx.Call(0, uintptr(code), wParam, lParam)
+	return r
+}
+
 func mainProc(h, msg, w, l uintptr) uintptr {
 	o := current
 	if o == nil || o.main == 0 {
@@ -290,7 +323,12 @@ func mainProc(h, msg, w, l uintptr) uintptr {
 		if o.shown {
 			o.hide(true)
 		} else {
-			o.show()
+			// Only open if game is in foreground
+			fg, _, _ := pGetForeground.Call()
+			gw := o.findGameWindow()
+			if gw != 0 && fg == gw {
+				o.show()
+			}
 		}
 		return 0
 	case wmShow:
@@ -385,22 +423,44 @@ func (o *Overlay) refresh() {
 	if want != o.key {
 		if o.key != "" {
 			pUnregister.Call(o.main, hotKeyID)
+			if o.hook != 0 {
+				pUnhookWindowsHookEx.Call(o.hook)
+				o.hook = 0
+			}
+			o.keyVK = 0
 			o.key = ""
 		}
 		if want == "" {
 			o.problem.Store("")
-		} else if r, _, _ := pRegisterHotKey.Call(o.main, hotKeyID, 0x4000, uintptr(Keys[want])); r != 0 { // 0x4000: holding it counts once
-			o.key = want
-			o.problem.Store("")
 		} else {
-			o.problem.Store("A tecla " + want + " já está em uso por outro programa. Escolha outra em Ajustes.")
-			kept := fresh[:0:0]
-			for _, n := range fresh { // do not announce a key that does not work
-				if n != want+" abre o RE:Nascido por cima do jogo" {
-					kept = append(kept, n)
+			vk := uintptr(Keys[want])
+			o.keyVK = vk
+			// Install low-level keyboard hook to catch keys even when game has DirectInput focus
+			cb := syscall.NewCallback(func(code int32, wParam, lParam uintptr) uintptr {
+				return llKeyboardProc(code, wParam, lParam)
+			})
+			hook, _, _ := pSetWindowsHookEx.Call(whKeyboardLL, cb, 0, 0)
+			if hook != 0 {
+				o.hook = hook
+				o.key = want
+				o.problem.Store("")
+			} else {
+				// Fall back to RegisterHotKey
+				if r, _, _ := pRegisterHotKey.Call(o.main, hotKeyID, 0x4000, vk); r != 0 {
+					o.key = want
+					o.problem.Store("")
+				} else {
+					o.keyVK = 0
+					o.problem.Store("A tecla " + want + " já está em uso por outro programa. Escolha outra em Ajustes.")
+					kept := fresh[:0:0]
+					for _, n := range fresh {
+						if n != want+" abre o RE:Nascido por cima do jogo" {
+							kept = append(kept, n)
+						}
+					}
+					fresh = kept
 				}
 			}
-			fresh = kept
 		}
 	}
 	if s.Match != o.synced { // changed in the panel meanwhile
@@ -449,8 +509,51 @@ const (
 
 var topmostPos = ^uintptr(0) // HWND_TOPMOST
 
+// findGameWindow finds the game's main window by looking for a visible window whose process name
+// matches the game executable. This is more reliable than GetForegroundWindow on multi-monitor setups.
+func (o *Overlay) findGameWindow() uintptr {
+	type result struct{ hwnd uintptr }
+	var found result
+	cb := syscall.NewCallback(func(hwnd, lParam uintptr) uintptr {
+		vis, _, _ := pIsWindowVisible.Call(hwnd)
+		if vis == 0 {
+			return 1
+		}
+		var pid uint32
+		pGetWindowThread.Call(hwnd, uintptr(unsafe.Pointer(&pid)))
+		if pid == 0 {
+			return 1
+		}
+		snap, err := syscall.CreateToolhelp32Snapshot(0x00000002, 0) // TH32CS_SNAPPROCESS
+		if err != nil {
+			return 1
+		}
+		defer syscall.CloseHandle(snap)
+		var e syscall.ProcessEntry32
+		e.Size = uint32(unsafe.Sizeof(e))
+		for err = syscall.Process32First(snap, &e); err == nil; err = syscall.Process32Next(snap, &e) {
+			if e.ProcessID == pid {
+				name := syscall.UTF16ToString(e.ExeFile[:])
+				if strings.EqualFold(name, "ReNascido.exe") || strings.EqualFold(name, "Reverse.exe") {
+					r := (*result)(unsafe.Pointer(lParam))
+					r.hwnd = hwnd
+					return 0 // stop enumeration
+				}
+				break
+			}
+		}
+		return 1
+	})
+	pEnumWindows.Call(cb, uintptr(unsafe.Pointer(&found)))
+	return found.hwnd
+}
+
 func (o *Overlay) show() {
 	o.prev, _, _ = pGetForeground.Call()
+	// Find the game window for correct monitor placement
+	if gw := o.findGameWindow(); gw != 0 {
+		o.prev = gw
+	}
 	s, _, _ := o.state()
 	o.mu.Lock()
 	o.msg = ""
@@ -482,7 +585,12 @@ func (o *Overlay) hide(back bool) {
 func (o *Overlay) redraw() {
 	s, _, _ := o.state()
 	h := o.layout(s)
-	at := o.screen(o.main)
+	// Use game window's monitor if possible, otherwise fall back to overlay's own monitor
+	target := o.prev
+	if target == 0 {
+		target = o.main
+	}
+	at := o.screen(target)
 	w := o.px(panelWidth)
 	x, y := at.R-w-o.px(48), at.T+(at.B-at.T-h)/2
 	pSetWindowPos.Call(o.main, topmostPos, uintptr(x), uintptr(y), uintptr(w), uintptr(h), posNoAct)
@@ -497,7 +605,13 @@ func (o *Overlay) nextNotice() {
 		return
 	}
 	o.notice, o.pending = o.pending[0], o.pending[1:]
-	front, _, _ := pGetForeground.Call()
+	front := o.prev
+	if front == 0 {
+		front, _, _ = pGetForeground.Call()
+	}
+	if gw := o.findGameWindow(); gw != 0 {
+		front = gw
+	}
 	at := o.screen(front)
 	pSetWindowPos.Call(o.note, topmostPos, uintptr(at.L), uintptr(at.T), 10, 10, posNoAct)
 	k := o.dpi(o.note)
