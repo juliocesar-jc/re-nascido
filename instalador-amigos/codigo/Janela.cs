@@ -49,6 +49,8 @@ class Janela : Form
     readonly LinkLabel meuIp = new LinkLabel();                // o IP desta pessoa, que o host precisa colocar na lista
     readonly Panel moldura = new Panel();
     readonly Button principal = new Button(), segundo = new Button(), escolher = new Button(), abaJogar = new Button(), abaHost = new Button();
+    readonly Label rotuloOrigem = new Label(), ondeJogo = new Label();
+    readonly Button daSteam = new Button(), externo = new Button(); // de onde vem o jogo
     readonly Hospedar host;
     bool querHospedar;
     string ip = "", pastaEscolhida = Hospedar.Sugestao();
@@ -74,7 +76,7 @@ class Janela : Form
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
-        ClientSize = new Size(E(640), E(524));
+        ClientSize = new Size(E(640), E(572));
         BackColor = Fundo;
         ForeColor = Texto;
         DoubleBuffered = true;
@@ -83,7 +85,7 @@ class Janela : Form
 
         Rotulo(titulo, 39, 212, 552, 40, Fonte("Bahnschrift SemiBold Condensed", 20f), Texto);
         Rotulo(texto, 41, 252, 560, 84, Fonte("Segoe UI", 11f), Color.FromArgb(205, 199, 194));
-        Rotulo(rodape, 41, 488, 552, 20, Fonte("Segoe UI", 8.5f), Fraco);
+        Rotulo(rodape, 41, 540, 552, 20, Fonte("Segoe UI", 8.5f), Fraco);
         rodape.Text = "Projeto de fã, sem ligação com a Capcom.";
 
         Rotulo(rotulo, 41, 312, 200, 20, Fonte("Segoe UI", 10f), Texto);
@@ -154,6 +156,22 @@ class Janela : Form
             b.Click += delegate { Aba(hospedar); };
         }
 
+        Rotulo(rotuloOrigem, 41, 492, 110, 20, Fonte("Segoe UI", 10f), Texto);
+        rotuloOrigem.Text = "Origem do jogo";
+        Rotulo(ondeJogo, 332, 484, 266, 36, Fonte("Segoe UI", 9f), Fraco);
+        ondeJogo.TextAlign = ContentAlignment.MiddleLeft;
+        ondeJogo.AutoEllipsis = true;                         // o caminho inteiro aparece ao passar o mouse
+        foreach (Button b in new[] { daSteam, externo })
+        {
+            bool fora = b == externo;
+            Botao(b, false);
+            b.Text = fora ? "Externo" : "Steam";
+            b.Font = Fonte("Segoe UI", 10f);
+            b.AccessibleName = "Origem do jogo: " + b.Text;
+            b.SetBounds(E(fora ? 240 : 152), E(486), E(82), E(32));
+            b.Click += delegate { Origem(fora); };
+        }
+
         ip = mod.HostAtual();
         bool servidor = host.Instalada() != null;
         querHospedar = Hospedar.Disponivel;
@@ -182,6 +200,7 @@ class Janela : Form
         rotulo.Visible = moldura.Visible = dica.Visible = true;
         escolher.Visible = querHospedar && pasta == null;
         PintarAbas();
+        PintarOrigem();
         rotulo.Text = !querHospedar ? "IP do host" : pasta != null ? "Pasta onde o servidor está" : "Pasta onde o servidor vai ficar";
         campo.AccessibleName = rotulo.Text;
         campo.SoIp = !querHospedar;
@@ -313,6 +332,39 @@ class Janela : Form
             if (d.ShowDialog(this) == DialogResult.OK) campo.Text = Hospedar.Completar(d.SelectedPath);
         }
     }
+    // Troca a origem do jogo. Clicar de novo em Externo escolhe outra pasta. Nada é instalado nem removido aqui.
+    void Origem(bool fora)
+    {
+        Guardar();
+        try
+        {
+            if (!fora) mod.UsarSteam();
+            else using (var d = new FolderBrowserDialog())
+            {
+                d.Description = "Escolha a pasta do Resident Evil Re:Verse. É a que tem o arquivo re_chunk_000.pak.";
+                d.ShowNewFolderButton = false;
+                if (mod.Externo != null) d.SelectedPath = System.IO.Path.GetDirectoryName(mod.Externo);
+                if (d.ShowDialog(this) != DialogResult.OK) return;
+                mod.UsarPasta(d.SelectedPath);
+            }
+            string salvo = mod.HostAtual();
+            if (salvo != "" && salvo != "127.0.0.1") ip = salvo;
+            Inicio();
+        }
+        catch (Exception e) { Tela("Não deu para trocar a origem", Explicar(e), fora ? "ESCOLHER OUTRA PASTA" : "TENTAR DE NOVO", delegate { Origem(fora); }, "Voltar", Inicio); }
+    }
+    void PintarOrigem()
+    {
+        string jogo = mod.Externo;
+        rotuloOrigem.Visible = ondeJogo.Visible = daSteam.Visible = externo.Visible = true;
+        ondeJogo.Text = jogo ?? "O jogo instalado pela Steam.";
+        foreach (Button b in new[] { daSteam, externo })
+        {
+            bool ativa = (b == externo) == (jogo != null);
+            b.BackColor = ativa ? Color.FromArgb(120, 0, 28) : Fundo;
+            b.FlatAppearance.BorderColor = ativa ? MarcaClara : Linha;
+        }
+    }
     void Comecar(bool instalar)
     {
         Guardar();
@@ -383,7 +435,7 @@ class Janela : Form
             Tela("Mod instalado", "Deixe o Radmin VPN ligado, na mesma rede do host, e clique em JOGAR.\nDepois esta janela mostra o código da sala.", "JOGAR", AbrirJogo, "Fechar", Close);
     }
     // A janela continua aberta: ela mostra o código da sala e, com o jogo aberto, aparece com F8.
-    void AbrirJogo() { try { Mod.AbrirJogo(); abriu = true; Inicio(); } catch (Exception e) { Erro(true, e); } }
+    void AbrirJogo() { try { mod.AbrirJogo(); abriu = true; Inicio(); } catch (Exception e) { Erro(true, e); } }
     static string Explicar(Exception e) { return e is Aviso ? e.Message : "Aconteceu um erro que eu não esperava: " + e.Message; }
     public void Erro(bool instalar, Exception e)
     {
@@ -396,6 +448,7 @@ class Janela : Form
         telaJogar = false;
         vigia.Stop();
         trabalhando = barra.Visible = rotulo.Visible = moldura.Visible = dica.Visible = meuIp.Visible = escolher.Visible = abaJogar.Visible = abaHost.Visible = false;
+        rotuloOrigem.Visible = ondeJogo.Visible = daSteam.Visible = externo.Visible = false;
         relogio.Stop();
         titulo.Text = t;
         texto.Text = d;
