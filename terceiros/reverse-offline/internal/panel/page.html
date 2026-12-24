@@ -31,6 +31,8 @@ button:active:not(:disabled){transform:scale(.98)}
 .jogar,.barra .cheio{background:var(--marca);border-color:var(--marca);color:#fff}
 .jogar{font:26px/1 var(--cond);font-stretch:75%;font-weight:600;text-transform:uppercase;letter-spacing:.05em;padding:12px 20px 11px;width:100%;text-align:center}
 .jogar:hover:not(:disabled),.barra .cheio:hover:not(:disabled){background:#e00434;border-color:#e00434}
+.jogar-sec{font:20px/1 var(--cond);font-stretch:75%;font-weight:600;text-transform:uppercase;letter-spacing:.05em;padding:11px 18px 10px;width:100%;text-align:center;background:transparent;border:1.5px solid var(--marca);color:var(--claro)}
+.jogar-sec:hover:not(:disabled){background:rgba(198,0,43,.15);border-color:var(--claro)}
 .topo{padding:0 0 24px}
 .pulso{position:relative;height:88px;padding:8px 0;overflow:hidden;color:var(--claro);border:1px solid rgba(255,84,112,.12);border-radius:6px;
  background:repeating-linear-gradient(0deg,rgba(255,255,255,.02) 0 1px,transparent 1px 12px),repeating-linear-gradient(90deg,rgba(255,255,255,.02) 0 1px,transparent 1px 12px),#060606}
@@ -51,7 +53,7 @@ button:active:not(:disabled){transform:scale(.98)}
 @keyframes bater{to{transform:translateX(-200px)}}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
 h1,h2{font-family:var(--cond);font-stretch:75%;font-weight:600;text-transform:uppercase;text-wrap:balance}
-h1{font-size:40px;line-height:1.1;letter-spacing:.01em;margin:20px 0 4px}
+h1{font-size:32px;line-height:1.1;letter-spacing:.01em;margin:16px 0 4px}
 h2{font-size:24px;line-height:1.2;letter-spacing:.03em;margin:36px 0 12px}
 .aba>h2:first-child{margin-top:0}
 .sub{color:var(--mute);margin:0 0 20px;max-width:58ch}
@@ -145,19 +147,17 @@ footer{margin-top:48px;color:var(--mute);font-size:12px}
   </svg><div class="info"><span class="dot"></span><span id="pulse-label" data-t="st_offline">OFFLINE</span></div></div>
   <h1 id="estado" data-t="st_loading">Carregando</h1>
   <p class="sub" id="detalhe"></p>
-  <div class="acoes-main">
+  <div style="display:grid;gap:10px;margin-bottom:10px">
    <button class="jogar" id="b-play" data-t="btn_play_bots">Jogar com bots</button>
-   <button class="jogar" id="b-amigos" data-t="btn_play_friends">Jogar com amigos</button>
-  </div>
-  <div class="acoes-sec">
-   <button id="b-start" data-t="btn_start">Ligar só o servidor</button>
-   <button id="b-stop" hidden data-t="btn_stop">Desligar servidor</button>
-   <button id="b-exame" data-t="btn_test">Testar tudo</button>
+   <div class="acoes-sec">
+    <button class="jogar-sec" id="b-amigos" data-t="btn_play_friends" style="flex:1">Jogar com amigos</button>
+    <button id="b-start" data-t="btn_start" style="flex:1">Ligar só o servidor</button>
+    <button id="b-stop" hidden data-t="btn_stop" style="flex:1">Desligar servidor</button>
+   </div>
   </div>
   <p class="msg" id="msg" role="status"></p>
   <div id="falta" hidden><p class="dica" style="margin:0 0 10px" data-t="hint_install"></p><a class="botao" href="steam://install/1236300" data-t="btn_steam_install">Instalar pela Steam</a></div>
   <div id="sala" hidden><h2 data-t="h_room_code">Código da sala</h2><div class="meuip"><b id="codigo"></b><button id="b-sala" data-t="btn_copy_room">Copiar convite da sala</button></div><p class="dica" data-t="hint_room_code"></p></div>
-  <div id="exame" hidden><h2 id="exame-titulo"></h2><div id="exame-lista"></div></div>
   <div id="quem" hidden><h2 data-t="h_whos_here">Quem está aqui</h2><div id="guests"></div></div>
  </div>
  <div class="linha" id="origem"><span data-t="lbl_source">Origem do jogo</span><div class="acoes" style="align-items:center"><div class="seg" id="source" role="radiogroup" aria-label="Origem do jogo"></div><button id="b-pasta" hidden data-t="btn_pick_folder">Trocar pasta</button></div><small id="source-note" style="overflow-wrap:anywhere"></small></div>
@@ -229,6 +229,10 @@ footer{margin-top:48px;color:var(--mute);font-size:12px}
  <p class="msg" id="fw-msg" role="status"></p>
  <h2 data-t="h_achievements">Conquistas da Steam</h2>
  <p class="dica" style="margin:0" data-t="hint_achievements"></p>
+ <h2 data-t="h_test">Diagnóstico</h2>
+ <p class="dica" style="margin:0 0 12px" data-t="hint_test"></p>
+ <div class="acoes"><button id="b-exame" data-t="btn_test">Testar tudo</button></div>
+ <div id="exame" hidden><h2 id="exame-titulo"></h2><div id="exame-lista"></div></div>
  <details><summary data-t="sum_tech_log">Registro técnico</summary><p class="dica" id="su-root"></p><pre id="events"></pre></details>
  <footer data-t="footer">RE:Nascido usa como base o reverse-offline, de Ryan6795 (licença MIT). Projeto de fã, sem ligação com a Capcom.</footer>
 </section>
@@ -277,6 +281,7 @@ pt:{
  h_shortcut:'Atalho',btn_shortcut_create:'Criar atalho',btn_shortcut_remove:'Remover atalho',
  h_firewall:'Firewall',hint_firewall:'Ao jogar com amigos, o Windows pede permissão e abre uma janela com os IPs da lista. Ao fechar o servidor, as regras saem sozinhas.',
  h_achievements:'Conquistas da Steam',hint_achievements:'Partidas com bots podem liberar conquistas. O RE:Nascido não altera arquivos do jogo.',
+ h_test:'Diagnóstico',hint_test:'Verifica se tudo está configurado para jogar: jogo, servidor, overlay e rede.',
  sum_tech_log:'Registro técnico',btn_save:'Salvar',btn_clean_rules:'Remover regras',
  footer:'RE:Nascido usa como base o reverse-offline, de Ryan6795 (licença MIT). Projeto de fã, sem ligação com a Capcom.',
  st_ready:'Pronto para jogar',st_srv_on:'Servidor ligado',st_all_on:'Tudo ligado',st_in_match:'Em partida',st_srv_off:'Servidor desligado',st_closed:'Painel fechado',st_not_found:'Jogo não encontrado',st_opening:'Abrindo o jogo',st_not_opened:'O jogo ainda não abriu',
@@ -358,6 +363,7 @@ en:{
  h_shortcut:'Shortcut',btn_shortcut_create:'Create shortcut',btn_shortcut_remove:'Remove shortcut',
  h_firewall:'Firewall',hint_firewall:'When playing with friends, Windows asks for permission and opens a window with the IPs from your list. Rules are removed when the server closes.',
  h_achievements:'Steam achievements',hint_achievements:'Bot matches can unlock achievements. RE:Nascido does not modify any game files.',
+ h_test:'Diagnostics',hint_test:'Checks if everything is set up to play: game, server, overlay and network.',
  sum_tech_log:'Technical log',btn_save:'Save',btn_clean_rules:'Remove rules',
  footer:'RE:Nascido is based on reverse-offline by Ryan6795 (MIT license). Fan project, not affiliated with Capcom.',
  st_ready:'Ready to play',st_srv_on:'Server running',st_all_on:'All running',st_in_match:'In match',st_srv_off:'Server off',st_closed:'Panel closed',st_not_found:'Game not found',st_opening:'Opening game',st_not_opened:'Game hasn\'t opened yet',
@@ -438,6 +444,7 @@ es:{
  h_shortcut:'Acceso directo',btn_shortcut_create:'Crear acceso directo',btn_shortcut_remove:'Quitar acceso directo',
  h_firewall:'Firewall',hint_firewall:'Al jugar con amigos, Windows pide permiso y abre una ventana con las IPs de tu lista. Las reglas se quitan al cerrar el servidor.',
  h_achievements:'Logros de Steam',hint_achievements:'Las partidas con bots pueden desbloquear logros. RE:Nascido no modifica archivos del juego.',
+ h_test:'Diagnóstico',hint_test:'Verifica si todo está configurado para jugar: juego, servidor, overlay y red.',
  sum_tech_log:'Registro técnico',btn_save:'Guardar',btn_clean_rules:'Quitar reglas',
  footer:'RE:Nascido se basa en reverse-offline de Ryan6795 (licencia MIT). Proyecto de fans, sin relación con Capcom.',
  st_ready:'Listo para jugar',st_srv_on:'Servidor activo',st_all_on:'Todo activo',st_in_match:'En partida',st_srv_off:'Servidor apagado',st_closed:'Panel cerrado',st_not_found:'Juego no encontrado',st_opening:'Abriendo el juego',st_not_opened:'El juego aún no abrió',
