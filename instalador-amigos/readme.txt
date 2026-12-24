@@ -60,7 +60,8 @@
   O QUE TEM EM CADA TELA
 ══════════════════════════════════════════════════════════════════════
 
-   Jogar ....... bots, mapa, duração, código da sala e quem entrou
+   Jogar ....... bots (também com amigos), mapa, duração, código
+                 da sala e quem entrou
    Bots ........ dificuldade, nomes e personagens                 [9]
    Jogadores ... o seu IP, quem pode entrar e o convite pronto    [5]
    Ajustes ..... tecla do overlay, avisos, atalho e firewall     [10]
