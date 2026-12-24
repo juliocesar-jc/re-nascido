@@ -193,3 +193,12 @@ O `servidor.js` (nosso primeiro servidor, só login, não é mais usado pelo ata
 - Corrigido: o texto "IP do host" ficava escondido atrás do texto de cima na janela de verdade.
 - Testado com um jogo de mentira (janela em tela cheia chamada Reverse.exe). Falta conferir no jogo.
 - `instalador-amigos/imagens`: prints dos programas, usados no README e mandados com o `readme.txt`. Feitos com nomes e IPs inventados. Ao refazer, não use dados de verdade nem capture a área de trabalho.
+
+## Origem do jogo: Steam ou Externo (24/12/2026)
+- Pedido: o projeto é livre para as duas versões, então há um seletor no painel (aba Jogar) e nos dois instaladores. Troca a regra antiga de só aceitar a Steam.
+- Externo: a pessoa escolhe a pasta, e o programa é reconhecido (Reverse.exe, ou o exe que tem `HjmUriStr` em UTF-16 dentro). O `CrashReport.exe` não tem esse texto.
+- O painel guarda a escolha em `panel_settings.json` (`source`, `game_exe`). Enquanto ninguém escolher no painel, vale a do instalador (`JogoExterno` no registro). O caminho só muda pela ação `/api/source`, que confere a pasta; o que a página salva não troca o programa.
+- Instalador: o IP do host fica em `HostExterno`, no registro, e vai como argumento quando o jogo abre pelo JOGAR. A Steam não é fechada nem alterada.
+- "Conta no máximo" vale também no Externo, a pedido. O save (`win64_save\data00-1.bin`) é procurado só dentro da pasta do jogo, nunca no da Steam; pastas de backup não contam, e com mais de um save o painel não escolhe. Cada pasta de jogo guarda o próprio progresso, em `conta-guardada\externo-<conta>-<pasta>`. Se o jogo salvar fora da pasta dele, a opção não acha o save.
+- A pasta do servidor e a origem dividem a mesma chave do registro: remover o servidor agora apaga só o valor dele.
+- As imagens em `instalador-amigos/imagens` ainda são de antes do seletor.

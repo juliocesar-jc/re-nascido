@@ -126,6 +126,7 @@ footer{margin-top:56px;color:var(--mute);font-size:13px}
   <div id="exame" hidden><h2 id="exame-titulo"></h2><div id="exame-lista"></div></div>
   <div id="quem" hidden><h2>Quem está aqui</h2><div id="guests"></div></div>
  </div>
+ <div class="linha" id="origem"><span>Origem do jogo</span><div class="acoes" style="align-items:center"><div class="seg" id="source" role="radiogroup" aria-label="Origem do jogo"></div><button id="b-pasta" hidden>Trocar pasta</button></div><small id="source-note" style="overflow-wrap:anywhere"></small></div>
  <div class="linha"><label for="player_name">Seu nome</label><input type="text" id="player_name" maxlength="16"></div>
  <div class="linha"><span>Bots</span><div class="seg" id="bots" role="radiogroup" aria-label="Quantidade de bots"></div><small id="bots-note"></small></div>
  <div class="linha"><label for="stage">Mapa</label><select id="stage"><option value="0">Aleatório</option>
@@ -220,6 +221,7 @@ const segVal=id=>(document.querySelector(`input[name=${id}]:checked`)||{}).value
 const segSet=(id,v)=>qa(`input[name=${id}]`).forEach(e=>e.checked=e.value===String(v));
 seg('bots',[1,2,3,4,5].map(n=>[n,n]));
 seg('nivel',[['facil','Fácil'],['medio','Médio'],['dificil','Difícil'],['meu','Personalizada']]);
+seg('source',[['steam','Steam'],['external','Externo']]);
 seg('mode',[['host','Você'],['joiner','Bot gravado']]);
 for(const[k,t,a,b,s]of FINOS)$('finos').append(el('div',{},el('label',{htmlFor:k},t,el('b',{id:'v-'+k})),el('input',{type:'range',id:k,min:a,max:b,step:s})));
 for(let i=0;i<5;i++){const c=el('select',{className:'bc'});c.setAttribute('aria-label','Personagem do bot '+(i+1));
@@ -307,7 +309,7 @@ function collect(){
    burst:[1,g('burst')],burst_pause:[g('burst_pause'),0],near:g('near'),far:g('far'),roll_chance:g('roll_chance')}};
 }
 document.addEventListener('input',e=>{
- if(e.target.closest('#ov'))return; // o overlay salva na hora e não mexe no servidor
+ if(e.target.closest('#ov')||e.target.closest('#origem'))return; // o overlay e a origem salvam na hora e não mexem no servidor
  if(e.target.name==='nivel'){const n=NIVEIS[e.target.value]; if(n)for(const k in n)$(k).value=n[k]; else qa('details')[0].open=true;}
  dirty=true; labels(); if(e.target.name==='nivel')segSet('nivel',e.target.value);
 });
@@ -320,8 +322,9 @@ async function post(path,body,msgId,okText,espera){
  busy=false; poll();
 }
 function botoes(){const up=ST&&ST.server, su=(ST&&ST.setup)||{};
- for(const id of ['b-exame','b-ov','ov-tecla','ov-avisos','b-amigos','b-limpar','b-start','b-stop','b-save','b-restart','b-setup','b-uninstall'])$(id).disabled=busy;
+ for(const id of ['b-exame','b-pasta','b-ov','ov-tecla','ov-avisos','b-amigos','b-limpar','b-start','b-stop','b-save','b-restart','b-setup','b-uninstall'])$(id).disabled=busy;
  for(const id of ['b-max','b-normal'])$(id).disabled=busy||!su.game||(ST&&ST.game);
+ qa('input[name=source]').forEach(e=>e.disabled=busy||!!(ST&&ST.game)); if(ST&&ST.game)$('b-pasta').disabled=true;
  $('b-play').disabled=busy||!su.game||(up&&ST.game);
  $('b-amigos').disabled=busy||!su.game||(ST&&ST.online&&ST.game);
  for(const id of ['b-convite','b-copiar'])$(id).disabled=!opcao(); $('b-start').hidden=up; $('b-stop').hidden=!up; $('b-stop').textContent=ST&&ST.online?'Fechar para os amigos':'Desligar servidor';}
@@ -362,8 +365,11 @@ async function guardar(path){const m=onde(); await post(path,collect(),m); if(m&
 $('b-save').onclick=()=>guardar('/api/save');
 $('b-stop').onclick=()=>{const o=ST&&ST.online; if(sair(o?'Fechar o servidor encerra a partida de todos. Fechar?':'Desligar o servidor tira você da partida. Desligar mesmo assim?'))post('/api/stop',{},'',o?'Fechado. Ninguém de fora se conecta mais.':'');};
 $('b-restart').onclick=()=>sair('Reiniciar o servidor tira você da partida. Reiniciar mesmo assim?')&&guardar('/api/restart');
+const origem=o=>post('/api/source',o,'','',o.source==='external'?'Se a janela do Windows abrir, escolha nela a pasta do jogo…':'');
+qa('input[name=source]').forEach(e=>e.onchange=()=>origem({source:e.value}));
+$('b-pasta').onclick=()=>origem({source:'external',pick:true});
 $('b-setup').onclick=()=>post('/api/setup',{block:false},'su-msg','Atalho criado.');
-$('b-max').onclick=()=>confirm('Seu progresso de agora fica guardado neste PC e você pode voltar a ele depois.\n\nAtenção: a Steam pode liberar duas conquistas de verdade, e elas não saem mais. Uma é a de chegar ao nível 10 do passe. A outra é a de gastar 10.000 PR, se você gastar os pontos.\n\nContinuar?')&&post('/api/maxon',{},'max-msg');
+$('b-max').onclick=()=>confirm('Seu progresso de agora fica guardado neste PC e você pode voltar a ele depois.\n\n'+(ST&&ST.setup.external?'':'Atenção: a Steam pode liberar duas conquistas de verdade, e elas não saem mais. Uma é a de chegar ao nível 10 do passe. A outra é a de gastar 10.000 PR, se você gastar os pontos.\n\n')+'Continuar?')&&post('/api/maxon',{},'max-msg');
 $('b-normal').onclick=()=>confirm('Isso traz de volta o progresso guardado antes de colocar no máximo. O que você jogou, ganhou ou comprou no jogo depois disso sai da conta. Continuar?')&&post('/api/maxoff',{},'max-msg');
 $('b-uninstall').onclick=()=>post('/api/uninstall',{undo:true},'su-msg','Atalho removido.');
 
@@ -383,16 +389,18 @@ async function poll(){
    :st.server?['Servidor ligado',st.online?'Aberto só para a sua lista de jogadores. Falta abrir o jogo.':'Falta abrir o jogo. Servidor com '+bots+'.']
    :st.game?['Servidor desligado','O jogo está aberto. Ligue o servidor, feche o jogo e abra por aqui.']
    :['Pronto para jogar','Com bots, o servidor fica só neste PC. Com amigos, ele abre só para a sua lista.'];
-  const abre={opening:['Abrindo o jogo','A Steam está abrindo o Re:Verse. Pode levar um minuto.'],failed:['O jogo ainda não abriu','Olhe a janela da Steam: ela pode estar pedindo login, atualizando ou esperando uma confirmação. Depois clique em jogar de novo.']}[st.server&&su.game?st.launching:'']||[t,d];
+  const abre={opening:['Abrindo o jogo',su.external?'O Re:Verse está abrindo. Pode levar um minuto.':'A Steam está abrindo o Re:Verse. Pode levar um minuto.'],failed:['O jogo ainda não abriu',su.external?'Abra o jogo uma vez pela pasta dele para ver se aparece algum erro. Depois clique em jogar de novo.':'Olhe a janela da Steam: ela pode estar pedindo login, atualizando ou esperando uma confirmação. Depois clique em jogar de novo.']}[st.server&&su.game?st.launching:'']||[t,d];
   if($('estado').textContent!==abre[0])$('estado').textContent=abre[0]; $('detalhe').textContent=abre[1];
-  $('falta').hidden=!!su.game||!su.supported; $('sala').hidden=!st.room; $('codigo').textContent=st.room||'';
+  if(!busy){segSet('source',su.external?'external':'steam'); $('origem').hidden=!su.supported; $('b-pasta').hidden=!su.external; $('b-pasta').textContent=su.exe?'Trocar pasta':'Escolher pasta';
+   $('source-note').textContent=!su.external?'O jogo é encontrado e aberto pela Steam.':su.exe||'Escolha a pasta onde o jogo está.';}
+  $('falta').hidden=!!su.game||!su.supported||su.external; $('sala').hidden=!st.room; $('codigo').textContent=st.room||'';
   if(!busy&&!$('ov').contains(document.activeElement)){$('ov-tecla').value=s.overlay_key; $('ov-avisos').checked=!s.overlay_quiet;}
   if(st.overlay_problem){$('ov-msg').textContent=st.overlay_problem; $('ov-msg').className='msg erro';}
   $('setup').hidden=!su.supported||!su.game; $('b-uninstall').hidden=!su.shortcut; $('b-setup').hidden=!!su.shortcut;
   $('su-short').textContent=su.shortcut?'O atalho RE-Nascido está na área de trabalho e no menu Iniciar.':'Cria o atalho RE-Nascido na área de trabalho e no menu Iniciar, que abre este painel.';
   $('b-max').hidden=!!st.maxed; $('b-normal').hidden=!st.maxed;
   $('max-texto').textContent=st.maxed?'Ligado. Toda vez que você abre o jogo por aqui, os pontos voltam para 999.999. Feche o jogo para voltar ao seu progresso.'
-   :'Opcional. Leva o Passe de Batalha ao nível 120 e os pontos (PR) a 999.999, e completa os pontos toda vez que você abre o jogo por aqui. Vale só para a sua conta neste PC. O Passe Premium e os visuais vendidos na Steam não entram. Feche o jogo antes.';
+   :'Opcional. Leva o Passe de Batalha ao nível 120 e os pontos (PR) a 999.999, e completa os pontos toda vez que você abre o jogo por aqui. Vale só para '+(su.external?'o jogo da pasta escolhida':'a sua conta neste PC')+'. O Passe Premium e os visuais vendidos na Steam não entram. Feche o jogo antes.';
   $('su-root').textContent=st.root?'Configurações e registros: '+st.root:'';
   $('events').textContent=st.events.join('\n')||'Nada ainda.';
   const f=CHARS.filter(c=>c!=='Random'&&!st.known_chars.includes(c));

@@ -9,13 +9,14 @@ Responda em português do Brasil, em linguagem simples.
 
 ## Como funciona
 - O jogo aceita outro servidor pela opção de inicialização da Steam: `/Rebe/HjmUriStr:http://<ip>:5080`. Nenhum arquivo original do jogo muda, e ele abre pela Steam normalmente.
+- Origem do jogo: Steam ou Externo (a pessoa aponta a pasta). No Externo, o programa é aberto direto, com a mesma opção. Ele é reconhecido pelo `re_chunk_000.pak` ao lado e pelo texto `HjmUriStr` dentro do exe, porque o nome pode ser outro. Ver `internal/setup/source.go` e `AcharPrograma` em `Mod.cs`: a regra é a mesma nos dois, mantenha assim.
 - `RE-Nascido.exe` é o painel (http://127.0.0.1:5090) com o servidor dentro (TCP 5080 e UDP 5070). Fechar o painel fecha o servidor.
 - Modo bots: escuta só em 127.0.0.1. Modo amigos: escuta também no IP do Radmin, só para os IPs da lista, com regras temporárias no Firewall do Windows (pede administrador e abre uma janela visível).
 - Mod visual: um arquivo novo, `re_chunk_000.pak.patch_001.pak`, ao lado do original.
 
 ## Onde está cada coisa
 - `terceiros/reverse-offline`: servidor e painel, em Go. Base: https://github.com/Ryan6795/reverse-offline, commit 675d4a0, MIT. O primeiro commit deste repositório é essa base (sem a DLL pronta); o segundo traz as nossas mudanças, então `git diff` entre os dois mostra o que é nosso.
-  - `internal/panel/page.html`: a interface inteira, embutida no exe. `panel.go`: ações. `online.go` e `elevate_windows.go`: modo amigos e firewall. `conta.go`: "Conta no máximo". `check.go`: botão "Testar tudo". `overlay.go`: o que o overlay mostra e pode fazer.
+  - `internal/panel/page.html`: a interface inteira, embutida no exe. `panel.go`: ações. `online.go` e `elevate_windows.go`: modo amigos e firewall. `conta.go`: "Conta no máximo", nas duas origens (no Externo, o save é procurado só dentro da pasta escolhida, em `internal/setup/extsave.go`). `check.go`: botão "Testar tudo". `overlay.go`: o que o overlay mostra e pode fazer.
   - `internal/overlay`: a janela por cima do jogo (F8) e os avisos rápidos. Win32 puro, sem gancho de teclado e sem tocar no processo do jogo; a tecla só é registrada com o jogo aberto. Mantenha assim, por causa do antivírus.
   - `internal/server`: liga e desliga o servidor. `internal/httpapi`: login e API, com controle de acesso (`access.go`), o endereço `/re-nascido` (servidor aberto e código da sala, para o programa dos amigos) e registro sem segredos (`privacy.go`). `internal/lobby`: salas. `internal/signaling`: UDP/DTLS. `internal/bots` e `internal/brain`: bots. `internal/save`: formato do save.
   - `docs/`: protocolo e engenharia reversa, do autor original.
@@ -39,7 +40,7 @@ Responda em português do Brasil, em linguagem simples.
 - A aba da lista se chama Jogadores e não tem botão de jogar.
 - Nada de .bat para mandar aos amigos: instalador com janela e logo.
 - Instalador sem o IP de ninguém: a pessoa cola o IP do host. Uma pasta só, `Instalar RE-NASCIDO`, com "Instalar Mod" (só jogar, sem o servidor), "Hospedar" e um `readme.txt` com os passos mínimos.
-- Quem vai jogar usa o Re:Verse instalado pela Steam. Não adaptar os instaladores para cópias crackeadas nem distribuir arquivos do jogo.
+- O projeto aceita o jogo da Steam ou de uma pasta escolhida, pelo seletor de origem (decisão de 24/12/2026, no lugar de "só Steam"). O seletor só acha e abre o programa que já está na pasta: não contorna proteção, não mexe nos arquivos originais nem na `steam_api64.dll`, e o projeto continua sem distribuir arquivos do jogo.
 - Segurança muito rigorosa. Código de terceiros é lido antes de rodar, e o resultado é contado à pessoa. Não usar binários prontos.
 
 ## Limites combinados
@@ -53,9 +54,10 @@ Responda em português do Brasil, em linguagem simples.
 Login, partida com bots, partida com um amigo pelo Radmin (cerca de 1 minuto, em 21/12/2026) e a logo na tela inicial.
 
 ## O que falta conferir no jogo
+- Origem Externo com o jogo de verdade: login, partida com bots e com amigos. Só foi testada com um programa de mentira.
 - Partida de 5 minutos com bots até o fim, depois da correção em `internal/bots/hostbot.go` (`roundSync`).
 - Modo amigos com a janela nova do firewall.
-- "Conta no máximo" dentro do jogo. Só foi testado em cópias do save. Pode liberar duas conquistas.
+- "Conta no máximo" dentro do jogo, nas duas origens. Só foi testado em cópias do save. Pode liberar duas conquistas.
 - Visual do carregamento, do resultado e as mensagens (versão 4 do mod).
 - Os instaladores no PC de outra pessoa.
 - Overlay (F8), avisos e código da sala com o jogo de verdade. Só foram testados com uma janela de mentira chamada Reverse.exe. Conferir em tela cheia e em janela sem bordas.

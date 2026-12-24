@@ -1,6 +1,8 @@
 ﻿// RE:NASCIDO - o que o instalador faz de verdade. A parte da janela está em Janela.cs.
 // São duas coisas: põe o visual do RE:NASCIDO na pasta do jogo (dois arquivos novos) e escreve o endereço
 // do host, que a pessoa digita, na opção de inicialização do jogo na Steam. Nenhum IP vem dentro do programa.
+// Se a pessoa apontar a pasta do jogo (origem Externo), a Steam não é usada: o endereço fica guardado no registro do
+// Windows e vai junto quando o jogo é aberto por aqui.
 // Não pede administrador e não altera nenhum arquivo original do jogo. A única conversa pela rede é com o servidor
 // do host, para saber se ele está aberto e qual é o código da sala.
 using System;
@@ -43,6 +45,78 @@ class Mod
         if (string.IsNullOrEmpty(p)) throw new Aviso("Não achei a Steam neste PC.");
         return p.Replace('/', '\\').TrimEnd('\\');
     }
+    // ---------- A origem do jogo: Steam ou uma pasta escolhida ----------
+    const string Pak = "re_chunk_000.pak", NaSteam = "Reverse.exe";
+    // Guarda um valor em HKEY_CURRENT_USER\Software\RE-NASCIDO. Nulo apaga, e a chave some quando fica vazia.
+    const string Chave = @"Software\RE-NASCIDO";
+    public static string LerNota(string nome)
+    {
+        using (RegistryKey k = Registry.CurrentUser.OpenSubKey(Chave)) return k == null ? null : k.GetValue(nome) as string;
+    }
+    public static void Anotar(string nome, string valor)
+    {
+        bool vazia;
+        using (RegistryKey k = Registry.CurrentUser.CreateSubKey(Chave))
+        {
+            if (valor == null) k.DeleteValue(nome, false); else k.SetValue(nome, valor);
+            vazia = k.ValueCount == 0 && k.SubKeyCount == 0;
+        }
+        if (vazia) Registry.CurrentUser.DeleteSubKey(Chave, false);
+    }
+    // "JogoExterno" é o programa do jogo na pasta escolhida (o painel também lê); "HostExterno" é o endereço do host.
+    protected virtual string LerAnotado(string nome) { return LerNota(nome); }
+    protected virtual void Gravar(string nome, string valor) { Anotar(nome, valor); }
+
+    // O programa do jogo na pasta escolhida, ou nulo quando o jogo é o da Steam.
+    public string Externo { get { string p = LerAnotado("JogoExterno"); return string.IsNullOrEmpty(p) ? null : p; } }
+    public void UsarSteam() { Fechado(); Gravar("JogoExterno", null); }
+    public void UsarPasta(string pasta) { Fechado(); Gravar("JogoExterno", AcharPrograma(pasta)); }
+
+    // Reconhece o programa do jogo: Reverse.exe, ou o que tem dentro a opção de servidor do jogo. O nome pode ser qualquer um.
+    public static string AcharPrograma(string pasta)
+    {
+        string p;
+        try
+        {
+            p = Path.GetFullPath(pasta.Trim());
+            if (!Path.IsPathRooted(pasta.Trim()) || p.StartsWith(@"\\")) throw new ArgumentException();
+        }
+        catch (Exception) { throw new Aviso("Escolha uma pasta deste PC."); }
+        if (!File.Exists(Path.Combine(p, Pak))) throw new Aviso("Esta não é a pasta do jogo: falta o arquivo " + Pak + ".\nEscolha a pasta onde ele está.");
+        string certo = Path.Combine(p, NaSteam);
+        if (File.Exists(certo)) return certo;
+        certo = Directory.GetFiles(p, "*.exe").OrderBy(x => x, StringComparer.OrdinalIgnoreCase).FirstOrDefault(TemOpcao);
+        if (certo == null) throw new Aviso("Achei os arquivos do Re:Verse, mas nenhum programa que abra o jogo nesta pasta.");
+        return certo;
+    }
+    static bool TemOpcao(string arquivo)
+    {
+        string procurado = Latin1.GetString(Encoding.Unicode.GetBytes("HjmUriStr")), resto = "";
+        try
+        {
+            using (Stream s = File.OpenRead(arquivo))
+            {
+                var b = new byte[1 << 20];
+                for (int n; (n = s.Read(b, 0, b.Length)) > 0;)
+                {
+                    string t = resto + Latin1.GetString(b, 0, n);
+                    if (t.IndexOf(procurado, StringComparison.Ordinal) >= 0) return true;
+                    resto = t.Substring(Math.Max(0, t.Length - procurado.Length + 1)); // pode estar partido entre duas leituras
+                }
+            }
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+        return false;
+    }
+    // A pasta do jogo na origem escolhida, ou nulo.
+    string Pasta()
+    {
+        string e = Externo;
+        return e == null ? AcharJogo(Steam()) : File.Exists(e) ? Path.GetDirectoryName(e) : null;
+    }
+    void Fechado() { if (JogoAberto()) throw new Aviso("O jogo está aberto. Feche o jogo e tente de novo."); }
+
     static string AcharJogo(string steam)
     {
         var discos = new List<string> { steam };
@@ -262,6 +336,7 @@ class Mod
     {
         try
         {
+            if (Externo != null) return HostCerto(LerAnotado("HostExterno") ?? "") ?? "";
             foreach (FileInfo c in Contas(Steam()))
             {
                 Match m = Regex.Match(Ler(File.ReadAllText(c.FullName, Latin1)).Valor ?? "", Regex.Escape(Opcao) + @"http://(\S+)");
@@ -322,13 +397,22 @@ class Mod
     }
 
     // ---------- O que a janela usa ----------
-    public static void AbrirJogo() { Process.Start("steam://rungameid/" + Jogo); } // o mesmo que clicar em Jogar
+    public void AbrirJogo() { Process.Start(Abertura()); }
+    public ProcessStartInfo Abertura()
+    {
+        string e = Externo;
+        if (e == null) return new ProcessStartInfo("steam://rungameid/" + Jogo); // o mesmo que clicar em Jogar
+        if (!File.Exists(e)) throw new Aviso("O jogo não está mais em " + e + ".\nEscolha a pasta de novo.");
+        return new ProcessStartInfo(e, Opcao + Servidor(HostAtual())) { WorkingDirectory = Path.GetDirectoryName(e) };
+    }
     // Diz se alguma parte do mod já está neste PC. Só olha, não muda nada.
     public bool Instalado()
     {
         try
         {
-            string steam = Steam(), pasta = AcharJogo(steam);
+            string pasta = Pasta();
+            if (Externo != null) return LerAnotado("HostExterno") != null || (pasta != null && File.Exists(pasta + "\\" + Marca));
+            string steam = Steam();
             return (pasta != null && File.Exists(pasta + "\\" + Marca)) || Mudancas(steam, null).Count > 0;
         }
         catch { return false; }
@@ -339,24 +423,32 @@ class Mod
     {
         try
         {
-            string pasta = AcharJogo(Steam()), marca = pasta + "\\" + Marca;
+            string pasta = Pasta(), marca = pasta + "\\" + Marca;
             if (pasta == null) return false;
             return File.Exists(marca) ? File.ReadAllText(marca).Contains("Versão " + Versao + ".") : File.Exists(pasta + "\\" + Pacote);
         }
         catch { return false; }
     }
-    public bool JogoAberto() { return Aberto("Reverse"); }
+    public bool JogoAberto() { return Aberto(Path.GetFileNameWithoutExtension(Externo ?? NaSteam)); }
 
     // Diz se vai ser preciso fechar a Steam, para a janela perguntar antes. Também só olha.
     public bool PrecisaFecharSteam(bool instalar)
     {
         string steam = Preparar(instalar);
+        if (steam == null) { if (instalar) Servidor(); return false; }
         return Mudancas(steam, instalar ? Servidor() : null).Count > 0 && Aberto("steam");
     }
+    // Confere tudo antes de mudar qualquer coisa. Devolve a pasta da Steam, ou nulo quando ela não é usada.
     string Preparar(bool instalar)
     {
+        if (Externo != null)
+        {
+            Fechado();
+            if (instalar && Pasta() == null) throw new Aviso("O jogo não está mais na pasta escolhida. Em Origem do jogo, escolha a pasta de novo.");
+            return null;
+        }
         string steam = Steam();
-        if (Aberto("Reverse")) throw new Aviso("O jogo está aberto. Feche o jogo e tente de novo.");
+        Fechado();
         if (instalar && AcharJogo(steam) == null) throw new Aviso("Não achei o Resident Evil Re:Verse. Instale o jogo pela Steam e tente de novo.");
         return steam;
     }
@@ -365,8 +457,14 @@ class Mod
     {
         try
         {
-            string steam = Preparar(instalar), pasta = AcharJogo(steam), servidor = instalar ? Servidor() : null;
+            string steam = Preparar(instalar), pasta = Pasta(), servidor = instalar ? Servidor() : null;
             if (AntesDaSteam != null) AntesDaSteam();
+            if (steam == null)
+            {
+                if (pasta != null) { if (instalar) PorVisual(pasta); else TirarVisual(pasta); }
+                Gravar("HostExterno", instalar ? servidor.Substring("http://".Length) : null);
+                return;
+            }
             bool mudar = Mudancas(steam, servidor).Count > 0, reabrir = false;
             try
             {
@@ -381,7 +479,7 @@ class Mod
             }
             finally { if (reabrir && !Aberto("steam")) AbrirSteam(steam); }
         }
-        catch (UnauthorizedAccessException) { throw new Aviso("O Windows não deixou gravar na pasta da Steam. Confira se o antivírus bloqueou o instalador e tente de novo."); }
+        catch (UnauthorizedAccessException) { throw new Aviso("O Windows não deixou gravar na pasta " + (Externo == null ? "da Steam" : "do jogo") + ". Confira se o antivírus bloqueou o instalador e tente de novo."); }
         catch (IOException e) { throw new Aviso("Não consegui gravar um arquivo. " + e.Message); }
     }
 }

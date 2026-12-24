@@ -7,7 +7,9 @@ Projeto de fã que faz o multiplayer do Resident Evil Re:Verse (Steam) funcionar
 > *This project is built on [reverse-offline](https://github.com/Ryan6795/reverse-offline) by [Ryan6795](https://github.com/Ryan6795) (MIT). The server, the bots and the protocol research are his work.*
 
 ## Só quero jogar
-Você precisa do Re:Verse instalado pela Steam e do [Radmin VPN](https://www.radmin-vpn.com). O jogo não vem aqui.
+Você precisa do Re:Verse e do [Radmin VPN](https://www.radmin-vpn.com). O jogo não vem aqui.
+
+Em **Origem do jogo**, escolha **Steam**, que acha o jogo sozinha, ou **Externo**, para apontar a pasta onde ele está. É a pasta que tem o arquivo `re_chunk_000.pak`; o programa do jogo é reconhecido mesmo com outro nome.
 
 Peça a pasta `Instalar RE-NASCIDO` a quem te convidou, ou baixe em **Releases**. O `readme.txt` dentro dela tem os passos.
 
@@ -42,6 +44,7 @@ A lista de jogadores, os ajustes e o IP do host ficam salvos entre uma partida e
 ## O que os programas mudam no PC
 - Colocam dois arquivos novos na pasta do jogo (imagens e textos). Nenhum arquivo original muda.
 - Escrevem o IP do host na opção de inicialização do Re:Verse na Steam. As outras opções ficam, e uma cópia do arquivo da Steam é guardada ao lado, em `localconfig.vdf.antes-do-RE-NASCIDO`.
+- Com a origem Externo, a Steam não é usada nem alterada. A pasta do jogo e o IP do host ficam anotados em `HKEY_CURRENT_USER\Software\RE-NASCIDO`, e o jogo recebe o endereço quando é aberto pelo botão JOGAR.
 - Só para quem hospeda: criam a pasta `RE-Nascido`, dois atalhos e uma anotação em `HKEY_CURRENT_USER\Software\RE-NASCIDO`.
 - Só se você clicar em "Colocar no máximo", nos Ajustes do painel: mudam os pontos e o nível no seu progresso, e guardam o de antes em `conta-guardada`.
 

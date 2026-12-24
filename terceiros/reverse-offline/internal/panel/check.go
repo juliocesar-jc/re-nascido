@@ -21,6 +21,25 @@ type result struct {
 	Text  string `json:"text"`
 }
 
+// gameResults is about the game, wherever it comes from.
+func gameResults(v setup.View, port int) []result {
+	if !v.External {
+		return steamResults(v, port)
+	}
+	if v.Game == "" {
+		return []result{{"Jogo", "bad", "Não está na pasta escolhida. Escolha a pasta de novo em Origem do jogo."}}
+	}
+	return []result{{"Jogo", "ok", "Encontrado na pasta escolhida por você. A versão não é conferida."}, visualResult(v),
+		{"Endereço do servidor", "ok", "O jogo vai abrir no servidor deste PC."}}
+}
+
+func visualResult(v setup.View) result {
+	if v.Visual {
+		return result{"Visual do RE:Nascido", "ok", "Instalado no jogo."}
+	}
+	return result{"Visual do RE:Nascido", "warn", "Não está no jogo. Dá para jogar sem ele. Para colocar, use o instalador."}
+}
+
 // steamResults is about the game and Steam, from what setup.Look saw.
 func steamResults(v setup.View, port int) []result {
 	if !v.Steam {
@@ -40,11 +59,7 @@ func steamResults(v setup.View, port int) []result {
 	default:
 		r = append(r, result{"Jogo", "ok", "Instalado pela Steam, na versão testada."})
 	}
-	if v.Visual {
-		r = append(r, result{"Visual do RE:Nascido", "ok", "Instalado no jogo."})
-	} else {
-		r = append(r, result{"Visual do RE:Nascido", "warn", "Não está no jogo. Dá para jogar sem ele. Para colocar, use o instalador."})
-	}
+	r = append(r, visualResult(v))
 	own := fmt.Sprintf("127.0.0.1:%d", port)
 	switch v.Address {
 	case "", own:
@@ -70,7 +85,7 @@ func answers(host string, port int) bool {
 
 func (p *Panel) check() []result {
 	s := p.load()
-	r := steamResults(setup.Look(), s.Port)
+	r := gameResults(setup.Look(p.source()), s.Port)
 
 	up, online := p.running(), p.onlineIP()
 	server := result{"Servidor", "ok", "Ligado e respondendo."}
