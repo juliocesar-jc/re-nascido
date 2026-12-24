@@ -123,6 +123,9 @@ func main() {
 		serve(args[1:])
 		return
 	}
+	if len(args) > 0 && args[0] == "firewall" { // started by the panel, as administrator
+		os.Exit(panel.FirewallHelper(args[1:]))
+	}
 	if len(args) > 0 && args[0] == "tools" {
 		tools(args[1:])
 		return

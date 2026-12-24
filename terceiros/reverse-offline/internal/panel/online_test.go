@@ -1,9 +1,6 @@
 package panel
 
 import (
-	"os"
-	"runtime"
-	"strings"
 	"testing"
 )
 
@@ -28,24 +25,15 @@ func TestCleanFriends(t *testing.T) {
 	}
 }
 
-// The administrator script must parse, with quotes in names kept as data.
-func TestFirewallScript(t *testing.T) {
-	s := firewallScript(`C:\Jogos d'água\RE-Nascido.exe`, "Radmin VPN", "26.9.9.9", 5080, []Friend{{"26.1.2.3", "x"}, {"26.1.2.4", "'; calc"}})
-	if strings.Contains(s, "calc") || !strings.Contains(s, "@('26.1.2.3','26.1.2.4')") || !strings.Contains(s, "d''água") {
-		t.Error(s)
+// What reaches the administrator process is checked again there.
+func TestFirewallArgs(t *testing.T) {
+	if _, _, _, err := firewallArgs([]string{"26.9.9.9", "5080", "26.1.2.3", "26.1.2.4"}); err != nil {
+		t.Error(err)
 	}
-	if out := os.Getenv("FW_SCRIPT_OUT"); out != "" {
-		os.WriteFile(out, []byte("\ufeff"+s), 0o644)
-	}
-	if runtime.GOOS != "windows" {
-		return
-	}
-	if strings.Contains(s, `"`) {
-		t.Error("double quote in the script")
-	}
-	cmd := powershell(`$e=$null; [void][System.Management.Automation.Language.Parser]::ParseInput($env:RO_SCRIPT,[ref]$null,[ref]$e); $e.Count`)
-	cmd.Env = append(os.Environ(), "RO_SCRIPT="+s)
-	if out, err := cmd.Output(); err != nil || strings.TrimSpace(string(out)) != "0" {
-		t.Errorf("does not parse: %s %v", out, err)
+	for _, bad := range [][]string{{}, {"26.9.9.9", "5080"}, {"0.0.0.0", "5080", "26.1.2.3"}, {"26.9.9.9", "0", "26.1.2.3"},
+		{"26.9.9.9", "5080", "any"}, {"26.9.9.9", "5080", "26.9.9.9"}} {
+		if _, _, _, err := firewallArgs(bad); err == nil {
+			t.Errorf("%v accepted", bad)
+		}
 	}
 }
