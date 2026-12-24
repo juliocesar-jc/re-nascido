@@ -66,20 +66,21 @@ func (p *Panel) overlayDo(port int, action string, m overlay.Match) string {
 	return j.Msg + j.Error
 }
 
-// needsRestart: something the running server uses was changed. The overlay's own settings are not among them.
+// needsRestart: something the running server uses was changed. The overlay's own settings and where the
+// game comes from are not among them.
 func needsRestart(used, now Settings) bool {
 	for _, s := range []*Settings{&used, &now} {
-		s.OverlayKey, s.OverlayQuiet = "", false
+		s.OverlayKey, s.OverlayQuiet, s.Source, s.GameExe = "", false, "", ""
 	}
 	a, _ := json.Marshal(used)
 	b, _ := json.Marshal(now)
 	return !bytes.Equal(a, b)
 }
 
-// launchWait is how long Steam gets to open the game before the panel says something is wrong.
+// launchWait is how long the game gets to open before the panel says something is wrong.
 const launchWait = 90 * time.Second
 
-// follow notes whether the game really opened after Steam was asked to.
+// follow notes whether the game really opened after it was asked to.
 func (p *Panel) follow() {
 	p.mu.Lock()
 	p.launched = time.Now()

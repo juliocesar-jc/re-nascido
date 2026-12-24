@@ -12,7 +12,9 @@
   ANTES DE COMEÇAR
 ══════════════════════════════════════════════════════════════════════
 
-   • Resident Evil Re:Verse instalado pela Steam
+   • Resident Evil Re:Verse no PC. Se não for o da Steam, clique em
+     Externo, em "Origem do jogo", e escolha a pasta dele. Nesse
+     caso, abra o jogo sempre pelo botão JOGAR.
    • Radmin VPN ligado, com todo mundo na mesma rede
 
    Os números entre [ ] são as imagens da pasta "imagens".

@@ -6,6 +6,7 @@ package panel
 import (
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -72,6 +73,10 @@ type Settings struct {
 	// The overlay over the game (internal/overlay): its key, or "off", and whether it also shows short notices.
 	OverlayKey   string `json:"overlay_key"`
 	OverlayQuiet bool   `json:"overlay_quiet"`
+	// Where the game comes from (setup.Source): "steam", "external" or "" = as in the installer; GameExe is the
+	// program found in the chosen folder, kept when the player goes back to Steam.
+	Source  string `json:"source,omitempty"`
+	GameExe string `json:"game_exe,omitempty"`
 }
 
 func defaults() Settings {
@@ -98,7 +103,8 @@ type Panel struct {
 	since    time.Time
 	online   string           // this PC's Radmin address while the server is open to friends ("" = this PC only)
 	invited  []Friend         // who it was opened for
-	launched time.Time        // when Steam was asked to open the game, until it opens
+	launched time.Time        // when the game was asked to open, until it does
+	src      setup.Source     // where the game comes from; see useSource
 	over     *overlay.Overlay // nil until Serve
 }
 
@@ -403,7 +409,63 @@ func (p *Panel) stop() string {
 	return "desligado"
 }
 
-// play is the one-click start: the server if it isn't up, then the game (through Steam, pointed at the server).
+// source is where the game comes from now.
+func (p *Panel) source() setup.Source {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.src
+}
+
+// useSource puts the saved choice in use.
+func (p *Panel) useSource(s Settings) {
+	src := setup.Choose(s.Source, s.GameExe)
+	tracker.SetGameExe(src.ExeName())
+	p.mu.Lock()
+	p.src = src
+	p.mu.Unlock()
+}
+
+const pickTitle = "Escolha a pasta do Resident Evil Re:Verse. É a que tem o arquivo re_chunk_000.pak."
+
+// setSource changes where the game comes from. Only this action does: the folder is checked here and the program is
+// found by us, so no path to run is ever taken from the page as it is. External with no folder uses the one chosen
+// before, or asks for it; pick always asks.
+func (p *Panel) setSource(external, pick bool, folder string) (string, error) {
+	if tracker.GameRunning() {
+		return "", errors.New("Feche o jogo antes de trocar a origem.")
+	}
+	s := p.load()
+	if !external {
+		s.Source = setup.SourceSteam
+	} else {
+		if known := p.source().Exe; s.GameExe == "" {
+			s.GameExe = known // chosen in the installer
+		}
+		if _, err := (setup.Source{External: true, Exe: s.GameExe}).Dir(); pick || folder != "" || err != nil {
+			if folder == "" {
+				if folder, err = setup.PickFolder(pickTitle); err != nil {
+					return "", err
+				} else if folder == "" {
+					return "Nada mudou.", nil
+				}
+			}
+			if s.GameExe, err = setup.FindExe(folder); err != nil {
+				return "", err
+			}
+		}
+		s.Source = setup.SourceExternal
+	}
+	if err := p.apply(s); err != nil {
+		return "", err
+	}
+	p.useSource(s)
+	if external {
+		return "O jogo vai abrir por " + filepath.Base(s.GameExe) + ", na pasta escolhida.", nil
+	}
+	return "O jogo vai abrir pela Steam.", nil
+}
+
+// play is the one-click start: the server if it isn't up, then the game, pointed at the server.
 func (p *Panel) play(s Settings) string {
 	msg := "Servidor ligado"
 	if !p.running() {
@@ -426,22 +488,31 @@ func (p *Panel) launch(port int) string {
 		return ", e o jogo já está aberto."
 	}
 	note := p.refill()
-	if err := setup.LaunchGame(port); err != nil {
+	src := p.source()
+	if err := src.Launch(port); err != nil {
 		return ", mas o jogo não abriu: " + err.Error()
 	}
 	p.follow()
+	if src.External {
+		return ", abrindo o jogo." + note
+	}
 	return ", abrindo o jogo pela Steam." + note
 }
 
 // install runs the one-click setup for this program; block = the player wants Steam achievements blocked.
 func (p *Panel) install(block bool) (string, error) {
-	lines, err := setup.Install(p.Exe, p.KeepIn, "", block, tracker.GameRunning())
+	game, err := p.source().Dir()
+	if err != nil {
+		return "", err
+	}
+	lines, err := setup.Install(p.Exe, p.KeepIn, game, block, tracker.GameRunning())
 	return oneLine(lines), err
 }
 
 // uninstall undoes install (shortcuts, achievement blocker); the settings folder stays.
 func (p *Panel) uninstall() (string, error) {
-	lines, err := setup.Uninstall("", tracker.GameRunning())
+	game, _ := p.source().Dir() // "" = look in Steam
+	lines, err := setup.Uninstall(game, tracker.GameRunning())
 	return oneLine(lines), err
 }
 
@@ -522,7 +593,7 @@ func (p *Panel) status() map[string]any {
 	game := tracker.GameRunning()
 	radminName, radminIP := radminAdapter()
 	st := map[string]any{"online": up && p.onlineIP() != "", "radmin": radminName != "", "radmin_ip": radminIP, "server": up, "game": game, "settings": s, "events": p.events(14),
-		"known_chars": p.knownChars(), "in_match": false, "players_seen": 0, "tracker": false, "setup": setup.Check(), "maxed": p.maxed(), "root": p.Root,
+		"known_chars": p.knownChars(), "in_match": false, "players_seen": 0, "tracker": false, "setup": setup.Check(p.source()), "maxed": p.maxed(), "root": p.Root,
 		"patch_types": httpapi.PatchTypes, "default_tu": httpapi.DefaultTU, "room": p.room().Code, "launching": p.launching(game, time.Now()),
 		"overlay_problem": p.overlayProblem()}
 	if up {
@@ -556,6 +627,7 @@ func (p *Panel) Serve(port int, openBrowser bool) error {
 	if _, err := os.Stat(p.r().PanelSettings()); err != nil {
 		p.apply(p.load())
 	}
+	p.useSource(p.load())
 	mux := http.NewServeMux()
 	j := func(w http.ResponseWriter, code int, v any) {
 		w.Header().Set("Content-Type", "application/json")
@@ -591,7 +663,7 @@ func (p *Panel) Serve(port int, openBrowser bool) error {
 		var body map[string]any
 		json.NewDecoder(r.Body).Decode(&body)
 		act := strings.TrimPrefix(r.URL.Path, "/api/")
-		if act == "start" || act == "stop" || act == "restart" || act == "play" || act == "online" || act == "clearfw" || act == "setup" || act == "uninstall" || act == "check" || act == "maxon" || act == "maxoff" {
+		if act == "start" || act == "stop" || act == "restart" || act == "play" || act == "online" || act == "clearfw" || act == "setup" || act == "uninstall" || act == "check" || act == "maxon" || act == "maxoff" || act == "source" {
 			if !p.proc.TryLock() {
 				j(w, 409, map[string]any{"error": "Outra ação ainda está em andamento. Tente de novo em instantes."})
 				return
@@ -599,7 +671,7 @@ func (p *Panel) Serve(port int, openBrowser bool) error {
 			defer p.proc.Unlock()
 		}
 		s := p.load()
-		if len(body) > 0 && act != "setup" && act != "uninstall" {
+		if len(body) > 0 && act != "setup" && act != "uninstall" && act != "source" {
 			s = p.clean(body)
 		}
 		if f, sent := body["friends"]; sent && act != "online" { // a mistyped address must be told, not dropped
@@ -673,6 +745,20 @@ func (p *Panel) Serve(port int, openBrowser bool) error {
 			j(w, 200, map[string]any{"msg": strings.Replace("Servidor "+p.start(s)+".", "Servidor "+started, "Servidor reiniciado", 1)})
 		case "play":
 			j(w, 200, map[string]any{"msg": p.play(s)})
+		case "source":
+			which, _ := body["source"].(string)
+			folder, _ := body["folder"].(string)
+			pick, _ := body["pick"].(bool)
+			if which != setup.SourceSteam && which != setup.SourceExternal {
+				j(w, 400, map[string]any{"error": "unknown source"})
+				return
+			}
+			msg, err := p.setSource(which == setup.SourceExternal, pick, folder)
+			if err != nil {
+				j(w, 200, map[string]any{"error": err.Error()})
+				return
+			}
+			j(w, 200, map[string]any{"msg": msg})
 		case "maxon", "maxoff":
 			do := p.maxOn
 			if act == "maxoff" {

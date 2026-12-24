@@ -53,6 +53,8 @@ type Status struct {
 	GameError string `json:"game_error,omitempty"`
 	Blocker   string `json:"blocker"`
 	Shortcut  bool   `json:"shortcut"`
+	External  bool   `json:"external"`      // the game comes from a folder the player chose
+	Exe       string `json:"exe,omitempty"` // the program chosen there
 }
 
 var vdfPath = regexp.MustCompile(`(?m)^\s*"path"\s+"([^"]*)"`)
@@ -111,10 +113,11 @@ func GameDir() (string, error) {
 
 // CheckGameDir validates a folder given by hand.
 func CheckGameDir(dir string) error {
-	if !exists(filepath.Join(dir, gameExe)) {
-		return fmt.Errorf("%s is not in %q", gameExe, dir)
+	if exists(filepath.Join(dir, gameExe)) {
+		return nil
 	}
-	return nil
+	_, err := FindExe(dir)
+	return err
 }
 
 // isBlocker tells our wrapper from the game's own DLL: only the wrapper refers to steam_api64_o.
@@ -231,12 +234,12 @@ func UninstallBlocker(game string) (string, error) {
 }
 
 // Check reports the setup state for the panel.
-func Check() Status {
-	st := Status{Supported: Supported, Blocker: BlockerMissing}
+func Check(src Source) Status {
+	st := Status{Supported: Supported, Blocker: BlockerMissing, External: src.External, Exe: src.Exe}
 	if !Supported {
 		return st
 	}
-	game, err := GameDir()
+	game, err := src.Dir()
 	if err != nil {
 		st.GameError = err.Error()
 		return st
@@ -250,6 +253,7 @@ func Check() Status {
 
 // View is what the panel's "test everything" needs to know about Steam and the game. Look only reads.
 type View struct {
+	External         bool // the game comes from a folder the player chose: only Game and Visual are filled in
 	Steam, SteamOpen bool
 	Game             string // game folder, "" = not installed
 	Ready            bool   // fully downloaded and up to date
@@ -264,7 +268,13 @@ var hostOption = regexp.MustCompile(`/Rebe/HjmUriStr:https?://([^\s"\\/]+)`)
 
 const visualMarker = "RE-NASCIDO-visual.txt" // written by our installer (instalador-amigos/codigo/Mod.cs)
 
-func Look() View { return look(steamDir(), steamAccount()) }
+func Look(src Source) View {
+	if src.External {
+		game, err := src.Dir()
+		return View{External: true, Game: game, Visual: err == nil && exists(filepath.Join(game, visualMarker))}
+	}
+	return look(steamDir(), steamAccount())
+}
 
 func look(steam string, account uint32) View {
 	v := View{Steam: steam != "" && exists(steam), SteamOpen: account != 0}
