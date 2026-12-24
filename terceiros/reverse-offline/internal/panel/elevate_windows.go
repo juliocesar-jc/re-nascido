@@ -27,8 +27,8 @@ func elevate(script string) error {
 	if err != nil {
 		return err
 	}
-	const showNormal = 1
-	r, _, _ := shellExecute.Call(0, uintptr(unsafe.Pointer(verb)), uintptr(unsafe.Pointer(exe)), uintptr(unsafe.Pointer(args)), 0, showNormal)
+	const swShowMinNoActive = 7
+	r, _, _ := shellExecute.Call(0, uintptr(unsafe.Pointer(verb)), uintptr(unsafe.Pointer(exe)), uintptr(unsafe.Pointer(args)), 0, swShowMinNoActive)
 	if r <= 32 {
 		return fmt.Errorf("not allowed (%d)", r)
 	}
