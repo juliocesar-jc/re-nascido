@@ -42,8 +42,8 @@ O servidor oficial do Resident Evil Re:Verse foi desligado, e sem ele o jogo nã
 Projeto de fã, sem ligação com a Capcom. **O jogo não vem aqui.**
 
 <div align="center">
-<img src="docs/midia/partida.gif" alt="Uma partida com bots" width="600">
-<br><em>Partida com 3 bots, jogada pelo launcher</em>
+<img src="docs/midia/partida.gif" alt="Trechos de uma partida com 5 bots na Delegacia" width="600">
+<br><em>Partida com 5 bots na Delegacia, jogada pelo launcher</em>
 </div>
 
 ## Como jogar
@@ -230,7 +230,7 @@ Mudar um ajuste fino deixa a dificuldade como **Personalizada**.
 ## Dentro do jogo (F8)
 
 <div align="center">
-<img src="docs/midia/overlay.gif" alt="O overlay abrindo por cima da partida" width="640">
+<img src="docs/midia/overlay.gif" alt="O overlay abrindo por cima do jogo, trocando o mapa e fechando" width="720">
 </div>
 
 O F8 abre o RE:Nascido por cima da partida, sem Alt+Tab. Use as setas e Enter, ou o mouse. O jogo não pausa.
