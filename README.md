@@ -54,7 +54,11 @@ Projeto de fã, sem ligação com a Capcom. **O jogo não vem aqui.**
 - O Resident Evil Re:Verse já no PC, pela Steam ou em uma pasta. A pasta certa é a que tem o arquivo `re_chunk_000.pak`.
 - Só para jogar com amigos: o [Radmin VPN](https://www.radmin-vpn.com), com todo mundo na mesma rede.
 
-Peça a pasta `Instalar RE-NASCIDO` a quem te convidou, ou baixe em **Releases** quando houver uma versão publicada. Dentro dela há dois programas:
+### Baixar
+
+**[Instalar-RE-NASCIDO.zip](https://github.com/juliocesar-jc/re-nascido/releases/download/v1.0.0-rc/Instalar-RE-NASCIDO.zip)** (versão 1.0.0 RC) · [Notas da versão](https://github.com/juliocesar-jc/re-nascido/releases/tag/v1.0.0-rc) · [Changelog](CHANGELOG.md)
+
+Extraia o zip. Dentro há dois programas:
 
 | Programa | Para quem |
 |---|---|
@@ -368,13 +372,12 @@ Para refazer a logo e os textos dentro do jogo também são necessários Node 22
 | `docs/midia` | As imagens e animações desta página |
 | `logo`, `banner` | A marca do projeto |
 | `ferramentas` | Script do ícone e do compilador |
+| `CHANGELOG.md` | O que mudou em cada versão |
 | `CONTEXTO.md`, `ANOTACOES.md` | Contexto para continuar o projeto e o histórico |
 
 ### Cuidados
 
-- Mantenha o repositório privado: o `logo.pak.gz`, o banner e as imagens desta página têm arte do jogo, que é da Capcom.
 - Não coloque aqui arquivos do jogo, saves, IPs, listas de jogadores nem registros. O `.gitignore` já cobre os que o programa cria.
-- Nas imagens, use nomes e IPs inventados.
 
 ## Créditos
 
