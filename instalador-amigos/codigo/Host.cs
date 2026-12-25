@@ -118,7 +118,7 @@ class Hospedar
         Por(a, "WorkingDirectory", Path.GetDirectoryName(exe));
         Por(a, "IconLocation", exe + ",0");
         Por(a, "Description", "Abre o RE:NASCIDO para hospedar partidas");
-        Por(a, "WindowStyle", 7);                             // a janela preta do servidor começa minimizada
+        Por(a, "WindowStyle", 1);                             // janela normal
         a.GetType().InvokeMember("Save", BindingFlags.InvokeMethod, null, a, null);
     }
     static bool ApontaPara(string lnk, string exe)
@@ -149,6 +149,6 @@ class Hospedar
     public void AbrirPrograma()
     {
         string p = Instalada();
-        if (p != null) Process.Start(new ProcessStartInfo(Path.Combine(p, Programa)) { WorkingDirectory = p, WindowStyle = ProcessWindowStyle.Minimized });
+        if (p != null) Process.Start(new ProcessStartInfo(Path.Combine(p, Programa)) { WorkingDirectory = p });
     }
 }
