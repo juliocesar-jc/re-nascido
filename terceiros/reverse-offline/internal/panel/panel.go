@@ -1,4 +1,4 @@
-// Package panel is the local control panel (http://127.0.0.1:5090/): start/stop the server, choose the
+// Package panel is everything the launcher (internal/launcher) can do: start/stop the server, choose the
 // mode, bots, names, characters and bot behaviour. Settings live in panel_settings.json; on save they are
 // written to players.json and bot_script.json (template + bot behaviour).
 package panel
@@ -6,16 +6,14 @@ package panel
 import (
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"reflect"
 	"reverse-offline/internal/paths"
-	"runtime"
 	"runtime/debug"
 	"strconv"
 	"strings"
@@ -25,16 +23,14 @@ import (
 	"reverse-offline/internal/bots"
 	"reverse-offline/internal/httpapi"
 	"reverse-offline/internal/logx"
+	"reverse-offline/internal/overlay"
 	"reverse-offline/internal/server"
 	"reverse-offline/internal/setup"
 	"reverse-offline/internal/tracker"
 )
 
-//go:embed page.html
-var page string
-
 //go:embed logo.png
-var logo []byte
+var Logo []byte
 
 // maxBots: a match holds 6 players, so you and 5 bots.
 const maxBots = 5
@@ -46,6 +42,14 @@ func matchSize(s Settings) int {
 		return 2
 	}
 	return int(clampf(float64(s.Bots+max(s.People, 1)), 2, maxBots+1))
+}
+
+// friendBots: how many bots play along with friends. Each invited person keeps a seat; the recorded bot cannot join.
+func friendBots(s Settings) int {
+	if !s.FriendBots || s.Mode == "joiner" {
+		return 0
+	}
+	return max(0, min(s.Bots, maxBots-len(s.Friends)))
 }
 
 // charNames: the survivors the game lets you pick (CharacterSpawnUserData); Carlos (5) is in the enum only.
@@ -68,10 +72,19 @@ type Settings struct {
 	BotChars   []string       `json:"bot_chars"`
 	Bot        map[string]any `json:"bot"`
 	Friends    []Friend       `json:"friends,omitempty"` // invited players; used only while the server is open online
+	FriendBots bool           `json:"friend_bots"`       // bots also join the private room while it is open to friends
+	// The overlay over the game (internal/overlay): its key, or "off", and whether it also shows short notices.
+	OverlayKey   string `json:"overlay_key"`
+	OverlayQuiet bool   `json:"overlay_quiet"`
+	// Where the game comes from (setup.Source): "steam", "external" or "" = as in the installer; GameExe is the
+	// program found in the chosen folder, kept when the player goes back to Steam.
+	Source  string `json:"source,omitempty"`
+	GameExe string `json:"game_exe,omitempty"`
+	Lang    string `json:"lang,omitempty"` // of the launcher: "pt", "en", "es" or "" = the one Windows is in
 }
 
 func defaults() Settings {
-	return Settings{Mode: "host", Bots: 3, People: 1, Port: 5080, TU: httpapi.DefaultTU, PlayerName: "Player", BotNames: []string{"Bot 1", "Bot 2", "Bot 3", "Bot 4", "Bot 5"},
+	return Settings{Mode: "host", Bots: 3, People: 1, Port: 5080, TU: httpapi.DefaultTU, OverlayKey: overlay.DefaultKey, PlayerName: "Player", BotNames: []string{"Bot 1", "Bot 2", "Bot 3", "Bot 4", "Bot 5"},
 		BotChars: []string{"Random", "Random", "Random", "Random", "Random"},
 		Bot: map[string]any{"shoot": true, "fire_rate": 8.0, "burst": []any{5.0, 10.0}, "burst_pause": []any{0.4, 1.0},
 			"miss_chance": 0.05, "spread": 0.25, "shoot_range": 28.0, "reaction": []any{0.3, 0.7}, "speed": 3.9,
@@ -87,13 +100,33 @@ type Panel struct {
 	KeepIn string
 	// AutoPlay: start the server and the game as soon as the panel is up (the desktop shortcut).
 	AutoPlay bool
+	// Front brings the launcher's window forward (nil = there is no window).
+	Front    func() bool
 	mu       sync.Mutex
 	proc     sync.Mutex     // one start/stop at a time
 	srv      *server.Server // nil = off; it runs inside this program
 	logf     *os.File
 	since    time.Time
-	online   string   // this PC's Radmin address while the server is open to friends ("" = this PC only)
-	invited  []Friend // who it was opened for
+	online   string           // this PC's Radmin address while the server is open to friends ("" = this PC only)
+	invited  []Friend         // who it was opened for
+	launched time.Time        // when the game was asked to open, until it does
+	src      setup.Source     // where the game comes from; see useSource
+	over     *overlay.Overlay // nil until Serve
+}
+
+const noHost = "O host não respondeu. Veja se o seu Radmin está ligado, se o host já abriu o servidor e se o seu IP está na lista dele."
+
+// hostAnswers asks a friend's server for its state. A connection alone proves nothing: the server accepts it and then
+// hangs up on whoever is not on the list.
+func hostAnswers(base string) bool {
+	c := http.Client{Timeout: 4 * time.Second, Transport: &http.Transport{DisableKeepAlives: true}} // straight, without a proxy
+	r, err := c.Get(base + httpapi.StatePath)
+	if err != nil {
+		return false
+	}
+	defer r.Body.Close()
+	var v struct{ App string }
+	return r.StatusCode == http.StatusOK && json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&v) == nil && v.App == "RE-NASCIDO"
 }
 
 func (p *Panel) path(n string) string { return filepath.Join(p.Root, n) }
@@ -103,7 +136,7 @@ func (p *Panel) r() paths.Root { return paths.Root(p.Root) }
 func (p *Panel) load() Settings {
 	s := defaults()
 	if b, err := os.ReadFile(p.r().PanelSettings()); err == nil {
-		saved := Settings{TU: s.TU, People: 1} // settings saved before the setting existed get the default
+		saved := Settings{TU: s.TU, People: 1, OverlayKey: s.OverlayKey} // settings saved before the setting existed get the default
 		if json.Unmarshal(b, &saved) == nil {
 			bot := s.Bot
 			for k, v := range saved.Bot {
@@ -113,6 +146,9 @@ func (p *Panel) load() Settings {
 			s.Bot = bot
 			if s.Port == 0 {
 				s.Port = 5080
+			}
+			if !overlay.ValidKey(s.OverlayKey) {
+				s.OverlayKey = overlay.DefaultKey
 			}
 			for len(s.BotNames) < maxBots {
 				s.BotNames = append(s.BotNames, fmt.Sprintf("Bot %d", len(s.BotNames)+1))
@@ -158,6 +194,18 @@ func (p *Panel) clean(in map[string]any) Settings {
 	}
 	if tu, ok := in["tu"].(string); ok && httpapi.ValidTU(tu) {
 		s.TU = tu
+	}
+	if k, ok := in["overlay_key"].(string); ok && overlay.ValidKey(k) {
+		s.OverlayKey = k
+	}
+	if v, ok := in["friend_bots"].(bool); ok {
+		s.FriendBots = v
+	}
+	if l, ok := in["lang"].(string); ok && (l == "pt" || l == "en" || l == "es") {
+		s.Lang = l
+	}
+	if v, ok := in["overlay_quiet"].(bool); ok {
+		s.OverlayQuiet = v
 	}
 	if n, ok := in["player_name"].(string); ok {
 		n = strings.TrimSpace(n)
@@ -347,8 +395,8 @@ func (p *Panel) start(s Settings) string {
 		return "não ligou, falha ao gravar os registros: " + err.Error()
 	}
 	os.Remove(p.r().Presence()) // from the last time
-	online := p.onlineIP()
-	if online != "" { // people only: with bots each person would get a match of their own
+	online, withFriends := p.onlineIP(), friendBots(s)
+	if online != "" { // a public match waits for the people only; bots, if wanted, join the private room
 		s.Mode, s.Bots, s.People = "host", 0, 1+len(s.Friends)
 	}
 	opt := server.Options{Root: p.Root, Ports: []int{s.Port}, Bots: s.Bots, Players: matchSize(s), FillWait: 15, TU: s.TU, Listen: online}
@@ -356,6 +404,7 @@ func (p *Panel) start(s Settings) string {
 		opt.TU = httpapi.DefaultTU
 	}
 	if online != "" {
+		opt.Bots = withFriends
 		opt.Friends = map[string]bool{}
 		for _, f := range s.Friends {
 			opt.Friends[f.IP] = true
@@ -388,7 +437,63 @@ func (p *Panel) stop() string {
 	return "desligado"
 }
 
-// play is the one-click start: the server if it isn't up, then the game (through Steam, pointed at the server).
+// source is where the game comes from now.
+func (p *Panel) source() setup.Source {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.src
+}
+
+// useSource puts the saved choice in use.
+func (p *Panel) useSource(s Settings) {
+	src := setup.Choose(s.Source, s.GameExe)
+	tracker.SetGameExe(src.ExeName())
+	p.mu.Lock()
+	p.src = src
+	p.mu.Unlock()
+}
+
+const pickTitle = "Escolha a pasta do Resident Evil Re:Verse. É a que tem o arquivo re_chunk_000.pak."
+
+// setSource changes where the game comes from. Only this action does: the folder is checked here and the program is
+// found by us, so no path to run is ever taken as it is. External with no folder uses the one chosen
+// before, or asks for it; pick always asks.
+func (p *Panel) setSource(external, pick bool, folder string) (string, error) {
+	if tracker.GameRunning() {
+		return "", errors.New("Feche o jogo antes de trocar a origem.")
+	}
+	s := p.load()
+	if !external {
+		s.Source = setup.SourceSteam
+	} else {
+		if known := p.source().Exe; s.GameExe == "" {
+			s.GameExe = known // chosen in the installer
+		}
+		if _, err := (setup.Source{External: true, Exe: s.GameExe}).Dir(); pick || folder != "" || err != nil {
+			if folder == "" {
+				if folder, err = setup.PickFolder(pickTitle); err != nil {
+					return "", err
+				} else if folder == "" {
+					return "Nada mudou.", nil
+				}
+			}
+			if s.GameExe, err = setup.FindExe(folder); err != nil {
+				return "", err
+			}
+		}
+		s.Source = setup.SourceExternal
+	}
+	if err := p.apply(s); err != nil {
+		return "", err
+	}
+	p.useSource(s)
+	if external {
+		return "O jogo vai abrir por " + filepath.Base(s.GameExe) + ", na pasta escolhida.", nil
+	}
+	return "O jogo vai abrir pela Steam.", nil
+}
+
+// play is the one-click start: the server if it isn't up, then the game, pointed at the server.
 func (p *Panel) play(s Settings) string {
 	msg := "Servidor ligado"
 	if !p.running() {
@@ -411,21 +516,31 @@ func (p *Panel) launch(port int) string {
 		return ", e o jogo já está aberto."
 	}
 	note := p.refill()
-	if err := setup.LaunchGame(port); err != nil {
+	src := p.source()
+	if err := src.Launch(port); err != nil {
 		return ", mas o jogo não abriu: " + err.Error()
+	}
+	p.follow()
+	if src.External {
+		return ", abrindo o jogo." + note
 	}
 	return ", abrindo o jogo pela Steam." + note
 }
 
 // install runs the one-click setup for this program; block = the player wants Steam achievements blocked.
 func (p *Panel) install(block bool) (string, error) {
-	lines, err := setup.Install(p.Exe, p.KeepIn, "", block, tracker.GameRunning())
+	game, err := p.source().Dir()
+	if err != nil {
+		return "", err
+	}
+	lines, err := setup.Install(p.Exe, p.KeepIn, game, block, tracker.GameRunning())
 	return oneLine(lines), err
 }
 
 // uninstall undoes install (shortcuts, achievement blocker); the settings folder stays.
 func (p *Panel) uninstall() (string, error) {
-	lines, err := setup.Uninstall("", tracker.GameRunning())
+	game, _ := p.source().Dir() // "" = look in Steam
+	lines, err := setup.Uninstall(game, tracker.GameRunning())
 	return oneLine(lines), err
 }
 
@@ -506,8 +621,9 @@ func (p *Panel) status() map[string]any {
 	game := tracker.GameRunning()
 	radminName, radminIP := radminAdapter()
 	st := map[string]any{"online": up && p.onlineIP() != "", "radmin": radminName != "", "radmin_ip": radminIP, "server": up, "game": game, "settings": s, "events": p.events(14),
-		"known_chars": p.knownChars(), "in_match": false, "players_seen": 0, "tracker": false, "setup": setup.Check(), "maxed": p.maxed(), "root": p.Root,
-		"patch_types": httpapi.PatchTypes, "default_tu": httpapi.DefaultTU}
+		"known_chars": p.knownChars(), "in_match": false, "players_seen": 0, "tracker": false, "setup": setup.Check(p.source()), "maxed": p.maxed(), "root": p.Root,
+		"patch_types": httpapi.PatchTypes, "default_tu": httpapi.DefaultTU, "room": p.room().Code, "launching": p.launching(game, time.Now()),
+		"overlay_problem": p.overlayProblem()}
 	if up {
 		if p.onlineIP() != "" {
 			st["guests"] = p.guests()
@@ -515,9 +631,7 @@ func (p *Panel) status() map[string]any {
 		st["since"] = float64(p.since.Unix())
 		var used Settings
 		if b, err := os.ReadFile(p.r().Logs("panel_started.json")); err == nil && json.Unmarshal(b, &used) == nil {
-			a, _ := json.Marshal(used)
-			c, _ := json.Marshal(s)
-			st["restart_needed"] = string(a) != string(c)
+			st["restart_needed"] = needsRestart(used, s)
 		}
 	}
 	if fi, err := os.Stat(p.r().Logs("host_pos.json")); err == nil && time.Since(fi.ModTime()) < 3*time.Second && game {
@@ -534,191 +648,220 @@ func (p *Panel) status() map[string]any {
 	return st
 }
 
-// ---- HTTP
+// Do runs one action of the launcher and tells what happened: "msg" or "error" to show, or what was asked for.
+func (p *Panel) Do(act string, body map[string]any) map[string]any {
+	switch act {
+	case "status":
+		return p.status()
+	case "firewall":
+		return map[string]any{"rules": firewallRules(), "wide": wideRules(p.Exe)}
+	case "start", "stop", "restart", "play", "online", "clearfw", "setup", "uninstall", "check", "maxon", "maxoff", "source":
+		if !p.proc.TryLock() {
+			return map[string]any{"error": "Outra ação ainda está em andamento. Tente de novo em instantes."}
+		}
+		defer p.proc.Unlock()
+	}
+	if b, err := json.Marshal(body); err == nil { // numbers and lists as the checks below expect them
+		body = nil
+		json.Unmarshal(b, &body)
+	}
+	s := p.load()
+	if len(body) > 0 && act != "setup" && act != "uninstall" && act != "source" {
+		s = p.clean(body)
+	}
+	if f, sent := body["friends"]; sent && act != "online" { // a mistyped address must be told, not dropped
+		_, own := radminAdapter()
+		if _, err := cleanFriends(f, own); err != nil {
+			return map[string]any{"error": err.Error() + "."}
+		}
+	}
+	switch act {
+	case "save":
+		if err := p.apply(s); err != nil {
+			return map[string]any{"error": err.Error()}
+		}
+		msg := "Salvo."
+		if p.running() {
+			msg += " Reinicie o servidor para aplicar."
+		}
+		return map[string]any{"msg": msg}
+	case "start":
+		p.setOnline("", nil)
+		p.apply(s)
+		return map[string]any{"msg": "Servidor " + p.start(s) + "."}
+	case "stop":
+		p.setOnline("", nil)
+		return map[string]any{"msg": "Servidor " + p.stop() + "."}
+	case "online":
+		_, own := radminAdapter()
+		f, err := cleanFriends(body["friends"], own)
+		if err == nil {
+			s.Friends = f
+			var msg string
+			if msg, err = p.openOnline(s); err == nil {
+				if game, _ := body["play"].(bool); game {
+					msg = "Servidor aberto só para a sua lista" + p.launch(s.Port)
+				}
+				return map[string]any{"msg": msg}
+			}
+		}
+		return map[string]any{"error": err.Error() + "."}
+	case "check":
+		return map[string]any{"results": p.check()}
+	case "overlay":
+		if !p.over.Show() {
+			return map[string]any{"error": "O Windows não deixou abrir o overlay."}
+		}
+		return map[string]any{"msg": "Aberto no canto da tela. Esc fecha."}
+	case "clearfw":
+		if p.onlineIP() != "" {
+			return map[string]any{"error": "Feche o servidor para os amigos primeiro."}
+		} else if clearFirewall(p.Exe) != nil {
+			return map[string]any{"error": "O Windows não recebeu a sua permissão, então as regras continuam lá."}
+		} else {
+			return map[string]any{"msg": "Regras removidas."}
+		}
+	case "restart":
+		if p.running() && p.onlineIP() != "" && !p.sameGuests(s) {
+			if _, err := p.openOnline(s); err != nil {
+				return map[string]any{"error": err.Error() + "."}
+			}
+			return map[string]any{"msg": "Servidor reiniciado com a lista nova."}
+		}
+		p.apply(s)
+		p.stop()
+		time.Sleep(500 * time.Millisecond)
+		return map[string]any{"msg": strings.Replace("Servidor "+p.start(s)+".", "Servidor "+started, "Servidor reiniciado", 1)}
+	case "play":
+		return map[string]any{"msg": p.play(s)}
+	case "join":
+		hostIP, _ := body["host_ip"].(string)
+		port := 5080
+		if v, ok := body["port"].(float64); ok && v > 0 {
+			port = int(v)
+		}
+		ip := net.ParseIP(hostIP)
+		if ip == nil || !radminNet.Contains(ip.To4()) {
+			return map[string]any{"error": "IP inválido. Use o IP do Radmin do host (começa com 26)."}
+		}
+		src := p.source()
+		if !src.External || src.Exe == "" {
+			return map[string]any{"error": "Escolha a pasta do jogo antes de conectar."}
+		}
+		// Without this the game would open only to fail at its own connection screen.
+		if !hostAnswers("http://" + net.JoinHostPort(hostIP, strconv.Itoa(port))) {
+			return map[string]any{"error": noHost}
+		}
+		if err := src.LaunchRemote(hostIP, port); err != nil {
+			return map[string]any{"error": "O jogo não abriu: " + err.Error()}
+		}
+		p.follow()
+		return map[string]any{"msg": "Conectando ao host " + hostIP + ", abrindo o jogo."}
+	case "source":
+		which, _ := body["source"].(string)
+		folder, _ := body["folder"].(string)
+		pick, _ := body["pick"].(bool)
+		if which != setup.SourceSteam && which != setup.SourceExternal {
+			return map[string]any{"error": "unknown source"}
+		}
+		msg, err := p.setSource(which == setup.SourceExternal, pick, folder)
+		if err != nil {
+			return map[string]any{"error": err.Error()}
+		}
+		return map[string]any{"msg": msg}
+	case "maxon", "maxoff":
+		do := p.maxOn
+		if act == "maxoff" {
+			do = p.maxOff
+		}
+		msg, err := do()
+		if err != nil {
+			return map[string]any{"error": err.Error() + "."}
+		}
+		return map[string]any{"msg": msg}
+	case "setup":
+		block, chosen := body["block"].(bool)
+		if !chosen {
+			return map[string]any{"error": "choose whether to block achievements"}
+		}
+		msg, err := p.install(block)
+		if err != nil {
+			if msg != "" {
+				msg += "; "
+			}
+			return map[string]any{"error": msg + err.Error()}
+		}
+		return map[string]any{"msg": msg}
+	case "uninstall":
+		msg, err := p.uninstall()
+		if err != nil {
+			if msg != "" {
+				msg += "; "
+			}
+			return map[string]any{"error": msg + err.Error()}
+		}
+		return map[string]any{"msg": msg}
+	}
+	return map[string]any{"error": "not found"}
+}
 
-// Serve runs the panel on 127.0.0.1:port (blocks).
-func (p *Panel) Serve(port int, openBrowser bool) error {
+// Prepare reads the settings and starts the overlay. It comes before anything else.
+func (p *Panel) Prepare() {
 	if _, err := os.Stat(p.r().PanelSettings()); err != nil {
 		p.apply(p.load())
 	}
-	mux := http.NewServeMux()
-	j := func(w http.ResponseWriter, code int, v any) {
-		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("Cache-Control", "no-store")
-		w.WriteHeader(code)
-		json.NewEncoder(w).Encode(v)
-	}
-	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/" && r.URL.Path != "/index.html" {
-			http.NotFound(w, r)
-			return
-		}
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.Write([]byte(page))
-	})
-	mux.HandleFunc("/logo.png", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "image/png")
-		w.Write(logo)
-	})
-	mux.HandleFunc("/api/status", func(w http.ResponseWriter, r *http.Request) { j(w, 200, p.status()) })
-	mux.HandleFunc("/api/firewall", func(w http.ResponseWriter, r *http.Request) {
-		j(w, 200, map[string]any{"rules": firewallRules(), "wide": count(promptRules(p.Exe))})
-	})
-	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != "POST" {
-			j(w, 405, map[string]any{"error": "POST only"})
-			return
-		}
-		if o := r.Header.Get("Origin"); o != "" && o != fmt.Sprintf("http://127.0.0.1:%d", port) && o != fmt.Sprintf("http://localhost:%d", port) {
-			j(w, 403, map[string]any{"error": "bad origin"})
-			return
-		}
-		var body map[string]any
-		json.NewDecoder(r.Body).Decode(&body)
-		act := strings.TrimPrefix(r.URL.Path, "/api/")
-		if act == "start" || act == "stop" || act == "restart" || act == "play" || act == "online" || act == "clearfw" || act == "setup" || act == "uninstall" || act == "maxon" || act == "maxoff" {
-			if !p.proc.TryLock() {
-				j(w, 409, map[string]any{"error": "Outra ação ainda está em andamento. Tente de novo em instantes."})
-				return
-			}
-			defer p.proc.Unlock()
-		}
-		s := p.load()
-		if len(body) > 0 && act != "setup" && act != "uninstall" {
-			s = p.clean(body)
-		}
-		if f, sent := body["friends"]; sent && act != "online" { // a mistyped address must be told, not dropped
-			_, own := radminAdapter()
-			if _, err := cleanFriends(f, own); err != nil {
-				j(w, 200, map[string]any{"error": err.Error() + "."})
-				return
-			}
-		}
-		switch act {
-		case "save":
-			if err := p.apply(s); err != nil {
-				j(w, 500, map[string]any{"error": err.Error()})
-				return
-			}
-			msg := "Salvo."
-			if p.running() {
-				msg += " Reinicie o servidor para aplicar."
-			}
-			j(w, 200, map[string]any{"msg": msg})
-		case "start":
-			p.setOnline("", nil)
-			p.apply(s)
-			j(w, 200, map[string]any{"msg": "Servidor " + p.start(s) + "."})
-		case "stop":
-			p.setOnline("", nil)
-			j(w, 200, map[string]any{"msg": "Servidor " + p.stop() + "."})
-		case "online":
-			_, own := radminAdapter()
-			f, err := cleanFriends(body["friends"], own)
-			if err == nil {
-				s.Friends = f
-				var msg string
-				if msg, err = p.openOnline(s); err == nil {
-					if game, _ := body["play"].(bool); game {
-						msg = "Servidor aberto só para a sua lista" + p.launch(s.Port)
-					}
-					j(w, 200, map[string]any{"msg": msg})
-					return
-				}
-			}
-			j(w, 200, map[string]any{"error": err.Error() + "."})
-		case "clearfw":
-			if p.onlineIP() != "" {
-				j(w, 200, map[string]any{"error": "Feche o servidor para os amigos primeiro."})
-			} else if clearFirewall(p.Exe) != nil {
-				j(w, 200, map[string]any{"error": "O Windows não recebeu a sua permissão, então as regras continuam lá."})
-			} else {
-				j(w, 200, map[string]any{"msg": "Regras removidas."})
-			}
-		case "restart":
-			if p.running() && p.onlineIP() != "" && !p.sameGuests(s) {
-				if _, err := p.openOnline(s); err != nil {
-					j(w, 200, map[string]any{"error": err.Error() + "."})
-					return
-				}
-				j(w, 200, map[string]any{"msg": "Servidor reiniciado com a lista nova."})
-				return
-			}
-			p.apply(s)
-			p.stop()
-			time.Sleep(500 * time.Millisecond)
-			j(w, 200, map[string]any{"msg": strings.Replace("Servidor "+p.start(s)+".", "Servidor "+started, "Servidor reiniciado", 1)})
-		case "play":
-			j(w, 200, map[string]any{"msg": p.play(s)})
-		case "maxon", "maxoff":
-			do := p.maxOn
-			if act == "maxoff" {
-				do = p.maxOff
-			}
-			msg, err := do()
-			if err != nil {
-				j(w, 200, map[string]any{"error": err.Error() + "."})
-				return
-			}
-			j(w, 200, map[string]any{"msg": msg})
-		case "setup":
-			block, chosen := body["block"].(bool)
-			if !chosen {
-				j(w, 400, map[string]any{"error": "choose whether to block achievements"})
-				return
-			}
-			msg, err := p.install(block)
-			if err != nil {
-				if msg != "" {
-					msg += "; "
-				}
-				j(w, 200, map[string]any{"error": msg + err.Error()})
-				return
-			}
-			j(w, 200, map[string]any{"msg": msg})
-		case "uninstall":
-			msg, err := p.uninstall()
-			if err != nil {
-				if msg != "" {
-					msg += "; "
-				}
-				j(w, 200, map[string]any{"error": msg + err.Error()})
-				return
-			}
-			j(w, 200, map[string]any{"msg": msg})
-		default:
-			j(w, 404, map[string]any{"error": "not found"})
-		}
-	})
+	p.useSource(p.load())
+	p.over = overlay.Start(overlay.Source{State: p.overlayState, Logo: Logo, Do: p.overlayDo})
 	os.MkdirAll(p.r().Logs(), 0o755)
 	if f, err := os.Create(p.r().Logs("falha.log")); err == nil { // the window closes with a crash; its text stays here
 		debug.SetCrashOutput(f, debug.CrashOptions{})
 		f.Close()
 	}
-	url := fmt.Sprintf("http://127.0.0.1:%d/", port)
-	fmt.Printf("RE:Nascido em %s (fechar esta janela fecha o painel e o servidor)\n", url)
-	if openBrowser {
-		go func() {
-			time.Sleep(500 * time.Millisecond)
-			OpenURL(url)
-		}()
-	}
 	if p.AutoPlay {
-		go func() {
-			p.proc.Lock()
-			defer p.proc.Unlock()
-			fmt.Println(p.play(p.load()))
-		}()
+		go p.Do("play", nil)
 	}
-	hosts := map[string]bool{fmt.Sprintf("127.0.0.1:%d", port): true, fmt.Sprintf("localhost:%d", port): true}
-	return http.ListenAndServe(fmt.Sprintf("127.0.0.1:%d", port), http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !hosts[r.Host] { // a web page that points its own name at this PC
-			http.Error(w, "unknown host", http.StatusForbidden)
+}
+
+// Serve answers a second copy of this program on 127.0.0.1:port (blocks), so that opening it again shows the window
+// already open instead of a new one. There is no page here.
+func (p *Panel) Serve(port int) error {
+	l, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
+	if err != nil {
+		return err
+	}
+	return http.Serve(l, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Host != l.Addr().String() || r.Header.Get("Origin") != "" { // a web page trying to reach this PC
+			http.Error(w, "not for web pages", http.StatusForbidden)
 			return
 		}
-		w.Header().Set("X-Frame-Options", "DENY") // no other site may show the panel inside its page to steal a click
-		mux.ServeHTTP(w, r)
+		var out map[string]any
+		switch r.Method + " " + r.URL.Path {
+		case "GET /api/status":
+			out = p.status()
+		case "POST /api/play":
+			out = p.Do("play", nil)
+		case "POST /api/front":
+			out = map[string]any{"front": p.Front != nil && p.Front()}
+		default:
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		json.NewEncoder(w).Encode(out)
 	}))
+}
+
+// RemoteFront asks the copy already running on port to show its window.
+func RemoteFront(port int) bool {
+	c := http.Client{Timeout: 3 * time.Second}
+	resp, err := c.Post(fmt.Sprintf("http://127.0.0.1:%d/api/front", port), "application/json", nil)
+	if err != nil {
+		return false
+	}
+	defer resp.Body.Close()
+	var j struct{ Front bool }
+	return json.NewDecoder(resp.Body).Decode(&j) == nil && j.Front
 }
 
 // Running reports that a panel already answers on this port.
@@ -734,17 +877,3 @@ func Running(port int) bool {
 	}
 	return json.NewDecoder(r.Body).Decode(&st) == nil && st.Settings != nil
 }
-
-// OpenURL opens u in the default browser.
-func OpenURL(u string) {
-	switch runtime.GOOS {
-	case "windows":
-		exec.Command("rundll32", "url.dll,FileProtocolHandler", u).Start()
-	case "darwin":
-		exec.Command("open", u).Start()
-	default:
-		exec.Command("xdg-open", u).Start()
-	}
-}
-
-var _ = reflect.DeepEqual

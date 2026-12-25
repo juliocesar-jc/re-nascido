@@ -168,7 +168,7 @@ func regions(t *Ticket) map[string]bool {
 }
 
 // match turns queued tickets into offers, oldest first. With bots on, each person gets a match of their own
-// filled with bots. Otherwise people with the same request and a region in common are grouped; a short group
+// filled with bots. Otherwise, and always while friends are invited, people with the same request and a region in common are grouped; a short group
 // is offered only once the queue has been quiet for FillWait seconds.
 func (l *Lobby) match() {
 	var queue []*Ticket
@@ -182,7 +182,7 @@ func (l *Lobby) match() {
 		if first.State != ticketQueued {
 			continue
 		}
-		if l.Bots > 0 && !IsBot(first.Owner) {
+		if l.Bots > 0 && l.Guests == 0 && !IsBot(first.Owner) {
 			l.makeOffer([]*Ticket{first}, l.botsUpTo(l.MatchPlayers-1))
 			continue
 		}

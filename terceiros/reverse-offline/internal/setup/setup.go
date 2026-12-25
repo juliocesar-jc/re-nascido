@@ -25,6 +25,7 @@ import (
 
 const (
 	AppID        = "1236300"
+	KnownBuild   = "11027038"   // the last build, and the one everything here was tested with
 	ShortcutName = "RE-Nascido" // ':' is not allowed in file names
 	gameExe      = "Reverse.exe"
 	defaultDir   = "Resident Evil ReVerse"
@@ -52,6 +53,8 @@ type Status struct {
 	GameError string `json:"game_error,omitempty"`
 	Blocker   string `json:"blocker"`
 	Shortcut  bool   `json:"shortcut"`
+	External  bool   `json:"external"`      // the game comes from a folder the player chose
+	Exe       string `json:"exe,omitempty"` // the program chosen there
 }
 
 var vdfPath = regexp.MustCompile(`(?m)^\s*"path"\s+"([^"]*)"`)
@@ -110,10 +113,11 @@ func GameDir() (string, error) {
 
 // CheckGameDir validates a folder given by hand.
 func CheckGameDir(dir string) error {
-	if !exists(filepath.Join(dir, gameExe)) {
-		return fmt.Errorf("%s is not in %q", gameExe, dir)
+	if exists(filepath.Join(dir, gameExe)) {
+		return nil
 	}
-	return nil
+	_, err := FindExe(dir)
+	return err
 }
 
 // isBlocker tells our wrapper from the game's own DLL: only the wrapper refers to steam_api64_o.
@@ -230,12 +234,12 @@ func UninstallBlocker(game string) (string, error) {
 }
 
 // Check reports the setup state for the panel.
-func Check() Status {
-	st := Status{Supported: Supported, Blocker: BlockerMissing}
+func Check(src Source) Status {
+	st := Status{Supported: Supported, Blocker: BlockerMissing, External: src.External, Exe: src.Exe}
 	if !Supported {
 		return st
 	}
-	game, err := GameDir()
+	game, err := src.Dir()
 	if err != nil {
 		st.GameError = err.Error()
 		return st
@@ -245,6 +249,84 @@ func Check() Status {
 		st.Shortcut = st.Shortcut || exists(l)
 	}
 	return st
+}
+
+// View is what the panel's "test everything" needs to know about Steam and the game. Look only reads.
+type View struct {
+	External         bool // the game comes from a folder the player chose: only Game and Visual are filled in
+	Steam, SteamOpen bool
+	Game             string // game folder, "" = not installed
+	Ready            bool   // fully downloaded and up to date
+	Build            string
+	Visual           bool   // our visual mod is in the game folder
+	Address          string // server written in the game's Steam launch options, "" = none
+}
+
+var vdfBuild = regexp.MustCompile(`(?m)^\s*"buildid"\s+"(\d+)"`)
+var vdfState = regexp.MustCompile(`(?m)^\s*"StateFlags"\s+"(\d+)"`)
+var hostOption = regexp.MustCompile(`/Rebe/HjmUriStr:https?://([^\s"\\/]+)`)
+
+const visualMarker = "RE-NASCIDO-visual.txt" // written by our installer (instalador-amigos/codigo/Mod.cs)
+
+// The visual mod itself, for a game folder that was copied ready, without the installer's marker: the size of
+// instalador-amigos/logo.pak.gz unpacked. Update it with the package.
+const (
+	visualPak  = "re_chunk_000.pak.patch_001.pak"
+	visualSize = 21993610
+)
+
+func hasVisual(game string) bool {
+	if exists(filepath.Join(game, visualMarker)) {
+		return true
+	}
+	fi, err := os.Stat(filepath.Join(game, visualPak))
+	return err == nil && fi.Size() == visualSize
+}
+
+func Look(src Source) View {
+	if src.External {
+		game, err := src.Dir()
+		return View{External: true, Game: game, Visual: err == nil && hasVisual(game)}
+	}
+	return look(steamDir(), steamAccount())
+}
+
+func look(steam string, account uint32) View {
+	v := View{Steam: steam != "" && exists(steam), SteamOpen: account != 0}
+	if !v.Steam {
+		return v
+	}
+	for _, lib := range libraries(steam) {
+		if v.Game = gameIn(lib); v.Game == "" {
+			continue
+		}
+		b, _ := os.ReadFile(filepath.Join(lib, "steamapps", "appmanifest_"+AppID+".acf"))
+		if m := vdfBuild.FindSubmatch(b); m != nil {
+			v.Build = string(m[1])
+		}
+		m := vdfState.FindSubmatch(b)
+		v.Ready = m == nil || string(m[1]) == "4" // 4 = installed, nothing pending
+		v.Visual = hasVisual(v.Game)
+		break
+	}
+	// The account signed in now; with Steam closed, the one used last.
+	files, _ := filepath.Glob(filepath.Join(steam, "userdata", "*", "config", "localconfig.vdf"))
+	if account != 0 {
+		files = []string{filepath.Join(steam, "userdata", strconv.FormatUint(uint64(account), 10), "config", "localconfig.vdf")}
+	}
+	var newest int64
+	for _, f := range files {
+		st, err := os.Stat(f)
+		if err != nil || st.ModTime().UnixNano() < newest {
+			continue
+		}
+		newest, v.Address = st.ModTime().UnixNano(), ""
+		b, _ := os.ReadFile(f)
+		if m := hostOption.FindSubmatch(b); m != nil {
+			v.Address = string(m[1])
+		}
+	}
+	return v
 }
 
 // Install is the whole one-click setup. exe is this program, game "" = find it through Steam.
@@ -349,6 +431,11 @@ func copyFile(src, dst string) error {
 
 // ServerArg is the game argument that points it at this server.
 func ServerArg(port int) string { return fmt.Sprintf("/Rebe/HjmUriStr:http://127.0.0.1:%d", port) }
+
+// ServerArgRemote is the game argument that points it at a remote server.
+func ServerArgRemote(host string, port int) string {
+	return fmt.Sprintf("/Rebe/HjmUriStr:http://%s:%d", host, port)
+}
 
 // SaveFile is the game's save of the account signed in to Steam (or of the only account that has one here).
 func SaveFile() (path string, account uint32, err error) {
