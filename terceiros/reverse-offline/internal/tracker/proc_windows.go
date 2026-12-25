@@ -73,7 +73,7 @@ func openGame() (process, error) {
 	var e syscall.ProcessEntry32
 	e.Size = uint32(unsafe.Sizeof(e))
 	for err = syscall.Process32First(snap, &e); err == nil; err = syscall.Process32Next(snap, &e) {
-		if !strings.EqualFold(syscall.UTF16ToString(e.ExeFile[:]), "Reverse.exe") {
+		if !strings.EqualFold(syscall.UTF16ToString(e.ExeFile[:]), GameExe()) {
 			continue
 		}
 		pid := int(e.ProcessID)
@@ -103,7 +103,7 @@ func ProcessName(pid int, name string) bool {
 	return false
 }
 
-// moduleBase is where Windows loaded Reverse.exe (it is ASLR-enabled).
+// moduleBase is where Windows loaded the game's program (it is ASLR-enabled).
 func moduleBase(pid int) uint64 {
 	snap, err := syscall.CreateToolhelp32Snapshot(th32csSnapModule|th32csSnapModule32, uint32(pid))
 	if err != nil {

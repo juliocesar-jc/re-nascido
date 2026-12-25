@@ -28,7 +28,7 @@ Diário do projeto, em ordem. Alguns arquivos e caminhos citados nas partes anti
 - Compilar de novo (Git Bash, dentro de `terceiros/reverse-offline`):
   `. ../../ferramentas/go-env.sh && go test -count=1 ./internal/... && go build -trimpath -o RE-Nascido.exe ./cmd/reverse-offline`
 - Painel: http://127.0.0.1:5090. Portas do jogo: TCP 5080 e UDP 5070.
-- Com bots ligados, cada pessoa cai numa partida separada na busca pública. Para jogar com amigos: 0 bots ou sala privada.
+- Com bots ligados, cada pessoa cai numa partida separada na busca pública. Vale só para Jogar com bots; com a lista de amigos aberta, veja "Bots com amigos" no fim.
 
 ## Interface RE:Nascido (21/12/2026)
 - Abrir pelo atalho `RE-Nascido` ou por `Abrir RE-Nascido.bat`: os dois abrem só o painel, e o botão Jogar liga o servidor e abre o jogo (pedido da equipe). O programa é `RE-Nascido.exe`.
@@ -182,3 +182,40 @@ O `servidor.js` (nosso primeiro servidor, só login, não é mais usado pelo ata
 - Instalador: mostra o IP do Radmin da pessoa para copiar, já traz no campo o IP do host que estiver copiado e abre o jogo no final. No painel, colar uma mensagem inteira no campo de IP deixa só o IP.
 - Os dois zips viraram a pasta `Instalar RE-NASCIDO`, com um `readme.txt`. O GitHub testa e monta a cada envio (`.github/workflows/montar.yml`).
 - Marca única (23/12/2026): tudo usa a logo que aparece dentro do jogo. Os ícones saem de `ferramentas/gerar-marca.ps1` (até 32 px, só o "RE:" dela) e os banners verde e vermelho trocaram a logo escura pela branca.
+
+## Overlay, código da sala e teste geral (24/12/2026, instalador versão 8)
+- Overlay (`internal/overlay`): F8 abre uma janela do próprio programa por cima do jogo, com código da sala, jogadores, bots, mapa, duração e desligar. O que tira alguém da partida pede uma segunda confirmação. Tecla e avisos em Ajustes, salvos na hora.
+- Avisos rápidos no alto da tela: alguém entrou, está na sala, saiu ou caiu; sala criada; servidor desligado. Não tiram o foco do jogo. É a ideia do "aviso de quem conecta", agora sem depender do jogo.
+- O código de quatro números da sala privada é criado pelo nosso servidor, então aparece sozinho no painel, no overlay e no programa dos amigos (endereço `/re-nascido`, só para quem está na lista). Some quando a partida começa ou a sala enche.
+- "Testar tudo" (`internal/panel/check.go`): Steam, jogo, versão, visual, endereço gravado na Steam, servidor respondendo de verdade, Radmin, lista, firewall e overlay.
+- O painel avisa se o jogo não abrir em 90 segundos, e oferece instalar pela Steam quando o jogo não está no PC.
+- "Instalar Mod" virou também o programa de jogar: botão JOGAR, estado do servidor do host, código da sala e F8. A versão do visual (`Mod.Versao`) continua 7, porque o pacote não mudou.
+- Corrigido: o texto "IP do host" ficava escondido atrás do texto de cima na janela de verdade.
+- Testado com um jogo de mentira (janela em tela cheia chamada Reverse.exe). Falta conferir no jogo.
+- `instalador-amigos/imagens`: prints dos programas, usados no README e mandados com o `readme.txt`. Feitos com nomes e IPs inventados. Ao refazer, não use dados de verdade nem capture a área de trabalho.
+
+## Origem do jogo: Steam ou Externo (24/12/2026)
+- Pedido: o projeto é livre para as duas versões, então há um seletor no painel (aba Jogar) e nos dois instaladores. Troca a regra antiga de só aceitar a Steam.
+- Externo: a pessoa escolhe a pasta, e o programa é reconhecido (Reverse.exe, ou o exe que tem `HjmUriStr` em UTF-16 dentro). O `CrashReport.exe` não tem esse texto.
+- O painel guarda a escolha em `panel_settings.json` (`source`, `game_exe`). Enquanto ninguém escolher no painel, vale a do instalador (`JogoExterno` no registro). O caminho só muda pela ação `/api/source`, que confere a pasta; o que a página salva não troca o programa.
+- Instalador: o IP do host fica em `HostExterno`, no registro, e vai como argumento quando o jogo abre pelo JOGAR. A Steam não é fechada nem alterada.
+- "Conta no máximo" vale também no Externo, a pedido. O save (`win64_save\data00-1.bin`) é procurado só dentro da pasta do jogo, nunca no da Steam; pastas de backup não contam, e com mais de um save o painel não escolhe. Cada pasta de jogo guarda o próprio progresso, em `conta-guardada\externo-<conta>-<pasta>`. Com `steam_settings` na pasta (emulação Goldberg), o save usado é o de `%APPDATA%\GSE Saves\1236300`, e os da pasta são antigos; se `configs.user.ini` mudar o lugar do save, a procura volta a ser na pasta. Conferido no jogo em 25/12/2026: ligou, o menu mostrou 999999 pontos, e desligar trouxe o save de antes byte a byte.
+- A pasta do servidor e a origem dividem a mesma chave do registro: remover o servidor agora apaga só o valor dele.
+- As imagens em `instalador-amigos/imagens` ainda são de antes do seletor.
+
+## Bots com amigos (24/12/2026, falta conferir no jogo)
+- Opção na aba Jogar, desligada por padrão e salva em `panel_settings.json` (`friend_bots`). Desligada, nada muda: com amigos, só pessoas.
+- Ligada, os bots entram só na sala privada criada por quem hospeda, porque eles andam lendo as posições do jogo deste PC. Sala criada por um amigo e partida pública ficam sem bots.
+- A sala tem 6 lugares e cada pessoa da lista tem o dela guardado, mesmo que não venha. Com 2 amigos na lista, cabem até 3 bots; com 5, nenhum.
+- Os lugares são separados quando a sala é criada. Não trocar um bot por uma pessoa no meio: os dois usariam o mesmo número na conexão e o jogo do host cairia.
+- Mapa e duração escolhidos no painel não valem com amigos: `internal/bots/handler.go` ignora os dois nesse modo.
+- Testado com jogadores simulados: host, 2 amigos e 3 bots na mesma sala, e a partida pública juntando só as pessoas. Falta ver no jogo como os bots tratam mais de uma pessoa: eles miram e seguem quem hospeda.
+
+## Fontes, visual e queda no meio da partida (24/12/2026)
+- Queda corrigida: com bots, o jogo fechava sozinho perto de 2 minutos de partida. Os bots mandavam sempre 0 em `baseTimestamp` (primeiro argumento de `UserCmdMsg`), e com isso o jogo do host nunca descartava os comandos antigos: cada um prendia um bloco de 4 KB, até encher os 256 MB que o jogo reserva para objetos pequenos. Agora vai o horário logo antes do primeiro comando da janela (`baseTimestamp` em `internal/bots/hostbot.go`). Não voltar para 0.
+- `system.json`: o endereço de estatísticas (`tmr`) precisa ter um caminho (`/telemetry`). Sem ele, o jogo gera um erro a cada tentativa de envio durante a partida.
+- Fontes do launcher em `internal/launcher/fonts`, embutidas no exe e todas livres: Cutive, Saira e Hind (licença OFL) e Special Elite (Apache 2.0). São as gratuitas mais próximas das usadas no Requiem (ITC American Typewriter, Kairos Sans e Neue Frutiger), que são pagas. Os textos das licenças ficam na mesma pasta.
+- As medidas dos menus (margens, altura das linhas, tamanho das letras) foram tiradas de imagens do Requiem em 1280x720. As imagens de referência não entram no repositório.
+- Entrar no jogo de um amigo: o launcher pergunta ao host pelo `/re-nascido` antes de abrir o jogo. Só conectar não basta: o servidor aceita e desliga na cara de quem não está na lista. Antes, com o host desligado, o jogo ficava preso em "conectando".
+- "Testar tudo" reconhece o visual também pelo tamanho do pacote, para pastas copiadas prontas, sem a anotação do instalador (`visualSize` em `internal/setup/setup.go`: mude junto com o `logo.pak.gz`).
+- Conferido no jogo: partida de 5 minutos com 3 bots até o resultado, volta ao menu e outra partida em seguida, com a memória estável. Também conferido (25/12/2026): "Jogar com amigos" com o pedido do Windows aceito, que cria as quatro regras só para a lista e as tira uns 10 segundos depois de fechar; e o jogo entrando pelo IP do Radmin, autorizado, até o menu. Falta conferir: um amigo entrando de outro PC e uma partida entre pessoas; e um controle de verdade (só o código dele foi testado).

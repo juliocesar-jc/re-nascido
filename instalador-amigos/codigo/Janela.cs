@@ -17,7 +17,7 @@ using System.Windows.Forms;
 [assembly: AssemblyProduct("RE:NASCIDO")]
 [assembly: AssemblyDescription("Mod de fã para Resident Evil Re:Verse. Sem ligação com a Capcom.")]
 [assembly: AssemblyCompany("Projeto de fã RE:NASCIDO")]
-[assembly: AssemblyVersion("7.0.0.0")]
+[assembly: AssemblyVersion("8.0.0.0")]
 
 // Campo de texto que aceita colar o convite inteiro: ele fica só com o IP.
 class CampoIp : TextBox
@@ -49,6 +49,8 @@ class Janela : Form
     readonly LinkLabel meuIp = new LinkLabel();                // o IP desta pessoa, que o host precisa colocar na lista
     readonly Panel moldura = new Panel();
     readonly Button principal = new Button(), segundo = new Button(), escolher = new Button(), abaJogar = new Button(), abaHost = new Button();
+    readonly Label rotuloOrigem = new Label(), ondeJogo = new Label();
+    readonly Button daSteam = new Button(), externo = new Button(); // de onde vem o jogo
     readonly Hospedar host;
     bool querHospedar;
     string ip = "", pastaEscolhida = Hospedar.Sugestao();
@@ -57,6 +59,10 @@ class Janela : Form
     Action aoPrincipal, aoSegundo;
     float andar;
     bool trabalhando;
+    readonly System.Windows.Forms.Timer vigia = new System.Windows.Forms.Timer(); // na tela de jogar, olha o servidor do host
+    Mod.EstadoDoHost estado;                                  // nulo enquanto não respondeu
+    bool telaJogar, perguntando, abriu, tecla;
+    IntPtr antes;                                             // a janela que estava na frente: o jogo
 
     int E(float v) { return (int)Math.Round(v * escala); }
 
@@ -70,7 +76,7 @@ class Janela : Form
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
-        ClientSize = new Size(E(640), E(524));
+        ClientSize = new Size(E(640), E(572));
         BackColor = Fundo;
         ForeColor = Texto;
         DoubleBuffered = true;
@@ -79,10 +85,11 @@ class Janela : Form
 
         Rotulo(titulo, 39, 212, 552, 40, Fonte("Bahnschrift SemiBold Condensed", 20f), Texto);
         Rotulo(texto, 41, 252, 560, 84, Fonte("Segoe UI", 11f), Color.FromArgb(205, 199, 194));
-        Rotulo(rodape, 41, 488, 552, 20, Fonte("Segoe UI", 8.5f), Fraco);
+        Rotulo(rodape, 41, 540, 552, 20, Fonte("Segoe UI", 8.5f), Fraco);
         rodape.Text = "Projeto de fã, sem ligação com a Capcom.";
 
         Rotulo(rotulo, 41, 312, 200, 20, Fonte("Segoe UI", 10f), Texto);
+        rotulo.BringToFront();                                // o texto de cima é mais alto e o cobria
         moldura.SetBounds(E(44), E(336), E(250), E(40));
         moldura.BackColor = Color.FromArgb(28, 25, 25);
         moldura.Paint += delegate(object o, PaintEventArgs a)
@@ -96,7 +103,7 @@ class Janela : Form
         campo.SetBounds(E(12), (moldura.Height - campo.PreferredHeight) / 2, moldura.Width - E(24), campo.PreferredHeight);
         campo.GotFocus += delegate { moldura.Invalidate(); };
         campo.LostFocus += delegate { moldura.Invalidate(); };
-        campo.TextChanged += delegate { Dica(null); };
+        campo.TextChanged += delegate { Dica(null); if (telaJogar) { estado = null; Jogar(); } };
         moldura.Click += delegate { campo.Focus(); };
         moldura.Controls.Add(campo);
         Controls.Add(moldura);
@@ -109,6 +116,9 @@ class Janela : Form
         {
             try { Clipboard.SetText(mod.MeuRadmin()); MeuIp("Copiado. Agora mande para o host."); } catch { }
         };
+
+        vigia.Interval = 4000;
+        vigia.Tick += delegate { Perguntar(); };
 
         barra.SetBounds(E(44), E(366), E(552), E(4));
         barra.BackColor = Color.FromArgb(45, 40, 38);
@@ -146,6 +156,22 @@ class Janela : Form
             b.Click += delegate { Aba(hospedar); };
         }
 
+        Rotulo(rotuloOrigem, 41, 492, 110, 20, Fonte("Segoe UI", 10f), Texto);
+        rotuloOrigem.Text = "Origem do jogo";
+        Rotulo(ondeJogo, 332, 484, 266, 36, Fonte("Segoe UI", 9f), Fraco);
+        ondeJogo.TextAlign = ContentAlignment.MiddleLeft;
+        ondeJogo.AutoEllipsis = true;                         // o caminho inteiro aparece ao passar o mouse
+        foreach (Button b in new[] { daSteam, externo })
+        {
+            bool fora = b == externo;
+            Botao(b, false);
+            b.Text = fora ? "Externo" : "Steam";
+            b.Font = Fonte("Segoe UI", 10f);
+            b.AccessibleName = "Origem do jogo: " + b.Text;
+            b.SetBounds(E(fora ? 240 : 152), E(486), E(82), E(32));
+            b.Click += delegate { Origem(fora); };
+        }
+
         ip = mod.HostAtual();
         bool servidor = host.Instalada() != null;
         querHospedar = Hospedar.Disponivel;
@@ -166,15 +192,15 @@ class Janela : Form
             Tela("Hospedar as partidas", "Instala o RE:NASCIDO, que abre o servidor no seu PC, e o mod no jogo.\nO pessoal entra pela mesma rede do Radmin VPN, usando o seu IP.",
                 "INSTALAR SERVIDOR", delegate { Comecar(true); }, "Sair", Close);
         else if (mod.Instalado())
-            Tela("O mod já está neste PC", "Mudou o host? Troque o IP e clique em ATUALIZAR MOD.\nRemover deixa o jogo como era antes.",
-                "ATUALIZAR MOD", delegate { Comecar(true); }, "Remover mod", delegate { Comecar(false); });
+            Tela("Pronto para jogar", "", "JOGAR", delegate { }, "Remover mod", delegate { Comecar(false); });
         else
-            Tela("Jogar no servidor de alguém", "Coloca o visual do RE:NASCIDO no Re:Verse e liga o jogo no servidor do host.\nDepois é só clicar em Jogar na Steam. Para remover, abra este programa de novo.",
+            Tela("Jogar no servidor de alguém", "Coloca o visual do RE:NASCIDO no Re:Verse e liga o jogo no servidor do host.\nNas próximas vezes, abra este programa e clique em JOGAR.",
                 "INSTALAR MOD", delegate { Comecar(true); }, "Sair", Close);
         abaJogar.Visible = abaHost.Visible = Hospedar.Disponivel;
         rotulo.Visible = moldura.Visible = dica.Visible = true;
         escolher.Visible = querHospedar && pasta == null;
         PintarAbas();
+        PintarOrigem();
         rotulo.Text = !querHospedar ? "IP do host" : pasta != null ? "Pasta onde o servidor está" : "Pasta onde o servidor vai ficar";
         campo.AccessibleName = rotulo.Text;
         campo.SoIp = !querHospedar;
@@ -185,7 +211,92 @@ class Janela : Form
         campo.Width = moldura.Width - E(24);
         campo.Text = querHospedar ? pasta ?? pastaEscolhida : ip;
         Dica(null);
-        if (!querHospedar) { MeuIp(null); ActiveControl = campo; campo.SelectAll(); }
+        if (querHospedar) return;
+        MeuIp(null);
+        if (!mod.Instalado()) { ActiveControl = campo; campo.SelectAll(); return; }
+        telaJogar = true;
+        estado = null;
+        Jogar();
+        ActiveControl = principal;
+        Perguntar();
+        vigia.Start();
+    }
+    // A tela de quem já tem o mod: um botão para jogar e, em cima dele, como está o servidor do host.
+    void Jogar()
+    {
+        string certo = Mod.HostCerto(campo.Text);
+        bool igual = certo != null && certo == mod.HostAtual(), pronto = igual && mod.Atualizado();
+        principal.Text = pronto ? "JOGAR" : "ATUALIZAR MOD";
+        aoPrincipal = pronto ? (Action)AbrirJogo : delegate { Comecar(true); };
+        titulo.Text = estado != null && estado.Sala != "" ? "Código da sala: " + estado.Sala : abriu && pronto ? "Abrindo o jogo" : "Pronto para jogar";
+        string linha = certo == null ? "Coloque o IP do host e clique em ATUALIZAR MOD."
+            : !igual ? "O host mudou. Clique em ATUALIZAR MOD para o jogo usar este IP."
+            : !pronto ? "Falta colocar o visual do RE:NASCIDO no jogo. Clique em ATUALIZAR MOD."
+            : estado == null ? "Procurando o servidor do host."
+            : !estado.Aberto ? "O servidor do host não respondeu. Ele ainda não abriu, ou o seu IP não está na lista dele."
+            : estado.Sala != "" ? "O servidor está aberto. No jogo, entre na sala privada com este código."
+            : "O servidor do host está aberto. Quando ele criar a sala, o código aparece aqui.";
+        texto.Text = linha;
+        if (tecla) dica.Text = "Com o jogo aberto, F8 mostra esta janela por cima dele. F8 de novo volta ao jogo.";
+    }
+    void Perguntar()
+    {
+        Tecla(mod.JogoAberto());
+        if (perguntando || !telaJogar) return;
+        string host = campo.Text;
+        if (Mod.HostCerto(host) == null) return;
+        perguntando = true;
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            Mod.EstadoDoHost e = mod.Olhar(host);
+            try
+            {
+                BeginInvoke((Action)delegate
+                {
+                    perguntando = false;
+                    if (telaJogar && campo.Text == host) { estado = e; Jogar(); }
+                });
+            }
+            catch (InvalidOperationException) { perguntando = false; } // a janela ainda não abriu, ou já fechou
+        });
+    }
+
+    // ---------- F8: esta janela por cima do jogo ----------
+    // O Windows avisa quando a tecla é apertada. Ela só é nossa com o jogo aberto, e nada entra no processo do jogo.
+    const int IdTecla = 1, AvisoTecla = 0x312, F8 = 0x77;
+    [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr h, int id, uint juntas, uint tecla);
+    [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr h, int id);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+    void Tecla(bool querer)
+    {
+        if (querer == tecla) return;
+        if (querer) tecla = RegisterHotKey(Handle, IdTecla, 0x4000, F8);  // se outro programa já usa, fica sem
+        else { UnregisterHotKey(Handle, IdTecla); tecla = TopMost = abriu = false; }
+        if (telaJogar) Jogar();
+    }
+    protected override void WndProc(ref Message m)
+    {
+        if (m.Msg == AvisoTecla && m.WParam.ToInt32() == IdTecla)
+        {
+            IntPtr frente = GetForegroundWindow();
+            if (frente == Handle)
+            {
+                TopMost = false;
+                SendToBack();
+                if (antes != IntPtr.Zero) SetForegroundWindow(antes);
+            }
+            else
+            {
+                antes = frente;
+                if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+                TopMost = true;
+                Activate();
+                SetForegroundWindow(Handle);
+            }
+            return;
+        }
+        base.WndProc(ref m);
     }
     public void Aba(bool hospedar)
     {
@@ -219,6 +330,39 @@ class Janela : Form
         {
             d.Description = "Escolha onde o servidor vai ficar. Pode ser qualquer lugar deste PC, não precisa ser a pasta do jogo. Uma pasta RE-Nascido é criada ali.";
             if (d.ShowDialog(this) == DialogResult.OK) campo.Text = Hospedar.Completar(d.SelectedPath);
+        }
+    }
+    // Troca a origem do jogo. Clicar de novo em Externo escolhe outra pasta. Nada é instalado nem removido aqui.
+    void Origem(bool fora)
+    {
+        Guardar();
+        try
+        {
+            if (!fora) mod.UsarSteam();
+            else using (var d = new FolderBrowserDialog())
+            {
+                d.Description = "Escolha a pasta do Resident Evil Re:Verse. É a que tem o arquivo re_chunk_000.pak.";
+                d.ShowNewFolderButton = false;
+                if (mod.Externo != null) d.SelectedPath = System.IO.Path.GetDirectoryName(mod.Externo);
+                if (d.ShowDialog(this) != DialogResult.OK) return;
+                mod.UsarPasta(d.SelectedPath);
+            }
+            string salvo = mod.HostAtual();
+            if (salvo != "" && salvo != "127.0.0.1") ip = salvo;
+            Inicio();
+        }
+        catch (Exception e) { Tela("Não deu para trocar a origem", Explicar(e), fora ? "ESCOLHER OUTRA PASTA" : "TENTAR DE NOVO", delegate { Origem(fora); }, "Voltar", Inicio); }
+    }
+    void PintarOrigem()
+    {
+        string jogo = mod.Externo;
+        rotuloOrigem.Visible = ondeJogo.Visible = daSteam.Visible = externo.Visible = true;
+        ondeJogo.Text = jogo ?? "O jogo instalado pela Steam.";
+        foreach (Button b in new[] { daSteam, externo })
+        {
+            bool ativa = (b == externo) == (jogo != null);
+            b.BackColor = ativa ? Color.FromArgb(120, 0, 28) : Fundo;
+            b.FlatAppearance.BorderColor = ativa ? MarcaClara : Linha;
         }
     }
     void Comecar(bool instalar)
@@ -286,11 +430,12 @@ class Janela : Form
                 (mod.OutroModNoLugar ? " Já existia outro mod visual no jogo, então o nosso visual ficou de fora." : ""),
                 "ABRIR O RE:NASCIDO", delegate { try { host.AbrirPrograma(); Close(); } catch (Exception e) { Erro(true, e); } }, "Fechar", Close);
         else if (mod.OutroModNoLugar)
-            Tela("Servidor ligado, visual não", "Já existe outro mod visual no jogo e eu não mexi nele.\nQuando o host avisar que abriu o servidor, abra o jogo.", "ABRIR O JOGO", AbrirJogo, "Fechar", Close);
+            Tela("Servidor ligado, visual não", "Já existe outro mod visual no jogo e eu não mexi nele.\nO servidor já está gravado. Clique em JOGAR para abrir o jogo.", "JOGAR", AbrirJogo, "Fechar", Close);
         else
-            Tela("Mod instalado", "Quando o host avisar que abriu o servidor, abra o jogo.\nDeixe o Radmin VPN ligado, na mesma rede do host.", "ABRIR O JOGO", AbrirJogo, "Fechar", Close);
+            Tela("Mod instalado", "Deixe o Radmin VPN ligado, na mesma rede do host, e clique em JOGAR.\nDepois esta janela mostra o código da sala.", "JOGAR", AbrirJogo, "Fechar", Close);
     }
-    void AbrirJogo() { try { Mod.AbrirJogo(); Close(); } catch (Exception e) { Erro(true, e); } }
+    // A janela continua aberta: ela mostra o código da sala e, com o jogo aberto, aparece com F8.
+    void AbrirJogo() { try { mod.AbrirJogo(); abriu = true; Inicio(); } catch (Exception e) { Erro(true, e); } }
     static string Explicar(Exception e) { return e is Aviso ? e.Message : "Aconteceu um erro que eu não esperava: " + e.Message; }
     public void Erro(bool instalar, Exception e)
     {
@@ -300,7 +445,10 @@ class Janela : Form
 
     void Tela(string t, string d, string p, Action ap, string s, Action sg)
     {
+        telaJogar = false;
+        vigia.Stop();
         trabalhando = barra.Visible = rotulo.Visible = moldura.Visible = dica.Visible = meuIp.Visible = escolher.Visible = abaJogar.Visible = abaHost.Visible = false;
+        rotuloOrigem.Visible = ondeJogo.Visible = daSteam.Visible = externo.Visible = false;
         relogio.Stop();
         titulo.Text = t;
         texto.Text = d;

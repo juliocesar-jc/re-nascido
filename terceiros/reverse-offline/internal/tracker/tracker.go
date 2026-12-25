@@ -204,6 +204,9 @@ func (t *Tracker) run() {
 		}
 		p.Close()
 		logf("game exited; waiting for it to start again")
+		if !t.wait(2 * time.Second) { // Windows may still be putting the old one away
+			return
+		}
 	}
 }
 
@@ -239,7 +242,20 @@ func (t *Tracker) trail(r *bots.Positions, now time.Time) {
 	}
 }
 
-// GameRunning reports whether Reverse.exe is running.
+var gameExe atomic.Pointer[string]
+
+// SetGameExe changes the name the game's process is looked for by (Windows; a game folder chosen by hand).
+func SetGameExe(name string) { gameExe.Store(&name) }
+
+// GameExe is the name of the game's process.
+func GameExe() string {
+	if n := gameExe.Load(); n != nil {
+		return *n
+	}
+	return "Reverse.exe"
+}
+
+// GameRunning reports whether the game is running.
 func GameRunning() bool {
 	p, err := openGame()
 	if err != nil {

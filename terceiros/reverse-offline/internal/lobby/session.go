@@ -121,6 +121,25 @@ func (l *Lobby) byKeyword(keyword string) *Session {
 	return nil
 }
 
+// Room is the private lobby people can join by its code right now.
+type Room struct {
+	Code    string // "" = none is open
+	Players int
+}
+
+// Room returns the newest private lobby that still lets people in. The code exists only while the lobby does.
+func (l *Lobby) Room() Room {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	all := l.sessionList()
+	for i := len(all) - 1; i >= 0; i-- {
+		if s := all[i]; s.private() && !s.JoinDisabled && len(s.Players) < s.Capacity {
+			return Room{s.Keyword, len(s.Players)}
+		}
+	}
+	return Room{}
+}
+
 // sessionEvent notifies recipients (by default every seat holder) of a change to s.
 func (l *Lobby) sessionEvent(s *Session, suffix string, body map[string]any, recipients []string) {
 	b := map[string]any{}

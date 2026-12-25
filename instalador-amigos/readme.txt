@@ -1,33 +1,92 @@
-﻿RE:NASCIDO
+﻿
+   ████   █████     █   █   ███    ████   ████  █  ████    ███
+   █   █  █      █  ██  █  █   █  █      █      █  █   █  █   █
+   ████   ████      █ █ █  █████   ███   █      █  █   █  █   █
+   █  █   █      █  █  ██  █   █      █  █      █  █   █  █   █
+   █   █  █████     █   █  █   █  ████    ████  █  ████    ███
 
-ANTES: Resident Evil Re:Verse instalado pela Steam e Radmin VPN ligado,
-com todo mundo na mesma rede do Radmin.
-
-
-QUEM VAI JOGAR
-1. Abra "Instalar Mod RE-NASCIDO". Clique no seu IP para copiar e mande
-   para o host.
-2. Cole o IP do host e clique em INSTALAR MOD.
-3. Quando o host avisar, clique em ABRIR O JOGO e entre na sala privada
-   com o código que ele passar.
-
-QUEM VAI HOSPEDAR (só uma pessoa)
-1. Abra "Hospedar RE-NASCIDO", clique em INSTALAR SERVIDOR e depois em
-   ABRIR O RE:NASCIDO.
-2. Na aba Jogadores, coloque o IP de cada pessoa. O seu IP também está lá.
-3. Na aba Jogar, clique em Jogar com amigos e aceite o pedido do Windows.
-   Deixe abertas a janela do RE:NASCIDO e a do firewall.
-4. No jogo, crie uma sala privada e passe o código.
+   Resident Evil Re:Verse de volta, com amigos ou contra bots.
 
 
-DA SEGUNDA VEZ EM DIANTE
-Host: atalho "Hospedar RE-Nascido" e Jogar com amigos.
-Os outros: Jogar na Steam.
+══════════════════════════════════════════════════════════════════════
+  ANTES DE COMEÇAR
+══════════════════════════════════════════════════════════════════════
 
-Se o Windows mostrar "O Windows protegeu o computador", só continue se quem
-te convidou mandou o arquivo: Mais informações > Executar assim mesmo.
-Se o antivírus acusar, não libere. Avise quem te mandou.
+   • Resident Evil Re:Verse no PC. Se não for o da Steam, clique em
+     Externo, em "Origem do jogo", e escolha a pasta dele. Nesse
+     caso, abra o jogo sempre pelo botão JOGAR.
+   • Radmin VPN ligado, com todo mundo na mesma rede
 
-Para remover, abra o mesmo programa de novo.
+   Os números entre [ ] são as imagens da pasta "imagens".
 
-Projeto de fã, sem ligação com a Capcom.
+
+══════════════════════════════════════════════════════════════════════
+  QUEM VAI JOGAR
+══════════════════════════════════════════════════════════════════════
+
+   1. Abra "Instalar Mod RE-NASCIDO". Clique no seu IP para copiar
+      e mande para o host.
+   2. Cole o IP do host e clique em INSTALAR MOD.                 [1]
+   3. Clique em JOGAR. O programa avisa quando o servidor abrir
+      e mostra o código da sala privada.                          [2]
+
+
+══════════════════════════════════════════════════════════════════════
+  QUEM VAI HOSPEDAR  (só uma pessoa)
+══════════════════════════════════════════════════════════════════════
+
+   1. Abra "Hospedar RE-NASCIDO", clique em INSTALAR SERVIDOR e
+      depois em ABRIR O RE:NASCIDO.                               [3]
+   2. Em Jogadores, coloque o IP de cada pessoa. O seu IP
+      também está lá.                                             [5]
+   3. Em Jogar, escolha Jogar com amigos e aceite o pedido do
+      Windows. Deixe a janela do RE:NASCIDO aberta.               [4]
+   4. No jogo, crie uma sala privada. O código aparece sozinho
+      para quem instalou o mod.
+
+
+══════════════════════════════════════════════════════════════════════
+  DA SEGUNDA VEZ EM DIANTE
+══════════════════════════════════════════════════════════════════════
+
+   Host ........ atalho "Hospedar RE-Nascido" e Jogar com amigos
+   Os outros ... "Instalar Mod RE-NASCIDO" e JOGAR
+
+   O IP do host, a lista de jogadores e os ajustes ficam salvos.
+
+
+══════════════════════════════════════════════════════════════════════
+  O QUE TEM EM CADA TELA
+══════════════════════════════════════════════════════════════════════
+
+   Menu ........ Jogar, Jogadores, Bots, Opções e Sair            [7]
+   Jogar ....... com bots, com amigos ou no jogo de um amigo      [4]
+   Jogadores ... o seu IP, quem pode entrar e o convite pronto    [5]
+   Bots ........ dificuldade, nomes, personagens e ajuste fino    [9]
+   Opções ...... partida, jogo, overlay, idioma e diagnóstico    [10]
+
+   F8 dentro do jogo                                              [8]
+      Host ........ código da sala, quem entrou e a próxima partida
+      Os outros ... a janela com o código da sala
+      F8 de novo volta ao jogo.
+
+
+══════════════════════════════════════════════════════════════════════
+  ALGO NÃO FUNCIONA?
+══════════════════════════════════════════════════════════════════════
+
+   • Host: use "Testar tudo", em Opções > Sistema. Ele diz o que
+     falta.                                                       [6]
+   • O F8 não aparece: use o modo janela sem bordas nas opções de
+     vídeo do jogo.
+   • "O Windows protegeu o computador": só continue se quem te
+     convidou mandou o arquivo. Mais informações > Executar assim
+     mesmo.
+   • O antivírus acusou: não libere. Avise quem te mandou.
+   • Para remover, abra o mesmo programa de novo.
+
+
+──────────────────────────────────────────────────────────────────────
+   Feito a partir do reverse-offline, de Ryan6795:
+   https://github.com/Ryan6795/reverse-offline
+   Projeto de fã, sem ligação com a Capcom.

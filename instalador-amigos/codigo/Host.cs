@@ -6,7 +6,6 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Reflection;
-using Microsoft.Win32;
 
 class Hospedar
 {
@@ -19,17 +18,9 @@ class Hospedar
     const string Progresso = "conta-guardada";                // o save que a pessoa guardou com "Conta no máximo": nunca é apagado
     static readonly string[] Modelos = { "host.json", "bot-hosts.json" };
 
-    // Onde a pessoa instalou da última vez. É o único dado que o instalador guarda no registro do Windows.
-    const string Chave = @"Software\RE-NASCIDO";
-    protected virtual string LerPasta()
-    {
-        using (RegistryKey k = Registry.CurrentUser.OpenSubKey(Chave)) return k == null ? null : k.GetValue("PastaDoHost") as string;
-    }
-    protected virtual void GravarPasta(string pasta)
-    {
-        if (pasta == null) { Registry.CurrentUser.DeleteSubKeyTree(Chave, false); return; }
-        using (RegistryKey k = Registry.CurrentUser.CreateSubKey(Chave)) k.SetValue("PastaDoHost", pasta);
-    }
+    // Onde a pessoa instalou da última vez. Fica no registro do Windows, junto com a origem do jogo (Mod.cs).
+    protected virtual string LerPasta() { return Mod.LerNota("PastaDoHost"); }
+    protected virtual void GravarPasta(string pasta) { Mod.Anotar("PastaDoHost", pasta); }
 
     // A pasta onde o servidor está instalado, ou nulo.
     public string Instalada()
@@ -127,7 +118,7 @@ class Hospedar
         Por(a, "WorkingDirectory", Path.GetDirectoryName(exe));
         Por(a, "IconLocation", exe + ",0");
         Por(a, "Description", "Abre o RE:NASCIDO para hospedar partidas");
-        Por(a, "WindowStyle", 7);                             // a janela preta do servidor começa minimizada
+        Por(a, "WindowStyle", 1);                             // janela normal
         a.GetType().InvokeMember("Save", BindingFlags.InvokeMethod, null, a, null);
     }
     static bool ApontaPara(string lnk, string exe)
@@ -158,6 +149,6 @@ class Hospedar
     public void AbrirPrograma()
     {
         string p = Instalada();
-        if (p != null) Process.Start(new ProcessStartInfo(Path.Combine(p, Programa)) { WorkingDirectory = p, WindowStyle = ProcessWindowStyle.Minimized });
+        if (p != null) Process.Start(new ProcessStartInfo(Path.Combine(p, Programa)) { WorkingDirectory = p });
     }
 }
