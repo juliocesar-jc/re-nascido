@@ -3,8 +3,6 @@ package panel
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
-	"net/http"
 	"time"
 
 	"reverse-offline/internal/lobby"
@@ -41,12 +39,14 @@ func (p *Panel) overlayState() overlay.State {
 	return st
 }
 
-// overlayDo runs an action the way the page does, through the panel's own address: same checks, one at a time.
-func (p *Panel) overlayDo(port int, action string, m overlay.Match) string {
+// overlayDo runs an action the way the launcher does: same checks, one at a time.
+func (p *Panel) overlayDo(action string, m overlay.Match) string {
 	body := map[string]any{}
 	switch action {
 	case "panel":
-		OpenURL(fmt.Sprintf("http://127.0.0.1:%d/", port))
+		if p.Front != nil {
+			p.Front()
+		}
 		return ""
 	case "restart":
 		body = map[string]any{"mode": p.load().Mode, "bots": m.Bots, "stage": m.Stage, "match_min": m.Minutes}
@@ -54,23 +54,17 @@ func (p *Panel) overlayDo(port int, action string, m overlay.Match) string {
 	default:
 		return ""
 	}
-	b, _ := json.Marshal(body)
-	c := http.Client{Timeout: 60 * time.Second}
-	resp, err := c.Post(fmt.Sprintf("http://127.0.0.1:%d/api/%s", port, action), "application/json", bytes.NewReader(b))
-	if err != nil {
-		return "O painel não respondeu."
-	}
-	defer resp.Body.Close()
-	var j struct{ Msg, Error string }
-	json.NewDecoder(resp.Body).Decode(&j)
-	return j.Msg + j.Error
+	r := p.Do(action, body)
+	msg, _ := r["msg"].(string)
+	bad, _ := r["error"].(string)
+	return msg + bad
 }
 
-// needsRestart: something the running server uses was changed. The overlay's own settings and where the
-// game comes from are not among them.
+// needsRestart: something the running server uses was changed. The overlay's own settings, the language and
+// where the game comes from are not among them.
 func needsRestart(used, now Settings) bool {
 	for _, s := range []*Settings{&used, &now} {
-		s.OverlayKey, s.OverlayQuiet, s.Source, s.GameExe = "", false, "", ""
+		s.OverlayKey, s.OverlayQuiet, s.Source, s.GameExe, s.Lang = "", false, "", "", ""
 	}
 	a, _ := json.Marshal(used)
 	b, _ := json.Marshal(now)
@@ -87,7 +81,7 @@ func (p *Panel) follow() {
 	p.mu.Unlock()
 }
 
-// launching is "" (nothing to say), "opening" or "failed", for the page.
+// launching is "" (nothing to say), "opening" or "failed", for the launcher.
 func (p *Panel) launching(game bool, now time.Time) string {
 	p.mu.Lock()
 	defer p.mu.Unlock()

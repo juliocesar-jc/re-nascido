@@ -80,7 +80,7 @@ func (s Source) Launch(port int) error {
 // LaunchRemote opens the game pointed at a remote server (guest mode).
 func (s Source) LaunchRemote(host string, port int) error {
 	if !s.External {
-		return errors.New("guest mode requires an external game source")
+		return errors.New("Escolha a pasta do jogo antes de conectar.")
 	}
 	dir, err := s.Dir()
 	if err != nil {

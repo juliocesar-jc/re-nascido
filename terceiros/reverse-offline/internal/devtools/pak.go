@@ -6,9 +6,6 @@
 package devtools
 
 import (
-	"bytes"
-	"compress/flate"
-	"encoding/binary"
 	"fmt"
 	"io"
 	"os"
@@ -16,8 +13,16 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/klauspost/compress/zstd"
+	"reverse-offline/internal/pak"
 )
+
+type (
+	Entry = pak.Entry
+	Pak   = pak.Pak
+)
+
+// OpenPak opens the archive.
+func OpenPak(path string) (*Pak, error) { return pak.Open(path) }
 
 // GameDir is the default install folder of Resident Evil Re:Verse.
 func GameDir() string {
@@ -28,88 +33,8 @@ func GameDir() string {
 	return filepath.Join(h, ".local", "share", "Steam", "steamapps", "common", "Resident Evil ReVerse")
 }
 
-// Entry is one KPKA table-of-contents entry.
-type Entry struct {
-	HashLower, HashUpper uint32
-	Offset, CSize, Size  uint64
-	Attr, Checksum       uint64
-}
-
-// Pak reads re_chunk_000.pak (KPKA v4, plain TOC; attributes&0xf: 0 stored, 1 raw deflate, 2 zstd).
-type Pak struct {
-	f       *os.File
-	Entries []Entry
-	zd      *zstd.Decoder
-}
-
-// OpenPak opens the archive.
-func OpenPak(path string) (*Pak, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, err
-	}
-	var hdr [16]byte
-	if _, err := io.ReadFull(f, hdr[:]); err != nil {
-		return nil, err
-	}
-	if string(hdr[:4]) != "KPKA" || hdr[4] != 4 || binary.LittleEndian.Uint16(hdr[6:]) != 0 {
-		return nil, fmt.Errorf("not a plain KPKA v4 archive")
-	}
-	n := int(binary.LittleEndian.Uint32(hdr[8:]))
-	raw := make([]byte, n*48)
-	if _, err := io.ReadFull(f, raw); err != nil {
-		return nil, err
-	}
-	p := &Pak{f: f}
-	for i := 0; i < n; i++ {
-		b := raw[i*48:]
-		p.Entries = append(p.Entries, Entry{binary.LittleEndian.Uint32(b), binary.LittleEndian.Uint32(b[4:]),
-			binary.LittleEndian.Uint64(b[8:]), binary.LittleEndian.Uint64(b[16:]), binary.LittleEndian.Uint64(b[24:]),
-			binary.LittleEndian.Uint64(b[32:]), binary.LittleEndian.Uint64(b[40:])})
-	}
-	p.zd, _ = zstd.NewReader(nil, zstd.WithDecoderConcurrency(1))
-	return p, nil
-}
-
-// Close closes the archive.
-func (p *Pak) Close() { p.f.Close(); p.zd.Close() }
-
-// Read returns an entry's contents (the first limit bytes if limit > 0).
-func (p *Pak) Read(e Entry, limit int) ([]byte, error) {
-	data := make([]byte, e.CSize)
-	if _, err := p.f.ReadAt(data, int64(e.Offset)); err != nil {
-		return nil, err
-	}
-	var r io.Reader
-	switch e.Attr & 0xf {
-	case 0:
-		if limit > 0 && limit < len(data) {
-			return data[:limit], nil
-		}
-		return data, nil
-	case 1:
-		r = flate.NewReader(bytes.NewReader(data))
-	case 2:
-		if err := p.zd.Reset(bytes.NewReader(data)); err != nil {
-			return nil, err
-		}
-		r = p.zd
-	default:
-		return nil, fmt.Errorf("compression %d", e.Attr&0xf)
-	}
-	if limit > 0 {
-		out := make([]byte, limit)
-		n, err := io.ReadFull(r, out)
-		if err != nil && n == 0 {
-			return nil, err
-		}
-		return out[:n], nil
-	}
-	return io.ReadAll(r)
-}
-
 // Magics groups all entries by their first 4 bytes.
-func (p *Pak) Magics(w io.Writer) {
+func Magics(p *Pak, w io.Writer) {
 	counts := map[string]int{}
 	ex := map[string]Entry{}
 	head := map[string][]byte{}
@@ -145,7 +70,7 @@ func (p *Pak) Magics(w io.Writer) {
 }
 
 // Dump extracts every entry whose content starts with magic (a prefix of the first 4 bytes) to dir as <hash_lower>_<hash_upper>.<ext>.
-func (p *Pak) Dump(magic, dir, ext string) (int, error) {
+func Dump(p *Pak, magic, dir, ext string) (int, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return 0, err
 	}

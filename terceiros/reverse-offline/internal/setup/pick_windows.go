@@ -33,7 +33,7 @@ type browseInfo struct {
 	Image            int32
 }
 
-// The page asking for the folder is in the browser, so the window has to come up in front of it by itself.
+// The window belongs to no other, so it has to come up in front by itself.
 var toFront = syscall.NewCallback(func(h uintptr, msg uint32, _, _ uintptr) uintptr {
 	const initialized, noMoveNoSize = 1, 0x3
 	if msg == initialized {

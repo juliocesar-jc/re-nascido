@@ -19,7 +19,7 @@ Peça a pasta `Instalar RE-NASCIDO` a quem te convidou, ou baixe em **Releases**
 - A tecla e os avisos mudam em **Ajustes**. Se nada aparecer, use o modo janela sem bordas nas opções de vídeo do jogo.
 - É uma janela comum do Windows. Nada entra no processo do jogo, e a tecla só é usada com ele aberto.
 
-Alguma coisa não funciona? No painel, clique em **Testar tudo**.
+Alguma coisa não funciona? No RE:Nascido, abra **Opções > Sistema > Testar tudo**.
 
 ## Como é
 As imagens usam nomes e IPs inventados. No lugar do jogo há um fundo de demonstração.
@@ -29,15 +29,17 @@ As imagens usam nomes e IPs inventados. No lugar do jogo há um fundo de demonst
 | ![Instalar o mod](instalador-amigos/imagens/1-instalar-mod.jpg) | ![Instalar o servidor](instalador-amigos/imagens/3-hospedar.jpg) |
 | ![Código da sala e botão JOGAR](instalador-amigos/imagens/2-jogar.jpg) | ![Overlay aberto com F8](instalador-amigos/imagens/8-overlay-F8.jpg) |
 
-**O painel de quem hospeda**
+**O launcher**
 
-| Jogar | Amigos na sala | Testar tudo |
+| Menu | Jogar | Testar tudo |
 |---|---|---|
-| ![Aba Jogar](instalador-amigos/imagens/4-painel-jogar.jpg) | ![Amigos na sala](instalador-amigos/imagens/7-amigos-na-sala.jpg) | ![Testar tudo](instalador-amigos/imagens/6-testar-tudo.jpg) |
+| ![Menu principal](instalador-amigos/imagens/7-menu.jpg) | ![Menu Jogar](instalador-amigos/imagens/4-painel-jogar.jpg) | ![Testar tudo](instalador-amigos/imagens/6-testar-tudo.jpg) |
 
-| Jogadores | Bots | Ajustes |
+| Jogadores | Bots | Partida |
 |---|---|---|
-| ![Aba Jogadores](instalador-amigos/imagens/5-painel-jogadores.jpg) | ![Aba Bots](instalador-amigos/imagens/9-painel-bots.jpg) | ![Aba Ajustes](instalador-amigos/imagens/10-painel-ajustes.jpg) |
+| ![Aba Jogadores](instalador-amigos/imagens/5-painel-jogadores.jpg) | ![Aba Bots](instalador-amigos/imagens/9-painel-bots.jpg) | ![Aba Partida](instalador-amigos/imagens/10-painel-ajustes.jpg) |
+
+As imagens de fundo vêm do jogo instalado no seu PC, não do programa.
 
 A lista de jogadores, os ajustes e o IP do host ficam salvos entre uma partida e outra.
 
@@ -46,7 +48,7 @@ A lista de jogadores, os ajustes e o IP do host ficam salvos entre uma partida e
 - Escrevem o IP do host na opção de inicialização do Re:Verse na Steam. As outras opções ficam, e uma cópia do arquivo da Steam é guardada ao lado, em `localconfig.vdf.antes-do-RE-NASCIDO`.
 - Com a origem Externo, a Steam não é usada nem alterada. A pasta do jogo e o IP do host ficam anotados em `HKEY_CURRENT_USER\Software\RE-NASCIDO`, e o jogo recebe o endereço quando é aberto pelo botão JOGAR.
 - Só para quem hospeda: criam a pasta `RE-Nascido`, dois atalhos e uma anotação em `HKEY_CURRENT_USER\Software\RE-NASCIDO`.
-- Só se você clicar em "Colocar no máximo", nos Ajustes do painel: mudam os pontos e o nível no seu progresso, e guardam o de antes em `conta-guardada`.
+- Só se você clicar em "Colocar no máximo", em Opções > Jogo: mudam os pontos e o nível no seu progresso, e guardam o de antes em `conta-guardada`.
 
 Os instaladores não pedem administrador, não baixam nada e não trazem o IP de ninguém. Para desfazer, abra o mesmo programa de novo.
 

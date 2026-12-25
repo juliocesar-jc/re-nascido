@@ -2,7 +2,7 @@
 // game to see the room code, who is connected, or to change the next match.
 //
 // It is an ordinary window of this program that stays on top. Nothing is put inside the game, its memory is not
-// touched and no keyboard hook is used: Windows itself calls us when the chosen key is pressed (RegisterHotKey),
+// touched. The key is caught with a low-level keyboard hook, because the game swallows RegisterHotKey keys,
 // and the key is only taken while the game is open.
 //
 //   - overlay.go          what it shows and what each line does (no Windows in it, so it can be tested)
