@@ -210,3 +210,12 @@ O `servidor.js` (nosso primeiro servidor, só login, não é mais usado pelo ata
 - Os lugares são separados quando a sala é criada. Não trocar um bot por uma pessoa no meio: os dois usariam o mesmo número na conexão e o jogo do host cairia.
 - Mapa e duração escolhidos no painel não valem com amigos: `internal/bots/handler.go` ignora os dois nesse modo.
 - Testado com jogadores simulados: host, 2 amigos e 3 bots na mesma sala, e a partida pública juntando só as pessoas. Falta ver no jogo como os bots tratam mais de uma pessoa: eles miram e seguem quem hospeda.
+
+## Fontes, visual e queda no meio da partida (24/12/2026)
+- Queda corrigida: com bots, o jogo fechava sozinho perto de 2 minutos de partida. Os bots mandavam sempre 0 em `baseTimestamp` (primeiro argumento de `UserCmdMsg`), e com isso o jogo do host nunca descartava os comandos antigos: cada um prendia um bloco de 4 KB, até encher os 256 MB que o jogo reserva para objetos pequenos. Agora vai o horário logo antes do primeiro comando da janela (`baseTimestamp` em `internal/bots/hostbot.go`). Não voltar para 0.
+- `system.json`: o endereço de estatísticas (`tmr`) precisa ter um caminho (`/telemetry`). Sem ele, o jogo gera um erro a cada tentativa de envio durante a partida.
+- Fontes do launcher em `internal/launcher/fonts`, embutidas no exe e todas livres: Cutive, Saira e Hind (licença OFL) e Special Elite (Apache 2.0). São as gratuitas mais próximas das usadas no Requiem (ITC American Typewriter, Kairos Sans e Neue Frutiger), que são pagas. Os textos das licenças ficam na mesma pasta.
+- As medidas dos menus (margens, altura das linhas, tamanho das letras) foram tiradas de imagens do Requiem em 1280x720. As imagens de referência não entram no repositório.
+- Entrar no jogo de um amigo: o launcher confere se o host responde antes de abrir o jogo. Antes, com o host desligado, o jogo ficava preso em "conectando".
+- "Testar tudo" reconhece o visual também pelo tamanho do pacote, para pastas copiadas prontas, sem a anotação do instalador (`visualSize` em `internal/setup/setup.go`: mude junto com o `logo.pak.gz`).
+- Conferido no jogo: partida de 5 minutos com 3 bots até o resultado, volta ao menu e outra partida em seguida, com a memória estável. Falta conferir: "Jogar com amigos" com o pedido do Windows aceito, um amigo entrando de outro PC e um controle de verdade (só o código dele foi testado).

@@ -643,6 +643,18 @@ func wrapAngle(a float64) float64 {
 	return a - math.Pi
 }
 
+// baseTimestamp is the message's first argument: the command the window is a delta of. The host keeps the first
+// command of every full window as a candidate (RemotePlayer.ucBaseCandidateQueue) and only drops the ones older
+// than this value. With 0 it kept them all, each holding a 4 KB block, and the game ran out of its 256 MB pool
+// after about two minutes with three bots. Just before the window's own first command matches no candidate, so the
+// window is still read in full, and everything older goes.
+func baseTimestamp(first uint64) int {
+	if first == 0 {
+		return 0
+	}
+	return int(first) - 1
+}
+
 func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 	hz := 80.0
 	if v, ok := syn["hz"].(float64); ok && v > 0 {
@@ -757,6 +769,7 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 			}
 			ts := uint64(float64(k)*1000/hz) + 20
 			var A, B []byte
+			var first uint64 // timestamp of the window's first command
 			if creature {
 				if !creatureOn {
 					return nil
@@ -793,6 +806,7 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 					st.bowWin = st.bowWin[len(st.bowWin)-5:]
 				}
 				A, B = usercmd.EncodeBowWindow(st.bowWin)
+				first = st.bowWin[0].TS
 			} else {
 				// weapon state as the real client reports it (docs/protocol.md)
 				if cs.reloadT0 >= 0 {
@@ -876,12 +890,14 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 					st.win = st.win[len(st.win)-5:]
 				}
 				A, B = usercmd.EncodeWindow(st.win)
+				first = st.win[0].TS
 			}
 			st.serial = (st.serial + 1) & 0xffff
 			pl := append([]byte{0xdd, 0, 0, 0, 6}, msgpack.Marshal([]any{0, msgpack.Bin{1}, 0, st.serial, 0})...)
 			pl = append(append(pl, 0xce), be32(target)...)
 			pl = append(pl, userCmdMethod...)
-			pl = append(pl, 0x00, 0xc4, byte(len(A)))
+			pl = append(pl, msgpack.Marshal(baseTimestamp(first))...)
+			pl = append(pl, 0xc4, byte(len(A)))
 			pl = append(pl, A...)
 			pl = append(pl, 0xc4, byte(len(B)))
 			pl = append(pl, B...)

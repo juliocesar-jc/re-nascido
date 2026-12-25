@@ -24,6 +24,8 @@ const (
 	keyNext
 	keyExtra
 	keyCopy
+	keyPartPrev
+	keyPartNext
 )
 
 const (
@@ -86,6 +88,7 @@ type ui struct {
 	selAt  float64 // when another item was chosen
 	tab    int
 	tabAt  float64
+	part   int // the second row of tabs
 	scroll float64
 	reveal bool // scroll to the chosen row
 	box    *dialog
@@ -113,16 +116,16 @@ type ui struct {
 
 	logo, stroke, scratchV, scratchH, strip *picture
 	side, foot, glow, focus, section, grain *picture
+	rise, shine                             *picture
 
-	serif, sans, tech string
+	serif, worn, sans, tech string
 }
 
 func newUI(h Host, w *window) *ui {
 	u := &ui{h: h, w: w, c: w.c, inbox: make(chan func(), 64), start: time.Now(), menu: "main", sel: map[string]int{},
 		scenes: map[string]*picture{}, asked: map[string]bool{}, scene: art.Heroes, mx: -1, my: -1, lang: systemLanguage(), pageAt: .15}
-	u.serif = u.c.family("American Typewriter", "Rockwell", "Lucida Sans Typewriter", "Sitka Text", "Cambria")
-	u.tech = u.c.family("Bahnschrift", "Segoe UI")
-	u.sans = "Segoe UI"
+	u.serif, u.worn = u.c.family(menuFont, "Cambria"), u.c.family(wornFont, "Cambria")
+	u.tech, u.sans = u.c.family(titleFont, "Bahnschrift"), u.c.family(bodyFont, "Segoe UI")
 	if m, err := png.Decode(bytes.NewReader(h.Logo)); err == nil {
 		b := m.Bounds()
 		rgba := image.NewRGBA(image.Rect(0, 0, b.Dx(), b.Dy()))
@@ -133,13 +136,13 @@ func newUI(h Host, w *window) *ui {
 		}
 		u.logo = newPicture(o.Half())
 	}
-	u.stroke = newPicture(art.Stroke(900, 80, [3]float64{.015, .015, .02}, .04, .16, 11))
-	u.strip = newPicture(art.Stroke(900, 96, [3]float64{.93, .93, .91}, .05, .10, 4))
-	u.scratchV = newPicture(art.Scratch(1300, 44, false, 3))
-	u.scratchH = newPicture(art.Scratch(880, 30, true, 8))
+	u.stroke = newPicture(art.Stroke(760, 88, [3]float64{.012, .012, .015}, 1, 11))
+	u.strip = newPicture(art.Stroke(760, 110, [3]float64{.93, .93, .91}, .35, 4))
+	u.scratchV, u.scratchH = newPicture(art.Rail(92, 1360, 3)), newPicture(art.Dashes(1000, 44, 8))
+	u.rise, u.shine = newPicture(art.Rise(236, 34, false)), newPicture(art.Rise(236, 2, true))
 	u.side, u.foot = newPicture(art.Ramp(false)), newPicture(art.Ramp(true))
-	u.glow, u.focus = newPicture(art.Glow(128)), newPicture(art.Focus(512, 32))
-	u.section, u.grain = newPicture(art.Section(760, 52)), newPicture(art.Grain(256))
+	u.glow, u.focus = newPicture(art.Glow(128)), newPicture(art.Focus(1196, 90, 2))
+	u.section, u.grain = newPicture(art.Section(543, 53, 2)), newPicture(art.Grain(256))
 	go u.watch()
 	return u
 }
@@ -315,7 +318,7 @@ func (u *ui) keyDown(vk int, ctrl bool) {
 		return
 	}
 	k := map[int]int{0x26: keyUp, 0x28: keyDown, 0x25: keyLeft, 0x27: keyRight, 0x0D: keyOK, 0x20: keyOK, 0x1B: keyBack, 0x08: keyBack,
-		'Q': keyPrev, 0x21: keyPrev, 'E': keyNext, 0x22: keyNext, 'W': keyUp, 'S': keyDown, 'A': keyLeft, 'D': keyRight, 'R': keyExtra, 'C': keyCopy}[vk]
+		'Q': keyPrev, 0x21: keyPrev, 'E': keyNext, 0x22: keyNext, 'W': keyUp, 'S': keyDown, 'A': keyLeft, 'D': keyRight, 'R': keyExtra, 'C': keyCopy, '1': keyPartPrev, '3': keyPartNext}[vk]
 	if k != 0 {
 		u.key(k)
 	}
@@ -428,19 +431,19 @@ func (u *ui) over(r rectf) bool { return !u.under && r.has(u.mx, u.my) }
 
 // ---- drawing
 
-func (u *ui) font(kind string, size float64, bold bool) face {
+// font is one of the four kinds of letter. The game does not use heavy ones: strong is just a little thicker.
+func (u *ui) font(kind string, size float64, strong bool) face {
 	w := 400
-	if bold {
-		w = 700
+	if strong {
+		w = 500
 	}
 	switch kind {
 	case "serif":
-		return face{family: u.serif, weight: w, stretch: 5, size: size}
+		return face{family: u.serif, weight: 400, stretch: 5, size: size}
+	case "worn":
+		return face{family: u.worn, weight: 400, stretch: 5, size: size, space: size * .16}
 	case "tech":
-		return face{family: u.tech, weight: w, stretch: 4, size: size, space: size * .04}
-	}
-	if bold {
-		w = 600
+		return face{family: u.tech, weight: w, stretch: 4, size: size}
 	}
 	return face{family: u.sans, weight: w, stretch: 5, size: size}
 }
@@ -587,7 +590,7 @@ func (u *ui) drawBackdrop() {
 	c.fill(box(0, 0, c.W, c.H), colour{.02, .025, .03, .22})
 	c.draw(u.side, box(0, 0, c.W*.62, c.H), .55, nil)
 	c.draw(u.glow, box(-c.W*.45, -c.H*.35, c.W*1.25, c.H*1.8), .24, nil) // haze, so that the black ink of the menu shows
-	c.draw(u.foot, box(0, 0, c.W, 150), .55, nil)
+	c.draw(u.foot, box(0, 0, c.W, 150), .2, nil)
 	for i := 0; i < 34; i++ { // dust in the light
 		f := float64(i)
 		x := math.Mod(f*137.5+u.t*(3+math.Mod(f*7.3, 6)), c.W+40) - 20
@@ -600,7 +603,7 @@ func (u *ui) drawBackdrop() {
 	ox, oy := math.Mod(math.Floor(u.t*12)*97, 256), math.Mod(math.Floor(u.t*12)*61, 256)
 	for y := -oy; y < c.H; y += 256 {
 		for x := -ox; x < c.W; x += 256 {
-			c.draw(u.grain, box(x, y, 256, 256), .28, nil)
+			c.draw(u.grain, box(x, y, 256, 256), .12, nil)
 		}
 	}
 }
@@ -614,17 +617,18 @@ func (u *ui) drawBox() {
 	}
 	c.fade = k
 	c.fill(box(0, 0, c.W, c.H), colour{0, 0, 0, .78})
-	f := u.font("sans", 16, false)
-	const width = 620.0
+	f := u.font("sans", 17.5, false)
+	const width = 640.0
 	th := c.layout(f, d.text, width-110, centre).h
 	h := th + 90
 	if !d.waiting {
-		h += 24 + float64(len(d.labels))*38
+		h += 20 + float64(len(d.labels))*rowHeight
 	}
 	x, y := (c.W-width)/2, (c.H-h)/2+(1-k)*8
 	r := box(x, y, width, h)
-	c.fill(r, colour{.012, .012, .014, .96})
-	u.glowFrame(r, .75)
+	c.fill(r, colour{0, 0, 0, .96})
+	c.draw(u.focus, r, .9, nil)
+	c.outline(r.grow(-.65), grey(1).alpha(.36), 1.3)
 	c.para(f, d.text, x+55, y+45, width-110, grey(.93), centre)
 	if d.waiting {
 		for i := 0; i < 3; i++ {
@@ -632,39 +636,30 @@ func (u *ui) drawBox() {
 		}
 	}
 	for i, l := range d.labels {
-		b := box(c.W/2-130, y+45+th+34+float64(i)*38, 260, 30)
+		b := box(c.W/2-150, y+45+th+34+float64(i)*rowHeight, 300, rowHeight)
 		on := i == d.sel
 		if on {
 			u.focusRow(b)
 		}
-		c.text(u.font("sans", 15, on), l, c.W/2, float64(b.T+b.B)/2, grey(map[bool]float64{true: 1, false: .5}[on]), centre)
+		c.text(u.font("sans", 16.3, true), l, c.W/2, float64(b.T+b.B)/2, grey(map[bool]float64{true: 1, false: .6}[on]), centre)
 		u.touch(hit{r: b, pointer: pointHand, hover: func() { d.sel = i }, click: func() { u.choose(i) }})
 	}
 	c.fade = 1
 }
 
-// glowFrame is the thin, brighter at the corners, frame of the boxes.
-func (u *ui) glowFrame(r rectf, a float64) {
-	c := u.c
-	c.outline(r.grow(1.5), grey(1).alpha(.10*a), 3)
-	c.outline(r, grey(.8).alpha(.45*a), 1)
-	w := float64(r.R-r.L) * .5
-	for _, y := range []float32{r.T, r.B} {
-		c.draw(u.glow, box(float64(r.L)-w*.25, float64(y)-3, w, 6), .9*a, nil)
-		c.draw(u.glow, box(float64(r.R)-w*.75, float64(y)-3, w, 6), .9*a, nil)
-	}
-}
-
-// focusRow is the light around what is chosen.
+// focusRow is the light around what is chosen. A soft brighter part of it comes and goes along the edges.
 func (u *ui) focusRow(r rectf) {
 	c := u.c
-	a := .86 + .14*math.Sin(u.t*3)
-	c.draw(u.focus, r, a, nil)
-	c.outline(r.grow(1.5), grey(1).alpha(.12*a), 3)
-	c.outline(r, grey(1).alpha(.78*a), 1.2)
-	w, y := float64(r.R-r.L), float64(r.B)
-	c.draw(u.glow, box(float64(r.L)-20, y-5, w*.5, 10), .8*a, nil)
-	c.draw(u.glow, box(float64(r.R)-w*.5+20, y-5, w*.5, 10), .8*a, nil)
+	c.draw(u.focus, r, 1, nil)
+	const period = 5.0
+	p := math.Mod(u.t, period) / period
+	k := math.Pow(math.Sin(math.Pi*p), 2)
+	at := float64(r.L) + float64(r.R-r.L)*(.15+.45*p)
+	c.clip(r, func() {
+		c.draw(u.glow, box(at-320, float64(r.B)-24, 640, 48), .80*k, nil)
+		c.draw(u.glow, box(at-320, float64(r.T)-24, 640, 48), .22*k, nil)
+	})
+	c.outline(r.grow(-.65), grey(1).alpha(.42), 1.3)
 }
 
 type prompt struct {
@@ -675,41 +670,68 @@ type prompt struct {
 // keyName is what is written on the key: of the keyboard, or of the controller when it is being used.
 func (u *ui) keyName(k int) string {
 	n := map[int][2]string{keyOK: {"Enter", "A"}, keyBack: {"Esc", "B"}, keyPrev: {"Q", "LB"}, keyNext: {"E", "RB"}, keyExtra: {"R", "X"},
-		keyCopy: {"C", ""}}[k]
+		keyCopy: {"C", ""}, keyPartPrev: {"1", "LT"}, keyPartNext: {"3", "RT"}}[k]
 	if u.usingPad && n[1] != "" {
 		return n[1]
 	}
 	return n[0]
 }
 
+const keyHeight = 18.7
+
+func (u *ui) capWidth(k int) float64 {
+	if k == keyBack && !u.usingPad {
+		return 15
+	}
+	return max(u.c.width(u.font("tech", 14.5, false), u.keyName(k))+8, keyHeight-1.5)
+}
+
 // cap draws a key and returns its width. y is its middle.
 func (u *ui) cap(k int, x, y float64) float64 {
-	c, name := u.c, u.keyName(k)
-	f := u.font("sans", 11, true)
-	w := max(c.width(f, name)+11, 19)
-	c.round(box(x, y-9.5, w, 19), map[bool]float64{true: 9.5, false: 3}[u.usingPad], grey(.82))
-	c.text(f, name, x+w/2, y-.5, grey(.06), centre)
+	c, w := u.c, u.capWidth(k)
+	if k == keyBack && !u.usingPad { // the right button of the mouse goes back, as in the game
+		dark, edge := colour{.10, .105, .115, 1}, grey(.50)
+		all := box(x, y-11.5, w, 23)
+		c.round(all.grow(.8), 8, edge)
+		c.round(all, 7.2, dark)
+		c.clip(box(x+w/2, y-11.5, w/2, 11.5), func() { c.round(all, 7.2, colour{.75, .78, .81, 1}) })
+		c.round(box(x+w/2-1.9, y-8.2, 3.8, 6.6), 1.9, edge)
+		c.round(box(x+w/2-1.1, y-7.4, 2.2, 5), 1.1, dark)
+		c.line(x, y, x+w, y, edge, .8)
+		return w
+	}
+	r, steel := box(x, y-keyHeight/2, w, keyHeight), colour{.67, .70, .737, 1}
+	if k == keyPrev || k == keyNext || k == keyPartPrev || k == keyPartNext {
+		steel = colour{.80, .82, .84, 1}
+	}
+	if u.usingPad {
+		c.round(r, keyHeight/2, steel)
+	} else {
+		c.fill(r, steel)
+	}
+	c.text(u.font("tech", 14.5, false), u.keyName(k), x+w/2, y, grey(.05), centre)
 	return w
 }
 
 func (u *ui) prompts(list []prompt, x, y float64, middle bool) {
-	c, f := u.c, u.font("sans", 13.5, false)
+	const gap, between = 10.0, 19.0
+	c, f := u.c, u.font("sans", 17.6, false)
 	if middle {
-		total := -26.0
+		total := -between
 		for _, p := range list {
-			total += max(c.width(u.font("sans", 11, true), u.keyName(p.key))+11, 19) + 7 + c.width(f, p.text) + 26
+			total += u.capWidth(p.key) + gap + c.width(f, p.text) + between
 		}
 		x -= total / 2
 	}
 	for _, p := range list {
 		from := x
-		x += u.cap(p.key, x, y) + 7
+		x += u.cap(p.key, x, y) + gap
 		r := box(from-4, y-13, x-from+c.width(f, p.text)+8, 26)
-		k := grey(.72)
+		k := grey(.89)
 		if u.over(r) {
 			k = grey(1)
 		}
-		x += c.text(f, p.text, x, y, k, left) + 26
+		x += c.text(f, p.text, x, y, k, left) + between
 		u.touch(hit{r: r, pointer: pointHand, click: func() { u.key(p.key) }})
 	}
 }
@@ -717,7 +739,8 @@ func (u *ui) prompts(list []prompt, x, y float64, middle bool) {
 func (u *ui) drawNotice(x, y float64, align int) {
 	a := min(1, (u.t-u.noteAt)*6, (7-(u.t-u.noteAt))*2)
 	if u.notice != "" && a > 0 {
-		u.c.text(u.font("sans", 14, false), u.c.fit(u.font("sans", 14, false), u.notice, u.c.W-160), x, y, grey(.95).alpha(a), align)
+		f := u.font("sans", 15, false)
+		u.c.text(f, u.c.fit(f, u.notice, u.c.W-160), x, y, grey(.95).alpha(a), align)
 	}
 }
 

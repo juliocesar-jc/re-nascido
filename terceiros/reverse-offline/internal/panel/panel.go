@@ -114,6 +114,8 @@ type Panel struct {
 	over     *overlay.Overlay // nil until Serve
 }
 
+const noHost = "O host não respondeu. Veja se o seu Radmin está ligado, se o host já abriu o servidor e se o seu IP está na lista dele."
+
 func (p *Panel) path(n string) string { return filepath.Join(p.Root, n) }
 
 func (p *Panel) r() paths.Root { return paths.Root(p.Root) }
@@ -732,6 +734,12 @@ func (p *Panel) Do(act string, body map[string]any) map[string]any {
 		src := p.source()
 		if !src.External || src.Exe == "" {
 			return map[string]any{"error": "Escolha a pasta do jogo antes de conectar."}
+		}
+		// Without this the game would open and stay at "connecting" for ever.
+		if c, err := net.DialTimeout("tcp", net.JoinHostPort(hostIP, strconv.Itoa(port)), 4*time.Second); err != nil {
+			return map[string]any{"error": noHost}
+		} else {
+			c.Close()
 		}
 		if err := src.LaunchRemote(hostIP, port); err != nil {
 			return map[string]any{"error": "O jogo não abriu: " + err.Error()}

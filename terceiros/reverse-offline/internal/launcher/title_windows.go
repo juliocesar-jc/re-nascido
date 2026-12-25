@@ -78,49 +78,44 @@ func (u *ui) drawTitle() {
 	u.drawBackdrop()
 
 	// the worn film lines and the logo
-	x := c.W * .118
+	x := c.W * .12
 	top := c.H * .27
-	flick := .82 + .18*math.Sin(u.t*9)*math.Sin(u.t*2.3)
-	c.draw(u.scratchV, box(c.W*.06-11, 14, 22, c.H*.95), flick, nil)
-	c.draw(u.scratchH, box(c.W*.06+16, top-38, 440, 15), .9*flick, nil)
+	flick := .96 + .04*math.Sin(u.t*1.3)
+	c.draw(u.scratchV, box(x-93, 10, 46, c.H-40), flick, nil)
+	c.draw(u.scratchH, box(x-57, top-36.6, 423, 22), flick, nil)
 	if u.logo != nil {
-		c.draw(u.logo, box(x-4, top-14, 392, 392*float64(u.logo.src.H)/float64(u.logo.src.W)), 1, nil)
+		c.draw(u.logo, box(x-4, top+4, 392, 392*float64(u.logo.src.H)/float64(u.logo.src.W)), 1, nil)
 	}
 
 	l := u.items()
 	sel := min(u.sel[u.menu], len(l)-1)
 	in := ease((u.t - u.menuAt) / .28)
-	y := top + 150
+	y := top + 168.3
 	c.dx = -16 * (1 - in)
 	fade := c.fade
 	c.fade = fade * in
-	if u.menu == "play" { // the name of the menu, on a strip of torn tape
-		f := u.font("serif", 17, true)
-		f.space = 2
-		name := strings.ToLower(u.tr("tab_play")) + ";"
-		w := c.width(f, name) + 44
-		c.draw(u.strip, box(x-20, y-17, w, 30), .95, &rectf{0, 0, 900, 96})
-		c.text(f, name, x+2, y-2, grey(.05), left)
-		y += 38
-	}
-	f := u.font("serif", 18, false)
+	f := u.font("serif", 14.4, false)
 	for i, it := range l {
 		on := i == sel
 		s := u.tr(it.id)
-		k := grey(.58)
-		face := f
+		k := grey(.57)
 		if on {
-			face = u.font("serif", 18, true)
 			k = grey(1)
-			w := max(c.width(face, s)+74, 150)
+			w := max(188.7, c.width(f, s)+56)
 			t := ease((u.t - u.selAt) / .2)
-			c.clip(box(x-22, y-18, w*t, 36), func() { c.draw(u.stroke, box(x-20, y-15, w, 30), .96, nil) })
+			c.clip(box(x-18, y-13, (w+4)*t, 27), func() { c.draw(u.stroke, box(x-16.6, y-11.5, w, 22), .97, nil) })
 		}
 		if it.dim {
 			k = k.alpha(.5)
 		}
-		c.text(face, s, x, y-1, k, left)
-		r := box(x-20, y-16, 330, 32)
+		for _, d := range [][2]float64{{-.9, 0}, {.9, 0}, {0, -.9}, {0, 1.1}} { // a soft dark edge, so that it reads over anything
+			c.text(f, s, x+d[0], y+d[1], colour{0, 0, 0, .34}, left)
+		}
+		c.text(f, s, x, y, k, left)
+		if on { // a little heavier
+			c.text(f, s, x+.35, y, k, left)
+		}
+		r := box(x-20, y-15.4, 330, 30.8)
 		u.touch(hit{r: r, pointer: pointHand, hover: func() {
 			if u.sel[u.menu] != i {
 				u.sel[u.menu], u.selAt = i, u.t
@@ -129,11 +124,11 @@ func (u *ui) drawTitle() {
 			u.sel[u.menu] = i
 			u.titleKey(keyOK)
 		}})
-		y += 33
+		y += 30.8
 	}
 	c.dx, c.fade = 0, fade
 
-	c.text(u.font("sans", 14, false), u.tr(l[sel].desc), x-20, c.H-62, grey(.88).alpha(ease((u.t-u.selAt)/.25)), left)
+	c.text(u.font("sans", 17.6, false), u.tr(l[sel].desc), x, c.H-44, grey(.80).alpha(ease((u.t-u.selAt)/.25)), left)
 	p := []prompt{{keyOK, u.tr("pr_ok")}}
 	if u.menu != "main" {
 		p = append(p, prompt{keyBack, u.tr("pr_back")})
@@ -144,8 +139,8 @@ func (u *ui) drawTitle() {
 	if u.st.Room != "" {
 		p = append(p, prompt{keyCopy, u.tr("btn_copy_room")})
 	}
-	u.prompts(p, x-20, c.H-34, false)
-	u.drawNotice(c.W-56, c.H-34, right)
+	u.prompts(p, x, c.H-20, false)
+	u.drawNotice(c.W-56, c.H-20, right)
 	u.drawStatus()
 }
 
@@ -196,23 +191,22 @@ func (u *ui) drawStatus() {
 	c := u.c
 	edge := c.W - 56
 	name := u.set.PlayerName
-	c.text(u.font("sans", 15, false), name, edge, 62, grey(.95), right)
+	c.text(u.font("sans", 16, false), name, edge, 62, grey(.95), right)
 	for i := 0; i < 24; i++ { // a line that fades to the left
 		c.line(edge-float64(i+1)*9, 77, edge-float64(i)*9, 77, grey(1).alpha(.75*(1-float64(i)/24)), 1)
 	}
 	title, detail, k, beat := u.state()
 	u.drawPulse(box(edge-216, 90, 216, 44), k, beat)
-	f := u.font("tech", 17, true)
+	f := u.font("tech", 18, false)
 	c.text(f, strings.ToUpper(title), edge, 152, grey(.97), right)
-	y := 166 + c.para(u.font("sans", 13, false), detail, edge-290, 166, 290, grey(.7), right) + 14
+	y := 166 + c.para(u.font("sans", 15, false), detail, edge-290, 168, 290, grey(.7), right) + 14
 
 	if room := u.st.Room; room != "" {
 		c.text(u.font("tech", 12, false), strings.ToUpper(u.tr("h_room_code")), edge, y+8, grey(.6), right)
-		big := u.font("serif", 32, true)
-		big.space = 5
+		big := u.font("worn", 32, true)
 		w := c.width(big, room)
 		c.draw(u.strip, box(edge-w-22, y+20, w+44, 46), .95, nil)
-		c.text(big, room, edge+3, y+42, grey(.05), right)
+		c.text(big, room, edge+3, y+43, grey(.05), right)
 		u.touch(hit{r: box(edge-w-22, y+20, w+44, 46), pointer: pointHand, click: u.copyRoom})
 		y += 84
 	}

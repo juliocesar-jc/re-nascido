@@ -39,7 +39,7 @@ As imagens usam nomes e IPs inventados. No lugar do jogo há um fundo de demonst
 |---|---|---|
 | ![Aba Jogadores](instalador-amigos/imagens/5-painel-jogadores.jpg) | ![Aba Bots](instalador-amigos/imagens/9-painel-bots.jpg) | ![Aba Partida](instalador-amigos/imagens/10-painel-ajustes.jpg) |
 
-As imagens de fundo vêm do jogo instalado no seu PC, não do programa.
+As imagens de fundo vêm do jogo instalado no seu PC, não do programa. As fontes são livres: Cutive, Saira, Hind e Special Elite, com as licenças em `terceiros/reverse-offline/internal/launcher/fonts`.
 
 A lista de jogadores, os ajustes e o IP do host ficam salvos entre uma partida e outra.
 

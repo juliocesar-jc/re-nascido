@@ -119,7 +119,35 @@ func texture(b []byte, keep float64) (*Bitmap, error) {
 			}
 		}
 	}
+	out.fillHoles()
 	return out, nil
+}
+
+// fillHoles gives the pixels that came out fully black the average of the lit ones around them. In the dark parts of
+// the scenes the compression leaves them scattered, and they show as specks.
+func (b *Bitmap) fillHoles() {
+	src := append([]byte(nil), b.Pix...)
+	black := func(i int) bool { return src[i]|src[i+1]|src[i+2] == 0 }
+	for y := 1; y < b.H-1; y++ {
+		for x := 1; x < b.W-1; x++ {
+			i := (y*b.W + x) * 4
+			if !black(i) {
+				continue
+			}
+			var sum [3]int
+			n := 0
+			for dy := -1; dy <= 1; dy++ {
+				for dx := -1; dx <= 1; dx++ {
+					if j := i + (dy*b.W+dx)*4; !black(j) {
+						sum[0], sum[1], sum[2], n = sum[0]+int(src[j]), sum[1]+int(src[j+1]), sum[2]+int(src[j+2]), n+1
+					}
+				}
+			}
+			if n > 0 {
+				b.Pix[i], b.Pix[i+1], b.Pix[i+2] = byte(sum[0]/n), byte(sum[1]/n), byte(sum[2]/n)
+			}
+		}
+	}
 }
 
 // palette is the four colours (blue, green, red) of a BC1 block.
@@ -133,6 +161,7 @@ func palette(c0, c1 uint16) (p [4][3]int) {
 			p[2][c], p[3][c] = (2*p[0][c]+p[1][c])/3, (p[0][c]+2*p[1][c])/3
 		} else {
 			p[2][c] = (p[0][c] + p[1][c]) / 2
+			p[3][c] = min(p[0][c], p[1][c]) // it is a hole there: here it would be a black speck
 		}
 	}
 	return p

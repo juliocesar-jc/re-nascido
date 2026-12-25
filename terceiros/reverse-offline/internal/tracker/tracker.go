@@ -204,6 +204,9 @@ func (t *Tracker) run() {
 		}
 		p.Close()
 		logf("game exited; waiting for it to start again")
+		if !t.wait(2 * time.Second) { // Windows may still be putting the old one away
+			return
+		}
 	}
 }
 
