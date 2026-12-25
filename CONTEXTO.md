@@ -18,7 +18,7 @@ Responda em português do Brasil, em linguagem simples.
 - `terceiros/reverse-offline`: servidor e painel, em Go. Base: https://github.com/Ryan6795/reverse-offline, commit 675d4a0, MIT. O primeiro commit deste repositório é essa base (sem a DLL pronta); o segundo traz as nossas mudanças, então `git diff` entre os dois mostra o que é nosso.
   - `internal/launcher`: a interface inteira, desenhada com Direct2D e DirectWrite, no estilo dos menus do Resident Evil Requiem. `title_windows.go`: menu e estado do servidor. `options_windows.go`: as opções. `actions_windows.go`: os botões e as perguntas. `words.go`: textos em português, inglês e espanhol. `fonts_windows.go` e `fonts/`: as fontes livres embutidas no exe, com as licenças. `lang.go`: tradução do que o `internal/panel` responde (texto novo lá precisa entrar aqui).
   - `internal/art`: lê os fundos do jogo instalado, na hora de abrir, e desenha as pinceladas e riscos. Nenhuma imagem do jogo vai no exe nem no repositório; sem o jogo, o fundo fica liso. `internal/pak`: leitor do `re_chunk_000.pak`. `internal/win`: chamadas COM.
-  - `internal/panel`: o que o launcher faz. `panel.go`: ações. `online.go` e `elevate_windows.go`: modo amigos e firewall. `conta.go`: "Conta no máximo", nas duas origens (no Externo, o save é procurado só dentro da pasta escolhida, em `internal/setup/extsave.go`). `check.go`: botão "Testar tudo". `overlay.go`: o que o overlay mostra e pode fazer.
+  - `internal/panel`: o que o launcher faz. `panel.go`: ações. `online.go` e `elevate_windows.go`: modo amigos e firewall. `conta.go`: "Conta no máximo", nas duas origens (no Externo, o save é procurado na pasta escolhida ou, com a emulação Goldberg, em `%APPDATA%\GSE Saves`; ver `internal/setup/extsave.go`). `check.go`: botão "Testar tudo". `overlay.go`: o que o overlay mostra e pode fazer.
   - `internal/overlay`: a janela por cima do jogo (F8) e os avisos rápidos. Win32 puro, sem tocar no processo do jogo. A tecla usa um gancho de teclado (`WH_KEYBOARD_LL`), porque o jogo não deixa a tecla registrada passar, e só vale com o jogo na frente.
   - `internal/server`: liga e desliga o servidor. `internal/httpapi`: login e API, com controle de acesso (`access.go`), o endereço `/re-nascido` (servidor aberto e código da sala, para o programa dos amigos) e registro sem segredos (`privacy.go`). `internal/lobby`: salas. `internal/signaling`: UDP/DTLS. `internal/bots` e `internal/brain`: bots. `internal/save`: formato do save.
   - `docs/`: protocolo e engenharia reversa, do autor original.
@@ -61,7 +61,7 @@ Login, partida com bots, partida com um amigo pelo Radmin (cerca de 1 minuto, em
 - Origem Externo com o jogo de verdade: login, partida com bots e com amigos. Só foi testada com um programa de mentira.
 - Partida de 5 minutos com bots até o fim, depois da correção em `internal/bots/hostbot.go` (`roundSync`).
 - Modo amigos com a janela nova do firewall.
-- "Conta no máximo" dentro do jogo, nas duas origens. Só foi testado em cópias do save. Pode liberar duas conquistas.
+- "Conta no máximo" dentro do jogo, na origem Steam: só foi testado em cópias do save. No Externo com Goldberg já foi conferido no jogo. Pode liberar duas conquistas.
 - Visual do carregamento, do resultado e as mensagens (versão 4 do mod).
 - Os instaladores no PC de outra pessoa.
 - Overlay (F8), avisos e código da sala com o jogo de verdade. Só foram testados com uma janela de mentira chamada Reverse.exe. Conferir em tela cheia e em janela sem bordas.
