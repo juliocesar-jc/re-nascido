@@ -181,3 +181,44 @@ func TestPresenceFile(t *testing.T) {
 	c.Close()
 	want("left")
 }
+
+// The room code appears by itself while a private lobby is open, and goes away with it.
+func TestState(t *testing.T) {
+	root := t.TempDir()
+	s := &Server{Root: root, Lobby: lobby.New(root, 2, 15, 0)}
+	ask := func(m, p, body string, h ...string) string {
+		r := request(m, p, strings.NewReader(body))
+		r.RemoteAddr = "127.0.0.1:4444"
+		for i := 0; i < len(h); i += 2 {
+			r.Header.Set(h[i], h[i+1])
+		}
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, r)
+		return w.Body.String()
+	}
+	if got := ask("GET", StatePath, ""); !strings.Contains(got, `"app":"RE-NASCIDO"`) || !strings.Contains(got, `"sala":""`) {
+		t.Fatal(got)
+	}
+	me := lobby.AccountForIP("127.0.0.1")
+	var made struct {
+		GameSessions []struct{ SessionID, Keyword string }
+	}
+	json.Unmarshal([]byte(ask("POST", "/v1/gameSession", `{"maxPlayers":6,"member":{"players":[{"accountId":"`+me+`"}]}}`)), &made)
+	if len(made.GameSessions) != 1 || len(made.GameSessions[0].Keyword) != 4 {
+		t.Fatalf("%+v", made)
+	}
+	if got := ask("GET", StatePath, ""); !strings.Contains(got, `"sala":"`+made.GameSessions[0].Keyword+`"`) || !strings.Contains(got, `"na_sala":1`) {
+		t.Fatal(got)
+	}
+	id := made.GameSessions[0].SessionID
+	ask("PATCH", "/v1/gameSession", `{"joinDisabled":true}`, "X-Be-Session-Id", id) // the match started
+	if got := ask("GET", StatePath, ""); !strings.Contains(got, `"sala":""`) {
+		t.Fatal(got)
+	}
+	r := request("GET", StatePath, nil)
+	r.Host = "evil.example"
+	w := httptest.NewRecorder()
+	if s.ServeHTTP(w, r); w.Code != 403 {
+		t.Error("answered an unknown host")
+	}
+}

@@ -55,6 +55,7 @@ func Start(o Options) (*Server, error) {
 	}
 	s.tr = tracker.Start(o.Root)
 	handler := bots.NewHandler(o.Root, s.lb.Nickname, s.tr.Latest)
+	s.lb.Guests, handler.Friends = len(o.Friends), len(o.Friends) > 0
 	dir, err := signaling.Start(o.Root, o.Listen, allow, 5070, s.lb.HostFor, handler)
 	if err != nil {
 		logx.Log("signaling", "DISABLED: cannot bind UDP port (%v)", err)
@@ -73,6 +74,9 @@ func Start(o Options) (*Server, error) {
 	}
 	return s, nil
 }
+
+// Room is the private lobby open right now, with its code.
+func (s *Server) Room() lobby.Room { return s.lb.Room() }
 
 // Stop closes every port and connection. When it returns the ports are free.
 func (s *Server) Stop() {

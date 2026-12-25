@@ -77,7 +77,7 @@ func customProperty() string {
 		"D2Deadline": "655122816000000000", "ELOFormulaConstant": "400", "MR_Factor": "1.0",
 		"LoserValues": []any{map[string]any{"MR_Under": 1500, "LoserValue": 0.95},
 			map[string]any{"MR_Under": 2000, "LoserValue": 0.9}, map[string]any{"MR_Under": 3300, "LoserValue": 0.9}},
-		"Weapons": []any{}, "Skills": []any{}}
+		"Weapons": []any{}, "Skills": []any{}, "EulaVer": "0"}
 	if TUVer != "" {
 		m["TUVer"] = TUVer
 	}
@@ -126,6 +126,9 @@ func (s *Server) bases(r *http.Request) (string, string) {
 	}
 	return "http://" + host, "ws://" + host + "/"
 }
+
+// The game cuts the path out of the statistics address: without one it throws an exception every time it tries to send.
+const telemetryPath = "/telemetry"
 
 func makeToken(t int64) string {
 	p, _ := json.Marshal(map[string]any{"iat": t, "exp": t + 7*86400, "linked": true})
@@ -193,7 +196,7 @@ func (s *Server) respond(r *http.Request, body []byte) reply {
 	switch {
 	case strings.HasPrefix(p, "/systems/") && strings.HasSuffix(p, "/system.json"):
 		return ok(map[string]any{"json_ver": "1.0.1", "api_timeout": 60000, "mtm": httpBase, "mtms": httpBase,
-			"tmr": httpBase, "nkm": "", "selector": httpBase, "working_state": "alive", "custom_property": customProperty()})
+			"tmr": httpBase + telemetryPath, "nkm": "", "selector": httpBase, "working_state": "alive", "custom_property": customProperty()})
 	case p == "/v1/selector/destination":
 		var svc []any
 		for _, n := range services {
@@ -211,6 +214,8 @@ func (s *Server) respond(r *http.Request, body []byte) reply {
 			"services":                       svc})
 	case strings.HasPrefix(p, "/v1/steam-steam/sign/") || strings.HasPrefix(p, "/v1/refresh/") || trim == "/v1/token/refresh":
 		return ok(map[string]any{"rebe_token": makeToken(t), "gcp_token": gcpToken, "gcp_token_expire": t + 7*86400})
+	case p == telemetryPath:
+		return ok(map[string]any{}) // match statistics: nobody keeps them
 	case strings.HasPrefix(p, "/v1/open/"):
 		return ok(map[string]any{"expires_at": t + 86400, "session_key": sessionKey})
 	case strings.HasPrefix(p, "/v1/verify/"):
@@ -325,6 +330,21 @@ func playarea(id string) map[string]any {
 		"areas": []any{map[string]any{"name": id, "regions": []any{map[string]any{"name": id, "state": "up", "latency": 1}}}}}
 }
 
+// StatePath is ours, not the game's: the friends' installer asks it whether the server is up and which room is open.
+// Only invited addresses get this far (access.go).
+const StatePath = "/re-nascido"
+
+func (s *Server) state(w http.ResponseWriter, r *http.Request) {
+	if r.Method != "GET" {
+		http.Error(w, "GET only", http.StatusMethodNotAllowed)
+		return
+	}
+	room := s.Lobby.Room()
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	json.NewEncoder(w).Encode(map[string]any{"app": "RE-NASCIDO", "sala": room.Code, "na_sala": room.Players})
+}
+
 // ServeHTTP logs and answers one request (or upgrades to the notification WebSocket).
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if !s.knownHost(r) {
@@ -335,6 +355,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// A launch option typed with a "/" at the end makes the game ask for "//systems/...".
 	if strings.HasPrefix(r.URL.Path, "//") {
 		r.URL.Path, r.URL.RawPath = "/"+strings.TrimLeft(r.URL.Path, "/"), ""
+	}
+	if r.URL.Path == StatePath { // asked every few seconds, so it stays out of the log
+		s.state(w, r)
+		return
 	}
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody))
 	if err != nil {
