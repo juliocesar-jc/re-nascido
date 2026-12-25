@@ -127,6 +127,9 @@ func (s *Server) bases(r *http.Request) (string, string) {
 	return "http://" + host, "ws://" + host + "/"
 }
 
+// The game cuts the path out of the statistics address: without one it throws an exception every time it tries to send.
+const telemetryPath = "/telemetry"
+
 func makeToken(t int64) string {
 	p, _ := json.Marshal(map[string]any{"iat": t, "exp": t + 7*86400, "linked": true})
 	enc := strings.TrimRight(base64.StdEncoding.EncodeToString(p), "=")
@@ -193,7 +196,7 @@ func (s *Server) respond(r *http.Request, body []byte) reply {
 	switch {
 	case strings.HasPrefix(p, "/systems/") && strings.HasSuffix(p, "/system.json"):
 		return ok(map[string]any{"json_ver": "1.0.1", "api_timeout": 60000, "mtm": httpBase, "mtms": httpBase,
-			"tmr": httpBase, "nkm": "", "selector": httpBase, "working_state": "alive", "custom_property": customProperty()})
+			"tmr": httpBase + telemetryPath, "nkm": "", "selector": httpBase, "working_state": "alive", "custom_property": customProperty()})
 	case p == "/v1/selector/destination":
 		var svc []any
 		for _, n := range services {
@@ -211,6 +214,8 @@ func (s *Server) respond(r *http.Request, body []byte) reply {
 			"services":                       svc})
 	case strings.HasPrefix(p, "/v1/steam-steam/sign/") || strings.HasPrefix(p, "/v1/refresh/") || trim == "/v1/token/refresh":
 		return ok(map[string]any{"rebe_token": makeToken(t), "gcp_token": gcpToken, "gcp_token_expire": t + 7*86400})
+	case p == telemetryPath:
+		return ok(map[string]any{}) // match statistics: nobody keeps them
 	case strings.HasPrefix(p, "/v1/open/"):
 		return ok(map[string]any{"expires_at": t + 86400, "session_key": sessionKey})
 	case strings.HasPrefix(p, "/v1/verify/"):

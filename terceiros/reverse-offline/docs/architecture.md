@@ -3,7 +3,7 @@
 One program, `reverse-offline` (Go; one compiled-in library for zstd), in three modes (`tools` = developer tools):
 
 ```
-reverse-offline            control panel on 127.0.0.1:5090; starts/stops a server process
+reverse-offline            launcher window; starts/stops a server process
 reverse-offline serve      the server:
 
  Re:Verse (Proton/Windows)                 reverse-offline serve
@@ -31,7 +31,9 @@ reverse-offline serve      the server:
 | `internal/wire` | codec (LZ + rANS), packets, reliable stream decoder, ack-only joiner |
 | `internal/netid`, `peerhash`, `msgpack` | network object ids, account hash, msgpack subset |
 | `internal/tracker` | reads every player body's position from the game, rebased to the module's load address |
-| `internal/panel` | control panel (embedded `page.html`), writes `config/players.json` / `config/bot_script.json`, supervises `serve` |
+| `internal/launcher` | the window (Windows only): menus drawn with Direct2D, calls `internal/panel` |
+| `internal/art`, `pak` | launcher backgrounds, read from the installed game's archive when it opens |
+| `internal/panel` | the launcher's actions, writes `config/players.json` / `config/bot_script.json`, supervises `serve` |
 | `internal/setup` | one-click setup on Windows: find the game, optional achievement blocker, shortcuts, launch the game |
 | `internal/logx` | log lines to stdout and `logs/requests.log` |
 | `internal/paths` | the folder layout (config/, data/, logs/) |

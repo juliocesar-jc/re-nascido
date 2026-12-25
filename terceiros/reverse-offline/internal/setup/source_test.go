@@ -75,3 +75,18 @@ func TestSource(t *testing.T) {
 		t.Errorf("%+v", v)
 	}
 }
+
+func TestVisualWithoutMarker(t *testing.T) {
+	dir := t.TempDir()
+	pak := filepath.Join(dir, visualPak)
+	os.WriteFile(pak, []byte("someone else's mod"), 0o644)
+	if hasVisual(dir) {
+		t.Error("another mod is not ours")
+	}
+	if err := os.Truncate(pak, visualSize); err != nil {
+		t.Fatal(err)
+	}
+	if !hasVisual(dir) {
+		t.Error("ours, copied without the marker")
+	}
+}

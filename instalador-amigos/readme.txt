@@ -37,13 +37,12 @@
 
    1. Abra "Hospedar RE-NASCIDO", clique em INSTALAR SERVIDOR e
       depois em ABRIR O RE:NASCIDO.                               [3]
-   2. Na aba Jogadores, coloque o IP de cada pessoa. O seu IP
+   2. Em Jogadores, coloque o IP de cada pessoa. O seu IP
       também está lá.                                             [5]
-   3. Na aba Jogar, clique em Jogar com amigos e aceite o pedido
-      do Windows. Deixe abertas a janela do RE:NASCIDO e a do
-      firewall.                                                   [4]
+   3. Em Jogar, escolha Jogar com amigos e aceite o pedido do
+      Windows. Deixe a janela do RE:NASCIDO aberta.               [4]
    4. No jogo, crie uma sala privada. O código aparece sozinho
-      para quem instalou o mod.                                   [7]
+      para quem instalou o mod.
 
 
 ══════════════════════════════════════════════════════════════════════
@@ -60,11 +59,11 @@
   O QUE TEM EM CADA TELA
 ══════════════════════════════════════════════════════════════════════
 
-   Jogar ....... bots (também com amigos), mapa, duração, código
-                 da sala e quem entrou
-   Bots ........ dificuldade, nomes e personagens                 [9]
+   Menu ........ Jogar, Jogadores, Bots, Opções e Sair            [7]
+   Jogar ....... com bots, com amigos ou no jogo de um amigo      [4]
    Jogadores ... o seu IP, quem pode entrar e o convite pronto    [5]
-   Ajustes ..... tecla do overlay, avisos, atalho e firewall     [10]
+   Bots ........ dificuldade, nomes, personagens e ajuste fino    [9]
+   Opções ...... partida, jogo, overlay, idioma e diagnóstico    [10]
 
    F8 dentro do jogo                                              [8]
       Host ........ código da sala, quem entrou e a próxima partida
@@ -76,7 +75,7 @@
   ALGO NÃO FUNCIONA?
 ══════════════════════════════════════════════════════════════════════
 
-   • Host: clique em "Testar tudo", na aba Jogar. Ele diz o que
+   • Host: use "Testar tudo", em Opções > Sistema. Ele diz o que
      falta.                                                       [6]
    • O F8 não aparece: use o modo janela sem bordas nas opções de
      vídeo do jogo.

@@ -120,7 +120,8 @@ has every survivor (Canine is still missing on 2_B). It is the panel's *Game con
 
 ## 4. Player input: RemotePlayer.UserCmdMsg (0x254230c3)
 
-Sent to `RPC + <body name>`, flags 0x20 (unreliable), ~80 Hz. Arguments: `[baseTimestamp 0, bin bits, bin bytes]`.
+Sent to `RPC + <body name>`, flags 0x20 (unreliable), ~80 Hz. Arguments: `[baseTimestamp, bin bits, bin bytes]`.
+The host drops the stored commands older than `baseTimestamp`; always sending 0 fills the game's memory and crashes it.
 A message carries the last 5 commands: the first in full, the rest as deltas against the previous one.
 Timestamps are milliseconds since the sender's stream started.
 
