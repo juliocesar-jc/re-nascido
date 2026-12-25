@@ -7,9 +7,12 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"syscall"
 	"unsafe"
+
+	"reverse-offline/internal/win"
 )
 
 // Supported: one-click setup exists on this OS.
@@ -110,33 +113,64 @@ func shortcutFiles() []string {
 	return f
 }
 
-// The values travel in environment variables, so no path needs quoting inside the script.
-const lnkScript = `$ErrorActionPreference='Stop'
-$s=(New-Object -ComObject WScript.Shell).CreateShortcut($env:RO_LNK)
-$s.TargetPath=$env:RO_EXE
-$s.Arguments=''
-$s.WorkingDirectory=$env:RO_DIR
-$s.IconLocation=$env:RO_ICON
-$s.Description='RE:Nascido: abre o painel'
-$s.WindowStyle=7
-$s.Save()`
-
-// createShortcuts makes ShortcutName on the desktop and in the Start menu: this program (the panel only),
-// minimized, with the program's own icon.
+// createShortcuts makes ShortcutName on the desktop and in the Start menu: this program, with its own icon.
 func createShortcuts(exe, icon string) ([]string, error) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	if r, _, _ := pInit.Call(0, 2); int32(r) < 0 {
+		return nil, win.Error(uint32(r))
+	}
+	defer pUninit.Call()
 	var made []string
 	for _, s := range shortcuts() {
 		if err := os.MkdirAll(filepath.Dir(s.file), 0o755); err != nil {
 			return made, err
 		}
-		cmd := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-Command", lnkScript)
-		cmd.Env = append(os.Environ(), "RO_LNK="+s.file, "RO_EXE="+exe, "RO_DIR="+filepath.Dir(exe), "RO_ICON="+icon+",0")
-		if out, err := cmd.CombinedOutput(); err != nil {
-			return made, fmt.Errorf("%s: %v: %s", s.label, err, strings.TrimSpace(string(out)))
+		if err := writeShortcut(s.file, exe, icon); err != nil {
+			return made, fmt.Errorf("%s: %v", s.label, err)
 		}
 		made = append(made, s.label)
 	}
 	return made, nil
+}
+
+var (
+	pInstance     = ole32.NewProc("CoCreateInstance")
+	clsShellLink  = win.GUID{A: 0x00021401, D: [8]byte{0xC0, 0, 0, 0, 0, 0, 0, 0x46}}
+	iidShellLink  = win.GUID{A: 0x000214F9, D: [8]byte{0xC0, 0, 0, 0, 0, 0, 0, 0x46}}
+	iidPersistent = win.GUID{A: 0x0000010B, D: [8]byte{0xC0, 0, 0, 0, 0, 0, 0, 0x46}}
+)
+
+func writeShortcut(file, exe, icon string) error {
+	var link *win.Object
+	r, _, _ := pInstance.Call(uintptr(unsafe.Pointer(&clsShellLink)), 0, 1, uintptr(unsafe.Pointer(&iidShellLink)), uintptr(unsafe.Pointer(&link)))
+	if err := win.Result(r); err != nil {
+		return err
+	}
+	defer link.Release()
+	const setDescription, setFolder, setIcon, setPath, save = 7, 9, 17, 20, 6 // places in IShellLinkW and IPersistFile
+	for _, v := range []struct {
+		n    int
+		text string
+	}{{setPath, exe}, {setFolder, filepath.Dir(exe)}, {setDescription, "RE:Nascido"}, {setIcon, icon}} {
+		t, err := syscall.UTF16PtrFromString(v.text)
+		if err != nil {
+			return err
+		}
+		if err := link.Try(v.n, uintptr(unsafe.Pointer(t)), 0); err != nil { // the 0 is the icon's number; the others ignore it
+			return err
+		}
+	}
+	disk, err := link.Query(&iidPersistent)
+	if err != nil {
+		return err
+	}
+	defer disk.Release()
+	t, err := syscall.UTF16PtrFromString(file)
+	if err != nil {
+		return err
+	}
+	return disk.Try(save, uintptr(unsafe.Pointer(t)), 1)
 }
 
 // LaunchGame starts Re:Verse through Steam, pointed at the server on this PC.

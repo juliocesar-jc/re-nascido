@@ -1,8 +1,8 @@
 // reverse-offline: offline server for Resident Evil Re:Verse.
 //
-//	reverse-offline                       control panel (http://127.0.0.1:5090/), starts/stops the server
+//	reverse-offline                       the launcher window, which starts/stops the server
 //	reverse-offline setup | uninstall     one-click install on Windows (internal/setup)
-//	reverse-offline play                  control panel, and start the server and the game (the desktop shortcut)
+//	reverse-offline play                  the launcher, and start the server and the game
 //	reverse-offline serve [ports...] [--bots N] [--players N] [--fill-wait S] [--root DIR]
 package main
 
@@ -89,8 +89,8 @@ func unpack(root string) {
 
 func usage() {
 	fmt.Fprintln(os.Stderr, `usage:
-  reverse-offline [--port P] [--no-browser]       control panel
-  reverse-offline play [--port P] [--no-browser]  control panel + start the server and the game (Windows)
+  reverse-offline [--port P] [--no-window]        the launcher
+  reverse-offline play [--port P] [--no-window]   the launcher + start the server and the game (Windows)
   reverse-offline setup [--achievements block|allow] [--game DIR]
                                                    one-click install: shortcuts, optional achievement blocker (Windows)
   reverse-offline uninstall [--game DIR]           undo setup
@@ -111,10 +111,6 @@ func listenAddr(a string) string {
 		return ""
 	}
 	return ip.String()
-}
-
-func focusOrOpen(port int) {
-	panel.OpenURL(fmt.Sprintf("http://127.0.0.1:%d/", port))
 }
 
 func main() {
@@ -139,11 +135,11 @@ func main() {
 	} else if len(args) > 0 && args[0] == "panel" {
 		args = args[1:]
 	}
-	port, browser := 5090, true
+	port, window := 5090, true
 	for i := 0; i < len(args); i++ {
 		switch args[i] {
-		case "--no-browser":
-			browser = false
+		case "--no-window":
+			window = false
 		case "--port":
 			if i+1 >= len(args) {
 				usage()
@@ -154,36 +150,32 @@ func main() {
 			usage()
 		}
 	}
+	launcher.LetFront()
 	if autoPlay {
 		if msg, ok := panel.RemotePlay(port); ok {
 			fmt.Println(msg)
-			if browser {
-				focusOrOpen(port)
-			}
+			panel.RemoteFront(port)
 			return
 		}
-	}
-	if !autoPlay && browser && panel.Running(port) {
-		focusOrOpen(port)
+	} else if window && panel.Running(port) {
+		panel.RemoteFront(port)
 		return
 	}
 	exe, _ := os.Executable()
 	root := findRoot()
 	unpack(root)
 	p := &panel.Panel{Root: root, Exe: exe, KeepIn: keepIn(root), AutoPlay: autoPlay}
-	if browser {
-		go func() {
-			if err := p.Serve(port, false); err != nil {
-				fmt.Fprintln(os.Stderr, err)
-				os.Exit(1)
-			}
-		}()
-		launcher.Run(port, "RE:Nascido", 1100, 800, func() { os.Exit(0) })
-	} else {
-		if err := p.Serve(port, false); err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			os.Exit(1)
-		}
+	if !window {
+		p.Prepare()
+		fmt.Fprintln(os.Stderr, p.Serve(port))
+		os.Exit(1)
+	}
+	p.Front = launcher.Focus
+	p.Prepare()
+	go p.Serve(port) // if something else has the port, only "open it twice" stops working
+	if err := launcher.Run(launcher.Host{Do: p.Do, Logo: panel.Logo}); err != nil {
+		launcher.Alert("O RE:Nascido não conseguiu abrir a janela.\n\n" + err.Error())
+		os.Exit(1)
 	}
 }
 
