@@ -6,13 +6,13 @@ $go = "$raiz\ferramentas\go-1.27.5\go\bin\go.exe"
 if (Test-Path $go) { $env:GOROOT = "$raiz\ferramentas\go-1.27.5\go" }
 else { $c = Get-Command go -ErrorAction SilentlyContinue; if (-not $c) { throw 'Falta o compilador Go. Veja "Montar" no README.md.' }; $go = $c.Source }
 $env:GOPATH = "$raiz\ferramentas\gopath"; $env:GOCACHE = "$raiz\ferramentas\gocache"
-$env:GOTOOLCHAIN = 'local'; $env:GOPROXY = 'off'; $env:GOFLAGS = '-mod=readonly -buildvcs=false'
+$env:GOTOOLCHAIN = 'local'; $env:GOPROXY = 'off'; $env:GOFLAGS = '-mod=vendor -buildvcs=false'
 function Passo($nome, $comando) { Write-Host "== $nome" -ForegroundColor Red; & $comando; if ($LASTEXITCODE) { throw "Parou em: $nome" } }
 Push-Location $srv
 try {
   Passo 'Conferindo o código do servidor' { & $go vet ./... }
   Passo 'Testando o servidor' { & $go test -count=1 ./internal/... }
-  Passo 'Compilando o RE-Nascido.exe' { & $go build -trimpath -o RE-Nascido.exe ./cmd/reverse-offline }
+  Passo 'Compilando o RE-Nascido.exe' { & $go build -trimpath -ldflags '-H windowsgui' -o RE-Nascido.exe ./cmd/reverse-offline }
 } finally { Pop-Location }
 Passo 'Montando os instaladores' { & "$inst\codigo\montar.ps1" }
 Passo 'Testando os instaladores' { & "$inst\codigo\teste\testar.ps1" }

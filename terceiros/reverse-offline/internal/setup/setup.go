@@ -268,10 +268,25 @@ var hostOption = regexp.MustCompile(`/Rebe/HjmUriStr:https?://([^\s"\\/]+)`)
 
 const visualMarker = "RE-NASCIDO-visual.txt" // written by our installer (instalador-amigos/codigo/Mod.cs)
 
+// The visual mod itself, for a game folder that was copied ready, without the installer's marker: the size of
+// instalador-amigos/logo.pak.gz unpacked. Update it with the package.
+const (
+	visualPak  = "re_chunk_000.pak.patch_001.pak"
+	visualSize = 21993610
+)
+
+func hasVisual(game string) bool {
+	if exists(filepath.Join(game, visualMarker)) {
+		return true
+	}
+	fi, err := os.Stat(filepath.Join(game, visualPak))
+	return err == nil && fi.Size() == visualSize
+}
+
 func Look(src Source) View {
 	if src.External {
 		game, err := src.Dir()
-		return View{External: true, Game: game, Visual: err == nil && exists(filepath.Join(game, visualMarker))}
+		return View{External: true, Game: game, Visual: err == nil && hasVisual(game)}
 	}
 	return look(steamDir(), steamAccount())
 }
@@ -291,7 +306,7 @@ func look(steam string, account uint32) View {
 		}
 		m := vdfState.FindSubmatch(b)
 		v.Ready = m == nil || string(m[1]) == "4" // 4 = installed, nothing pending
-		v.Visual = exists(filepath.Join(v.Game, visualMarker))
+		v.Visual = hasVisual(v.Game)
 		break
 	}
 	// The account signed in now; with Steam closed, the one used last.
@@ -416,6 +431,11 @@ func copyFile(src, dst string) error {
 
 // ServerArg is the game argument that points it at this server.
 func ServerArg(port int) string { return fmt.Sprintf("/Rebe/HjmUriStr:http://127.0.0.1:%d", port) }
+
+// ServerArgRemote is the game argument that points it at a remote server.
+func ServerArgRemote(host string, port int) string {
+	return fmt.Sprintf("/Rebe/HjmUriStr:http://%s:%d", host, port)
+}
 
 // SaveFile is the game's save of the account signed in to Steam (or of the only account that has one here).
 func SaveFile() (path string, account uint32, err error) {
