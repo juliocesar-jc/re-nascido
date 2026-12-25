@@ -2,12 +2,12 @@
 
 package launcher
 
-func Run(port int, title string, width, height int, onClose func()) {
-	if onClose != nil {
-		onClose()
-	}
-}
+import "errors"
+
+func Run(Host) error { return errors.New("the launcher only exists on Windows; use --no-window") }
 
 func Focus() bool { return false }
 
-func Running() bool { return false }
+func LetFront() {}
+
+func Alert(string) {}

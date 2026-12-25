@@ -12,7 +12,7 @@ Push-Location $srv
 try {
   Passo 'Conferindo o código do servidor' { & $go vet ./... }
   Passo 'Testando o servidor' { & $go test -count=1 ./internal/... }
-  Passo 'Compilando o RE-Nascido.exe' { & $go build -trimpath -o RE-Nascido.exe ./cmd/reverse-offline }
+  Passo 'Compilando o RE-Nascido.exe' { & $go build -trimpath -ldflags '-H windowsgui' -o RE-Nascido.exe ./cmd/reverse-offline }
 } finally { Pop-Location }
 Passo 'Montando os instaladores' { & "$inst\codigo\montar.ps1" }
 Passo 'Testando os instaladores' { & "$inst\codigo\teste\testar.ps1" }
