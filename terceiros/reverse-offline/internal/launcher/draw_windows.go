@@ -52,10 +52,13 @@ const (
 
 	lAlign      = 3
 	lWrap       = 5
+	lSpacing    = 10
 	lMetrics    = 60
 	lCharSpace  = 69
 	needsTarget = 0x8899000C // the graphics card went away; make the target again
 )
+
+const lineHeight, baseline = 1.21, .94 // of the size of the letters
 
 type rectf struct{ L, T, R, B float32 }
 
@@ -106,6 +109,7 @@ type picture struct {
 type canvas struct {
 	hwnd           uintptr
 	d2d, dw        *win.Object
+	own            *win.Object // the fonts inside the program
 	target, brush  *win.Object
 	pxW, pxH       int
 	scale, W, H    float64
@@ -127,11 +131,22 @@ func newCanvas(hwnd uintptr) (*canvas, error) {
 		return nil, err
 	}
 	r, _, _ = dwriteCreate.Call(0, uintptr(unsafe.Pointer(&iidDWrite)), uintptr(unsafe.Pointer(&c.dw)))
-	return c, win.Result(r)
+	if err := win.Result(r); err != nil {
+		return nil, err
+	}
+	if c.loadFonts() != nil {
+		c.own = nil
+	}
+	return c, nil
 }
+
+func utf16(s string) *uint16 { p, _ := syscall.UTF16PtrFromString(s); return p }
 
 // family is the first of the names that this PC has.
 func (c *canvas) family(names ...string) string {
+	if c.has(names[0]) {
+		return names[0]
+	}
 	const getFonts, findFamily = 3, 5
 	var fonts *win.Object
 	if c.dw.Try(getFonts, uintptr(unsafe.Pointer(&fonts)), 0) == nil {
@@ -262,6 +277,17 @@ func (c *canvas) disc(x, y, r float64, k colour) {
 }
 
 func (c *canvas) line(x0, y0, x1, y1 float64, k colour, width float64) {
+	if width <= 1.4 && (x0 == x1 || y0 == y1) { // whole pixels of the screen, so that it is sharp
+		n := max(1, math.Round(width*c.scale))
+		sharp := func(v, d float64) float64 { return (math.Round((v+d)*c.scale-n/2)+n/2)/c.scale - d }
+		if width = n / c.scale; x0 == x1 {
+			x0 = sharp(x0, c.dx)
+			x1 = x0
+		} else {
+			y0 = sharp(y0, c.dy)
+			y1 = y0
+		}
+	}
 	c.target.Call(tDrawLine, win.P(float32(x0+c.dx), float32(y0+c.dy)), win.P(float32(x1+c.dx), float32(y1+c.dy)), c.ink(k), win.F(float32(width)), 0)
 }
 
@@ -328,12 +354,16 @@ func (c *canvas) layout(f face, s string, width float64, align int) *layout {
 	plain.space = 0
 	format := c.formats[plain]
 	if format == nil {
-		family, _ := syscall.UTF16PtrFromString(f.family)
-		locale, _ := syscall.UTF16PtrFromString("pt-br")
-		if c.dw.Try(wCreateFormat, uintptr(unsafe.Pointer(family)), 0, uintptr(f.weight), 0, uintptr(f.stretch), win.F(float32(f.size)),
-			uintptr(unsafe.Pointer(locale)), uintptr(unsafe.Pointer(&format))) != nil {
+		fonts := c.own
+		if !c.has(f.family) {
+			fonts = nil
+		}
+		if c.dw.Try(wCreateFormat, uintptr(unsafe.Pointer(utf16(f.family))), uintptr(unsafe.Pointer(fonts)), uintptr(f.weight), 0, uintptr(f.stretch), win.F(float32(f.size)),
+			uintptr(unsafe.Pointer(utf16("pt-br"))), uintptr(unsafe.Pointer(&format))) != nil {
 			return empty
 		}
+		// every font with the same lines, whatever its own idea of them
+		format.Call(lSpacing, 1, win.F(float32(f.size*lineHeight)), win.F(float32(f.size*baseline)))
 		c.formats[plain] = format
 	}
 	u, err := syscall.UTF16FromString(s)
@@ -378,7 +408,7 @@ func (c *canvas) put(l *layout, x, y float64, k colour) {
 	}
 }
 
-// text writes one line with its middle at y; x is its left, right or centre.
+// text writes one line with the middle of its capitals at y; x is its left, right or centre.
 func (c *canvas) text(f face, s string, x, y float64, k colour, align int) float64 {
 	l := c.layout(f, s, 0, left)
 	switch align {
@@ -387,7 +417,7 @@ func (c *canvas) text(f face, s string, x, y float64, k colour, align int) float
 	case centre:
 		x -= l.w / 2
 	}
-	c.put(l, x, y-l.h/2, k)
+	c.put(l, x, y+f.size*(capital[f.family]/2-baseline), k)
 	return l.w
 }
 

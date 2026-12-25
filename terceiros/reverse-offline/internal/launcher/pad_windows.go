@@ -8,6 +8,14 @@ import (
 
 var pPad = syscall.NewLazyDLL("xinput1_4.dll").NewProc("XInputGetState")
 
+// padState is XINPUT_STATE.
+type padState struct {
+	packet  uint32
+	buttons uint16
+	lt, rt  uint8
+	thumbs  [4]int16
+}
+
 // pad reads an Xbox style controller, only while the launcher is in front.
 type pad struct {
 	next   time.Time // when to look again for a missing controller
@@ -20,12 +28,7 @@ func (p *pad) poll(u *ui) {
 	if now.Before(p.next) {
 		return
 	}
-	var s struct {
-		packet  uint32
-		buttons uint16
-		lt, rt  uint8
-		thumbs  [4]int16
-	}
+	var s padState
 	if pPad.Find() != nil {
 		p.next = now.Add(time.Hour)
 		return
@@ -34,6 +37,11 @@ func (p *pad) poll(u *ui) {
 		p.next, p.held = now.Add(3*time.Second), 0
 		return
 	}
+	p.press(u, s.key(), now)
+}
+
+// key is the launcher key for what is held down.
+func (s *padState) key() int {
 	k, b := 0, s.buttons
 	switch {
 	case b&0x1 != 0 || s.thumbs[1] > 18000:
@@ -54,7 +62,16 @@ func (p *pad) poll(u *ui) {
 		k = keyNext
 	case b&0x4000 != 0:
 		k = keyExtra
+	case s.lt > 100:
+		k = keyPartPrev
+	case s.rt > 100:
+		k = keyPartNext
 	}
+	return k
+}
+
+// press acts once for each press; the directions repeat while held.
+func (p *pad) press(u *ui, k int, now time.Time) {
 	switch {
 	case k == 0:
 		p.held = 0
