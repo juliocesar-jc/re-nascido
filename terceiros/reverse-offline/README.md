@@ -32,7 +32,7 @@ reverse-offline/
 ## Setup on Windows (one click)
 
 Download **`reverse-offline.exe`** from the Releases page - that one file is everything. Double-click it: the
-control panel opens in your browser. In its **Setup** section choose what to do about achievements and press
+launcher opens. In its **Setup** section choose what to do about achievements and press
 **Install**. (With the whole project folder, double-clicking `Install.bat` does the same from a console window.)
 
 The exe keeps a copy of itself, its settings and its logs in `%LOCALAPPDATA%\reverse-offline`, so the download can
@@ -77,7 +77,7 @@ No certificates, hosts-file changes or root are needed for the game itself.
 ```
 ./reverse-offline          # Windows: the Re-Verse Offline shortcut, or double-click reverse-offline.exe
 ```
-The control panel opens at <http://127.0.0.1:5090/>. Press **Start**, launch the game and search for a public
+The launcher opens in its own window (Windows; elsewhere use `serve`). Press **Start**, launch the game and search for a public
 match; the bots fill the lobby immediately. On Windows, **Play** does both: starts the server and launches the game.
 
 | Panel section | What it does |

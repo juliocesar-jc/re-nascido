@@ -57,13 +57,13 @@ func tools(args []string) {
 		defer p.Close()
 		switch {
 		case rest[1] == "magics":
-			p.Magics(os.Stdout)
+			devtools.Magics(p, os.Stdout)
 		case rest[1] == "dump" && len(rest) >= 4:
 			ext := "bin"
 			if len(rest) >= 5 {
 				ext = rest[4]
 			}
-			n, err := p.Dump(rest[2], rest[3], ext)
+			n, err := devtools.Dump(p, rest[2], rest[3], ext)
 			fail(err)
 			fmt.Println("extracted", n)
 		default:
