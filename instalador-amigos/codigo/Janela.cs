@@ -17,7 +17,7 @@ using System.Windows.Forms;
 [assembly: AssemblyProduct("RE:NASCIDO")]
 [assembly: AssemblyDescription("Mod de fã para Resident Evil Re:Verse. Sem ligação com a Capcom.")]
 [assembly: AssemblyCompany("Projeto de fã RE:NASCIDO")]
-[assembly: AssemblyVersion("8.0.0.0")]
+[assembly: AssemblyVersion("1.0.0.0")]
 
 // Campo de texto que aceita colar o convite inteiro: ele fica só com o IP.
 class CampoIp : TextBox
