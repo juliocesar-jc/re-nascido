@@ -116,6 +116,19 @@ type Panel struct {
 
 const noHost = "O host não respondeu. Veja se o seu Radmin está ligado, se o host já abriu o servidor e se o seu IP está na lista dele."
 
+// hostAnswers asks a friend's server for its state. A connection alone proves nothing: the server accepts it and then
+// hangs up on whoever is not on the list.
+func hostAnswers(base string) bool {
+	c := http.Client{Timeout: 4 * time.Second, Transport: &http.Transport{DisableKeepAlives: true}} // straight, without a proxy
+	r, err := c.Get(base + httpapi.StatePath)
+	if err != nil {
+		return false
+	}
+	defer r.Body.Close()
+	var v struct{ App string }
+	return r.StatusCode == http.StatusOK && json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&v) == nil && v.App == "RE-NASCIDO"
+}
+
 func (p *Panel) path(n string) string { return filepath.Join(p.Root, n) }
 
 func (p *Panel) r() paths.Root { return paths.Root(p.Root) }
@@ -735,11 +748,9 @@ func (p *Panel) Do(act string, body map[string]any) map[string]any {
 		if !src.External || src.Exe == "" {
 			return map[string]any{"error": "Escolha a pasta do jogo antes de conectar."}
 		}
-		// Without this the game would open and stay at "connecting" for ever.
-		if c, err := net.DialTimeout("tcp", net.JoinHostPort(hostIP, strconv.Itoa(port)), 4*time.Second); err != nil {
+		// Without this the game would open only to fail at its own connection screen.
+		if !hostAnswers("http://" + net.JoinHostPort(hostIP, strconv.Itoa(port))) {
 			return map[string]any{"error": noHost}
-		} else {
-			c.Close()
 		}
 		if err := src.LaunchRemote(hostIP, port); err != nil {
 			return map[string]any{"error": "O jogo não abriu: " + err.Error()}
