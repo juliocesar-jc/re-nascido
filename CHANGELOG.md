@@ -32,6 +32,9 @@
 - A senha da sala aparecia sem a letra do final, que o jogo exige.
 - Quando o jogo de alguém desistia de esperar em um PC lento, o servidor tratava como ataque e derrubava a conexão.
 - Quem esperava os amigos na Partida Padrão por mais de 2 minutos ficava preso em "Procurando adversários" até reabrir o jogo. Agora a busca continua enquanto a pessoa estiver conectada.
+- Em um PC lento, a partida com bots podia nunca começar: o jogo repetia um pacote antes de ver a resposta, os bots respondiam de novo com outro número, e o jogo passava a ignorar os bots.
+- O launcher podia fechar sozinho depois de muito uso do F8 e dos avisos.
+- Com o jogo já aberto, "Abrir o jogo" parecia não fazer nada. Agora traz o jogo para a frente.
 - Uma das dicas de carregamento cobria o texto "Mudar Dica".
 - "Procurar atualização" culpava a internet quando a página do projeto não estava pública.
 - "Testar tudo" acusava um problema na porta do servidor que não existia.

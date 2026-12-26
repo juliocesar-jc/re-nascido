@@ -565,6 +565,7 @@ func (p *Panel) play(s Settings) string {
 // launch opens the game unless it is open, and ends a "server is up" message with what happened.
 func (p *Panel) launch(port int) string {
 	if tracker.GameRunning() {
+		overlay.ShowGame()
 		return ", e o jogo já está aberto."
 	}
 	note := p.refill()
