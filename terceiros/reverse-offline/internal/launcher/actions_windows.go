@@ -150,12 +150,15 @@ func (u *ui) test() {
 	})
 }
 
-// explain runs the test by itself when the game did not open, and shows only what is wrong.
+// explain runs the test by itself when the game did not open or closed at once, and shows only what is wrong.
 func (u *ui) explain() {
 	if u.box != nil || u.busy || u.edit != "" || u.leave > 0 {
 		return
 	}
-	hint := "dt_failed_steam"
+	what, hint := "st_not_opened", "dt_failed_steam"
+	if u.st.Launching == "closed" {
+		what = "st_closed"
+	}
 	if u.st.Setup.External {
 		hint = "dt_failed_ext"
 	}
@@ -169,10 +172,10 @@ func (u *ui) explain() {
 			}
 		}
 		if len(lines) == 0 {
-			u.tell(u.tr("st_not_opened") + "\n\n" + u.tr(hint))
+			u.tell(u.tr(what) + "\n\n" + u.tr(hint))
 			return
 		}
-		u.read(u.tr("st_not_opened"), append(lines, readLine{text: u.tr(hint)}))
+		u.read(u.tr(what), append(lines, readLine{text: u.tr(hint)}))
 	})
 }
 

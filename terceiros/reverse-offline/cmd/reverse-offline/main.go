@@ -189,8 +189,9 @@ func main() {
 	p.Front, p.Quit = launcher.Focus, launcher.Quit
 	p.Prepare()
 	go p.Serve(port) // if something else has the port, only "open it twice" stops working
-	if err := launcher.Run(launcher.Host{Do: p.Do, Logo: panel.Logo}); err != nil {
-		spoken = p.Language()
+	err := launcher.Run(launcher.Host{Do: p.Do, Logo: panel.Logo})
+	spoken = p.Language()
+	if err != nil {
 		launcher.Alert(say("O RE:NASCIDO não conseguiu abrir a janela.") + "\n\n" + err.Error())
 		os.Exit(1)
 	}

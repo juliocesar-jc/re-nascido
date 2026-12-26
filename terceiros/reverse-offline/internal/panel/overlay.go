@@ -87,22 +87,41 @@ func needsRestart(used, now Settings) bool {
 // launchWait is how long the game gets to open before the panel says something is wrong.
 const launchWait = 90 * time.Second
 
+// A game that closes this soon after opening did not close because the player wanted to. crashSure is how long it
+// has to be gone, in case it only opened itself again.
+const (
+	crashSoon = 30 * time.Second
+	crashSure = 5 * time.Second
+)
+
 // follow notes whether the game really opened after it was asked to.
 func (p *Panel) follow() {
 	p.mu.Lock()
-	p.launched = time.Now()
+	p.launched, p.up, p.upLast = time.Now(), time.Time{}, time.Time{}
 	p.mu.Unlock()
 }
 
-// launching is "" (nothing to say), "opening" or "failed", for the launcher.
+// launching is "" (nothing to say), "opening", "failed" or "closed" (it opened and closed at once), for the launcher.
 func (p *Panel) launching(game bool, now time.Time) string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	switch {
 	case p.launched.IsZero():
 		return ""
-	case game || now.Sub(p.launched) > 10*time.Minute:
+	case now.Sub(p.launched) > 10*time.Minute:
 		p.launched = time.Time{}
+		return ""
+	case game:
+		if p.up.IsZero() {
+			p.up = now
+		}
+		if p.upLast = now; now.Sub(p.up) >= crashSoon {
+			p.launched = time.Time{}
+		}
+		return ""
+	case !p.up.IsZero() && now.Sub(p.upLast) >= crashSure:
+		return "closed"
+	case !p.up.IsZero():
 		return ""
 	case now.Sub(p.launched) < launchWait:
 		return "opening"
