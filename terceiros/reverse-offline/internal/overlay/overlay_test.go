@@ -24,7 +24,8 @@ func TestLines(t *testing.T) {
 		{State{Server: true, Match: m}, m, "back bots stage minutes stop panel"},
 		{State{Server: true, Match: m}, Match{Bots: 4}, "back bots stage minutes restart stop panel"},
 		{State{Server: true, Recorded: true, Match: m}, Match{Bots: 4}, "back stop panel"},
-		{State{Server: true, Online: true, IP: "26.9.9.9", Match: m}, m, "back copy stop panel"},
+		{State{Server: true, Online: true, Match: m}, m, "back stop panel"},
+		{State{Server: true, Online: true, Match: m, Requests: []Request{{"a1", "Ana"}}}, m, "accept a1 refuse a1 back stop panel"},
 		{State{Server: true, Online: true, Room: "0042", Match: m}, m, "back copy stop panel"},
 	} {
 		if got := ids(lines(c.s, c.m)); got != c.want {
@@ -79,7 +80,12 @@ func TestNews(t *testing.T) {
 	}
 	room := g("menu")
 	room.Room = "0042"
-	if got := say(g("menu"), room); got != "Código da sala: 0042. F8 para copiar" || say(room, room) != "" {
+	if got := say(g("menu"), room); got != "Senha da sala: 0042. F8 para copiar" || say(room, room) != "" {
+		t.Error(got)
+	}
+	asks := g("menu")
+	asks.Requests = []Request{{"a1", "Ana"}}
+	if got := say(g("menu"), asks); got != "Ana quer entrar. F8 para aceitar" || say(asks, asks) != "" {
 		t.Error(got)
 	}
 	if say(room, closed) != "" {
@@ -93,16 +99,7 @@ func TestNews(t *testing.T) {
 }
 
 func TestInvite(t *testing.T) {
-	s := State{Online: true, IP: "26.9.9.9"}
-	if invite(s) != "26.9.9.9" {
-		t.Error(invite(s))
-	}
-	s.Room = "0042"
-	if got := invite(s); !strings.Contains(got, "0042") || !strings.Contains(got, "26.9.9.9") {
+	if got := invite(State{Room: "0042"}); !strings.Contains(got, "0042") {
 		t.Error(got)
-	}
-	s.Online = false // only on this PC: the address would not help anyone
-	if strings.Contains(invite(s), "26.") {
-		t.Error(invite(s))
 	}
 }

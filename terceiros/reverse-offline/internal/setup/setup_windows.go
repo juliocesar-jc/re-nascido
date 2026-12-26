@@ -173,11 +173,11 @@ func writeShortcut(file, exe, icon string) error {
 	return disk.Try(save, uintptr(unsafe.Pointer(t)), 1)
 }
 
-// LaunchGame starts Re:Verse through Steam, pointed at the server on this PC.
-func LaunchGame(port int) error {
+// launchSteam starts Re:Verse through Steam, pointed at a server.
+func launchSteam(server string) error {
 	steam := steamDir()
 	if steam == "" {
 		return errors.New("a Steam não foi encontrada neste PC")
 	}
-	return exec.Command(filepath.Join(steam, "steam.exe"), "-applaunch", AppID, ServerArg(port)).Start()
+	return exec.Command(filepath.Join(steam, "steam.exe"), "-applaunch", AppID, server).Start()
 }

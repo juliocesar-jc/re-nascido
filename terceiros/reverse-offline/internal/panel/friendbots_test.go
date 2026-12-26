@@ -8,15 +8,11 @@ import (
 
 func TestFriendBots(t *testing.T) {
 	for _, c := range []struct {
-		on                  bool
-		mode                string
-		bots, friends, want int
-	}{
-		{false, "host", 5, 1, 0}, {true, "host", 5, 1, 4}, {true, "host", 5, 2, 3}, {true, "host", 2, 2, 2},
-		{true, "host", 5, 5, 0}, {true, "joiner", 1, 1, 0},
-	} {
-		s := Settings{FriendBots: c.on, Mode: c.mode, Bots: c.bots, Friends: make([]Friend, c.friends)}
-		if got := friendBots(s); got != c.want {
+		on         bool
+		mode       string
+		bots, want int
+	}{{false, "host", 5, 0}, {true, "host", 5, 4}, {true, "host", 2, 2}, {true, "joiner", 1, 0}} {
+		if got := friendBots(Settings{FriendBots: c.on, Mode: c.mode, Bots: c.bots}); got != c.want {
 			t.Errorf("%+v: %d", c, got)
 		}
 	}

@@ -1,16 +1,15 @@
 package panel
 
 import (
-	"encoding/binary"
 	"fmt"
-	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"syscall"
-	"time"
 	"unsafe"
+
+	"reverse-offline/internal/door"
 )
 
 // The firewall is read from the registry, with no program started. It is changed by this same program, run as
@@ -19,7 +18,6 @@ import (
 var (
 	shellExecute = syscall.NewLazyDLL("shell32.dll").NewProc("ShellExecuteW")
 	regEnumValue = syscall.NewLazyDLL("advapi32.dll").NewProc("RegEnumValueW")
-	tcpTable     = syscall.NewLazyDLL("iphlpapi.dll").NewProc("GetExtendedTcpTable")
 )
 
 const (
@@ -28,7 +26,13 @@ const (
 	fwPolicy = `SOFTWARE\Policies\Microsoft\WindowsFirewall`
 )
 
-var fwNames = []string{fwPrefix + "bloqueia o resto (TCP)", fwPrefix + "bloqueia o resto (UDP)", fwPrefix + "amigos (UDP)", fwPrefix + "amigos (TCP)"}
+var (
+	fwNames = []string{fwPrefix + "amigos (TCP)", fwPrefix + "amigos (UDP)"}
+	fwOld   = []string{fwPrefix + "bloqueia o resto (TCP)", fwPrefix + "bloqueia o resto (UDP)"} // of earlier versions
+)
+
+// fwFrom is who the rules let through: local networks and the ranges VPNs use, never the open internet.
+const fwFrom = "LocalSubnet,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10,25.0.0.0/8,26.0.0.0/8"
 
 // elevate runs this program as administrator; the person answers Windows' prompt. Every argument is a plain word.
 func elevate(exe, args string) error {
@@ -48,15 +52,13 @@ func elevate(exe, args string) error {
 	return nil
 }
 
-func openFirewall(exe, own string, tcp int, friends []Friend) error {
-	args := fmt.Sprintf("firewall open %s %d", own, tcp)
-	for _, f := range friends {
-		args += " " + f.IP
-	}
-	return elevate(exe, args)
+// allowFirewall lets local networks and VPNs reach this program. The rules stay until the program is removed, so
+// Windows asks once; who may use the server is the server's own business.
+func allowFirewall(exe string, tcp int) error {
+	return elevate(exe, fmt.Sprintf("firewall allow %d", tcp))
 }
 
-// clearFirewall removes rules left behind when the PC was switched off during a match.
+// clearFirewall takes every rule of ours away.
 func clearFirewall(exe string) error { return elevate(exe, "firewall clear") }
 
 func netsh(args ...string) error {
@@ -66,82 +68,35 @@ func netsh(args ...string) error {
 }
 
 func clearRules() {
-	for _, n := range fwNames {
+	for _, n := range append(fwOld, fwNames...) {
 		netsh("delete", "rule", "name="+n) // fails when there is none
 	}
 }
 
-// FirewallHelper is the administrator side: "clear", or "open <own> <port> <friend>...", which adds the temporary
-// rules, waits while the server is up and takes them away. It returns the exit code.
+// FirewallHelper is the administrator side: "clear", or "allow <port>", which adds the rules. It returns the exit code.
 func FirewallHelper(args []string) int {
 	exe, err := os.Executable()
 	if err != nil || len(args) == 0 {
 		return 1
 	}
-	clearRules()
-	// The rules Windows makes from its "allow access?" prompt cover every port and origin, so ours replace them.
-	netsh("delete", "rule", "name=all", "dir=in", "program="+exe)
-	if args[0] == "clear" {
-		return 0
-	}
-	own, tcp, friends, err := firewallArgs(args[1:])
-	if args[0] != "open" || err != nil {
+	tcp, err := firewallArgs(args)
+	if err != nil {
 		return 1
 	}
-	defer clearRules()
-	var ips []string
-	for _, f := range friends {
-		ips = append(ips, f.IP)
+	clearRules()
+	// The rules Windows makes from its "allow access?" prompt cover every port and origin, or block the program.
+	netsh("delete", "rule", "name=all", "dir=in", "program="+exe)
+	if tcp == 0 {
+		return 0
 	}
-	rest := func(p int) string { return fmt.Sprintf("localport=1-%d,%d-65535", p-1, p+1) }
-	add := func(name string, more ...string) error {
-		return netsh(append([]string{"add", "rule", "name=" + name, "dir=in", "profile=any", "localip=" + own}, more...)...)
-	}
-	allow := func(name, proto string, port int) error {
-		return add(name, "action=allow", "program="+exe, "remoteip="+strings.Join(ips, ","), "protocol="+proto, fmt.Sprintf("localport=%d", port))
-	}
-	for _, step := range []func() error{
-		func() error { return add(fwNames[0], "action=block", "protocol=TCP", rest(tcp)) },
-		func() error { return add(fwNames[1], "action=block", "protocol=UDP", rest(udpPort)) },
-		func() error { return allow(fwNames[2], "UDP", udpPort) },
-		func() error { return allow(fwNames[3], "TCP", tcp) },
-	} {
-		if step() != nil {
+	for i, x := range [][2]string{{"TCP", fmt.Sprintf("%d,%d", tcp, door.Port)}, {"UDP", fmt.Sprintf("%d,%d", udpPort, door.Port)}} {
+		if netsh("add", "rule", "name="+fwNames[i], "dir=in", "action=allow", "profile=any", "program="+exe, "remoteip="+fwFrom,
+			"protocol="+x[0], "localport="+x[1]) != nil {
+			clearRules()
 			return 1
 		}
 	}
-	limit := time.Now().Add(12 * time.Hour)
-	for gone, wait := 0, 20; gone < wait && time.Now().Before(limit); {
-		time.Sleep(2 * time.Second)
-		if listening(own, tcp) {
-			gone, wait = 0, 5
-		} else {
-			gone++
-		}
-	}
 	return 0
-}
-
-// listening: some program on this PC has ip:port open.
-func listening(ip string, port int) bool {
-	size := uint32(64 << 10)
-	for try := 0; try < 3; try++ {
-		buf := make([]byte, size)
-		const ipv4, listeners = 2, 0
-		r, _, _ := tcpTable.Call(uintptr(unsafe.Pointer(&buf[0])), uintptr(unsafe.Pointer(&size)), 0, ipv4, listeners, 0)
-		if r != 0 {
-			continue // too small: size now has what it needs
-		}
-		n := int(binary.LittleEndian.Uint32(buf))
-		for i := 0; i < n; i++ { // state, local address, local port, ...: six numbers a row
-			row := buf[4+i*24:]
-			if net.IP(row[4:8]).String() == ip && int(binary.BigEndian.Uint16(row[8:])) == port {
-				return true
-			}
-		}
-		return false
-	}
-	return false
 }
 
 func openKey(path string) (k syscall.Handle, ok bool) {
@@ -171,7 +126,7 @@ func rules(f func(id, text string)) bool {
 	}
 }
 
-// firewallRules counts our temporary rules that exist right now; -1 = unknown.
+// firewallRules counts our rules that exist right now; -1 = unknown.
 func firewallRules() int {
 	n := 0
 	if !rules(func(_, text string) {
@@ -184,21 +139,31 @@ func firewallRules() int {
 	return n
 }
 
-// firewallReady: our four rules are there, for these friends.
-func firewallReady(friends []Friend) bool {
-	n, all := 0, ""
-	rules(func(_, text string) {
-		if strings.Contains(text, "|Name="+fwPrefix) {
-			n++
-			all += text
+// firewallReady: our rules are there for this program and port, and nothing blocks it.
+func firewallReady(exe string, tcp int) bool {
+	var all []string
+	rules(func(_, text string) { all = append(all, text) })
+	return rulesReady(all, exe, tcp)
+}
+
+func rulesReady(all []string, exe string, tcp int) bool {
+	app := "|app=" + strings.ToLower(exe) + "|"
+	found := map[string]bool{}
+	for _, text := range all {
+		t := strings.ToLower(text)
+		if !strings.Contains(t, app) || !strings.Contains(t, "|active=true|") || !strings.Contains(t, "|dir=in|") {
+			continue
 		}
-	})
-	for _, f := range friends {
-		if !strings.Contains(all, "RA4="+f.IP) {
+		if strings.Contains(t, "|action=block|") {
 			return false
 		}
+		for i, port := range []int{tcp, udpPort} {
+			if strings.Contains(text, "|Name="+fwNames[i]+"|") && strings.Contains(t, fmt.Sprintf("|lport=%d|", port)) && strings.Contains(t, fmt.Sprintf("|lport=%d|", door.Port)) {
+				found[fwNames[i]] = true
+			}
+		}
 	}
-	return n == len(fwNames)
+	return len(found) == len(fwNames)
 }
 
 // wideRules counts the rules Windows made for exe from its own prompt; -1 = unknown.

@@ -18,62 +18,62 @@ var (
 	gdi32    = syscall.NewLazyDLL("gdi32.dll")
 	kernel32 = syscall.NewLazyDLL("kernel32.dll")
 
-	pRegisterClass   = user32.NewProc("RegisterClassExW")
-	pCreateWindow    = user32.NewProc("CreateWindowExW")
-	pDefWindowProc   = user32.NewProc("DefWindowProcW")
-	pGetMessage      = user32.NewProc("GetMessageW")
-	pTranslate       = user32.NewProc("TranslateMessage")
-	pDispatch        = user32.NewProc("DispatchMessageW")
-	pPostMessage     = user32.NewProc("PostMessageW")
-	pSetTimer        = user32.NewProc("SetTimer")
-	pKillTimer       = user32.NewProc("KillTimer")
-	pShowWindow      = user32.NewProc("ShowWindow")
-	pSetWindowPos    = user32.NewProc("SetWindowPos")
-	pInvalidate      = user32.NewProc("InvalidateRect")
-	pBeginPaint      = user32.NewProc("BeginPaint")
-	pEndPaint        = user32.NewProc("EndPaint")
-	pLayered         = user32.NewProc("SetLayeredWindowAttributes")
-	pRegisterHotKey  = user32.NewProc("RegisterHotKey")
-	pUnregister      = user32.NewProc("UnregisterHotKey")
-	pSetWindowsHookEx   = user32.NewProc("SetWindowsHookExW")
+	pRegisterClass       = user32.NewProc("RegisterClassExW")
+	pCreateWindow        = user32.NewProc("CreateWindowExW")
+	pDefWindowProc       = user32.NewProc("DefWindowProcW")
+	pGetMessage          = user32.NewProc("GetMessageW")
+	pTranslate           = user32.NewProc("TranslateMessage")
+	pDispatch            = user32.NewProc("DispatchMessageW")
+	pPostMessage         = user32.NewProc("PostMessageW")
+	pSetTimer            = user32.NewProc("SetTimer")
+	pKillTimer           = user32.NewProc("KillTimer")
+	pShowWindow          = user32.NewProc("ShowWindow")
+	pSetWindowPos        = user32.NewProc("SetWindowPos")
+	pInvalidate          = user32.NewProc("InvalidateRect")
+	pBeginPaint          = user32.NewProc("BeginPaint")
+	pEndPaint            = user32.NewProc("EndPaint")
+	pLayered             = user32.NewProc("SetLayeredWindowAttributes")
+	pRegisterHotKey      = user32.NewProc("RegisterHotKey")
+	pUnregister          = user32.NewProc("UnregisterHotKey")
+	pSetWindowsHookEx    = user32.NewProc("SetWindowsHookExW")
 	pUnhookWindowsHookEx = user32.NewProc("UnhookWindowsHookEx")
-	pCallNextHookEx     = user32.NewProc("CallNextHookEx")
-	pGetCurrentThreadId = kernel32.NewProc("GetCurrentThreadId")
-	pGetForeground   = user32.NewProc("GetForegroundWindow")
-	pSetForeground   = user32.NewProc("SetForegroundWindow")
-	pIsWindow        = user32.NewProc("IsWindow")
-	pMonitorFrom     = user32.NewProc("MonitorFromWindow")
-	pMonitorInfo     = user32.NewProc("GetMonitorInfoW")
-	pDpiForWindow    = user32.NewProc("GetDpiForWindow")
-	pThreadDpi       = user32.NewProc("SetThreadDpiAwarenessContext")
-	pLoadCursor      = user32.NewProc("LoadCursorW")
-	pClipCursor      = user32.NewProc("ClipCursor")
-	pFillRect        = user32.NewProc("FillRect")
-	pDrawText        = user32.NewProc("DrawTextW")
-	pOpenClipboard   = user32.NewProc("OpenClipboard")
-	pEmptyClipboard  = user32.NewProc("EmptyClipboard")
-	pSetClipboard    = user32.NewProc("SetClipboardData")
-	pCloseClipboard  = user32.NewProc("CloseClipboard")
-	pCreateDC        = gdi32.NewProc("CreateCompatibleDC")
-	pCreateBitmap    = gdi32.NewProc("CreateCompatibleBitmap")
-	pSelect          = gdi32.NewProc("SelectObject")
-	pDeleteObject    = gdi32.NewProc("DeleteObject")
-	pDeleteDC        = gdi32.NewProc("DeleteDC")
-	pBitBlt          = gdi32.NewProc("BitBlt")
-	pBrush           = gdi32.NewProc("CreateSolidBrush")
-	pFont            = gdi32.NewProc("CreateFontW")
-	pTextColor       = gdi32.NewProc("SetTextColor")
-	pBkMode          = gdi32.NewProc("SetBkMode")
-	pSetDIBits       = gdi32.NewProc("SetDIBitsToDevice")
-	pGetModuleHandle = kernel32.NewProc("GetModuleHandleW")
-	pGlobalAlloc     = kernel32.NewProc("GlobalAlloc")
-	pGlobalLock      = kernel32.NewProc("GlobalLock")
-	pGlobalUnlock    = kernel32.NewProc("GlobalUnlock")
-	pGlobalFree      = kernel32.NewProc("GlobalFree")
-	pMoveMemory      = kernel32.NewProc("RtlMoveMemory")
-	pEnumWindows     = user32.NewProc("EnumWindows")
-	pGetWindowThread = user32.NewProc("GetWindowThreadProcessId")
-	pIsWindowVisible = user32.NewProc("IsWindowVisible")
+	pCallNextHookEx      = user32.NewProc("CallNextHookEx")
+	pGetCurrentThreadId  = kernel32.NewProc("GetCurrentThreadId")
+	pGetForeground       = user32.NewProc("GetForegroundWindow")
+	pSetForeground       = user32.NewProc("SetForegroundWindow")
+	pIsWindow            = user32.NewProc("IsWindow")
+	pMonitorFrom         = user32.NewProc("MonitorFromWindow")
+	pMonitorInfo         = user32.NewProc("GetMonitorInfoW")
+	pDpiForWindow        = user32.NewProc("GetDpiForWindow")
+	pThreadDpi           = user32.NewProc("SetThreadDpiAwarenessContext")
+	pLoadCursor          = user32.NewProc("LoadCursorW")
+	pClipCursor          = user32.NewProc("ClipCursor")
+	pFillRect            = user32.NewProc("FillRect")
+	pDrawText            = user32.NewProc("DrawTextW")
+	pOpenClipboard       = user32.NewProc("OpenClipboard")
+	pEmptyClipboard      = user32.NewProc("EmptyClipboard")
+	pSetClipboard        = user32.NewProc("SetClipboardData")
+	pCloseClipboard      = user32.NewProc("CloseClipboard")
+	pCreateDC            = gdi32.NewProc("CreateCompatibleDC")
+	pCreateBitmap        = gdi32.NewProc("CreateCompatibleBitmap")
+	pSelect              = gdi32.NewProc("SelectObject")
+	pDeleteObject        = gdi32.NewProc("DeleteObject")
+	pDeleteDC            = gdi32.NewProc("DeleteDC")
+	pBitBlt              = gdi32.NewProc("BitBlt")
+	pBrush               = gdi32.NewProc("CreateSolidBrush")
+	pFont                = gdi32.NewProc("CreateFontW")
+	pTextColor           = gdi32.NewProc("SetTextColor")
+	pBkMode              = gdi32.NewProc("SetBkMode")
+	pSetDIBits           = gdi32.NewProc("SetDIBitsToDevice")
+	pGetModuleHandle     = kernel32.NewProc("GetModuleHandleW")
+	pGlobalAlloc         = kernel32.NewProc("GlobalAlloc")
+	pGlobalLock          = kernel32.NewProc("GlobalLock")
+	pGlobalUnlock        = kernel32.NewProc("GlobalUnlock")
+	pGlobalFree          = kernel32.NewProc("GlobalFree")
+	pMoveMemory          = kernel32.NewProc("RtlMoveMemory")
+	pEnumWindows         = user32.NewProc("EnumWindows")
+	pGetWindowThread     = user32.NewProc("GetWindowThreadProcessId")
+	pIsWindowVisible     = user32.NewProc("IsWindowVisible")
 )
 
 const (
@@ -89,8 +89,8 @@ const (
 	wmState       = 0x8001 // the state was looked at again
 	wmShow        = 0x8002 // the panel asked to show the overlay
 
-	hotKeyID    = 1
-	noticeTimer = 1
+	hotKeyID     = 1
+	noticeTimer  = 1
 	whKeyboardLL = 13 // WH_KEYBOARD_LL
 	wmKeyDownLL  = 0x0100
 	wmSysKeyDown = 0x0104
@@ -306,10 +306,25 @@ func llKeyboardProc(code int32, wParam, lParam uintptr) uintptr {
 				pPostMessage.Call(o.main, wmHotKey, 0, 0)
 				return 1
 			}
+		} else if o.shown && panelKey(vk) {
+			// Windows may refuse to give us the keyboard while the game is loading: take these keys from here
+			if fg, _, _ := pGetForeground.Call(); fg != o.main && fg == o.findGameWindow() {
+				pPostMessage.Call(o.main, wmKeyDown, uintptr(vk), 0)
+				return 1
+			}
 		}
 	}
 	r, _, _ := pCallNextHookEx.Call(0, uintptr(code), wParam, lParam)
 	return r
+}
+
+// panelKey tells whether keyDown does something with this key.
+func panelKey(vk uint32) bool {
+	switch vk {
+	case 0x09, 0x0D, 0x1B, 0x20, 0x25, 0x26, 0x27, 0x28:
+		return true
+	}
+	return false
 }
 
 func mainProc(h, msg, w, l uintptr) uintptr {
@@ -838,7 +853,7 @@ func (o *Overlay) drawMain(dc uintptr, w, h int32) {
 	text(dc, key+" fecha", rect{o.px(260), o.px(24), right, o.px(24) + o.px(50)}, fontText, 13*k, cMute, alignRight)
 	title, sub := headline(s)
 	color := uintptr(cInk)
-	if s.Server {
+	if s.Server || s.Host != "" {
 		color = cGood
 	}
 	text(dc, title, rect{o.px(margin), o.px(90), right, o.px(130)}, fontCond, 34*k, color, alignLeft)

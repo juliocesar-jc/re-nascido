@@ -3,8 +3,10 @@ package panel
 import (
 	"bytes"
 	"encoding/json"
+	"strings"
 	"time"
 
+	"reverse-offline/internal/door"
 	"reverse-offline/internal/lobby"
 	"reverse-offline/internal/overlay"
 	"reverse-offline/internal/tracker"
@@ -28,13 +30,19 @@ func (p *Panel) overlayState() overlay.State {
 	st := overlay.State{Server: p.running(), Online: p.onlineIP() != "", Game: tracker.GameRunning(), Recorded: s.Mode == "joiner",
 		Room: room.Code, RoomPlayers: room.Players, Key: s.OverlayKey, Quiet: s.OverlayQuiet,
 		Match: overlay.Match{Bots: s.Bots, Stage: s.Stage, Minutes: s.MatchMin}}
-	_, st.IP = radminAdapter()
 	if st.Online {
 		for _, g := range p.guests() {
 			name, _ := g["name"].(string)
 			state, _ := g["state"].(string)
 			st.Guests = append(st.Guests, overlay.Guest{Name: name, State: state})
 		}
+		for _, a := range p.requests() {
+			st.Requests = append(st.Requests, overlay.Request{ID: a.ID, Name: a.Name})
+		}
+	}
+	if j := p.joined(); j["state"] == door.Open {
+		st.Host, _ = j["name"].(string)
+		st.Room, _ = j["room"].(string)
 	}
 	return st
 }
@@ -42,7 +50,11 @@ func (p *Panel) overlayState() overlay.State {
 // overlayDo runs an action the way the launcher does: same checks, one at a time.
 func (p *Panel) overlayDo(action string, m overlay.Match) string {
 	body := map[string]any{}
+	if what, id, ok := strings.Cut(action, " "); ok && (what == "accept" || what == "refuse") {
+		action, body = "reply", map[string]any{"id": id, "yes": what == "accept"}
+	}
 	switch action {
+	case "reply":
 	case "panel":
 		if p.Front != nil {
 			p.Front()
@@ -65,6 +77,7 @@ func (p *Panel) overlayDo(action string, m overlay.Match) string {
 func needsRestart(used, now Settings) bool {
 	for _, s := range []*Settings{&used, &now} {
 		s.OverlayKey, s.OverlayQuiet, s.Source, s.GameExe, s.Lang = "", false, "", "", ""
+		s.Friends, s.Prepared = nil, false
 	}
 	a, _ := json.Marshal(used)
 	b, _ := json.Marshal(now)

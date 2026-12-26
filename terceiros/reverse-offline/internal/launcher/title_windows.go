@@ -2,10 +2,9 @@ package launcher
 
 import (
 	"math"
+	"strconv"
 	"strings"
 	"time"
-
-	"reverse-offline/internal/art"
 )
 
 type item struct {
@@ -15,31 +14,15 @@ type item struct {
 }
 
 func (u *ui) items() []item {
-	if u.menu == "play" {
-		dim := u.known && u.st.Setup.Game == ""
-		l := []item{{"btn_play_bots", "ds_bots", dim, u.playBots}, {"btn_play_friends", "ds_friends", dim, u.playFriends},
-			{"mn_join", "ds_join", false, func() { u.open("guest", 0) }}}
-		switch {
-		case u.st.Online:
-			return append(l, item{"btn_close_friends", "ds_stop", false, u.stopServer})
-		case u.st.Server:
-			return append(l, item{"btn_stop", "ds_stop", false, u.stopServer})
-		}
-		return append(l, item{"btn_start", "ds_start", false, func() { u.do("start", u.set.body(), "", nil) }})
+	dim := u.known && u.st.Setup.Game == ""
+	l := []item{{"btn_play_bots", "ds_bots", dim, u.playBots},
+		{"mn_host", "ds_host", dim, func() { u.enter("host", "open") }},
+		{"mn_join", "ds_join", dim, func() { u.enter("join", "") }}}
+	if u.st.Server && !u.st.Online {
+		l = append(l, item{"btn_stop", "ds_stop", false, u.stopServer})
 	}
-	return []item{{"tab_play", "ds_play", false, func() { u.toMenu("play") }},
-		{"tab_plr", "ds_players", false, func() { u.open("options", tabPlayers) }},
-		{"mn_bots", "ds_mbots", false, func() { u.open("options", tabBots) }},
-		{"tab_set", "ds_options", false, func() { u.open("options", tabMatch) }},
-		{"mn_quit", "ds_quit", false, u.askQuit}}
-}
-
-func (u *ui) toMenu(m string) {
-	u.menu, u.menuAt, u.selAt = m, u.t, u.t
-	if m == "play" {
-		u.sel[m] = 0
-	}
-	u.setScene(map[string]string{"main": art.Heroes, "play": art.Street}[m])
+	return append(l, item{"tab_set", "ds_options", false, func() { u.open("options", tabMatch) }},
+		item{"mn_quit", "ds_quit", false, u.askQuit})
 }
 
 // open goes to a page of settings.
@@ -49,7 +32,7 @@ func (u *ui) open(page string, tab int) {
 
 func (u *ui) titleKey(k int) {
 	l := u.items()
-	n := min(u.sel[u.menu], len(l)-1)
+	n := min(u.sel[""], len(l)-1)
 	switch k {
 	case keyUp:
 		n = (n + len(l) - 1) % len(l)
@@ -61,16 +44,12 @@ func (u *ui) titleKey(k int) {
 		}
 		return
 	case keyBack:
-		if u.menu != "main" {
-			u.toMenu("main")
-		} else {
-			u.askQuit()
-		}
+		u.askQuit()
 		return
 	default:
 		return
 	}
-	u.sel[u.menu], u.selAt = n, u.t
+	u.sel[""], u.selAt = n, u.t
 }
 
 func (u *ui) drawTitle() {
@@ -88,7 +67,7 @@ func (u *ui) drawTitle() {
 	}
 
 	l := u.items()
-	sel := min(u.sel[u.menu], len(l)-1)
+	sel := min(u.sel[""], len(l)-1)
 	in := ease((u.t - u.menuAt) / .28)
 	y := top + 168.3
 	c.dx = -16 * (1 - in)
@@ -117,11 +96,11 @@ func (u *ui) drawTitle() {
 		}
 		r := box(x-20, y-15.4, 330, 30.8)
 		u.touch(hit{r: r, pointer: pointHand, hover: func() {
-			if u.sel[u.menu] != i {
-				u.sel[u.menu], u.selAt = i, u.t
+			if u.sel[""] != i {
+				u.sel[""], u.selAt = i, u.t
 			}
 		}, click: func() {
-			u.sel[u.menu] = i
+			u.sel[""] = i
 			u.titleKey(keyOK)
 		}})
 		y += 30.8
@@ -130,9 +109,6 @@ func (u *ui) drawTitle() {
 
 	c.text(u.font("sans", 17.6, false), u.tr(l[sel].desc), x, c.H-44, grey(.80).alpha(ease((u.t-u.selAt)/.25)), left)
 	p := []prompt{{keyOK, u.tr("pr_ok")}}
-	if u.menu != "main" {
-		p = append(p, prompt{keyBack, u.tr("pr_back")})
-	}
 	if u.st.Server && u.st.RestartNeeded {
 		p = append(p, prompt{keyExtra, u.tr("btn_restart")})
 	}
@@ -143,6 +119,8 @@ func (u *ui) drawTitle() {
 	u.drawNotice(c.W-56, c.H-20, right)
 	u.drawStatus()
 }
+
+var amber = colour{.93, .76, .32, 1}
 
 // state is the title and the explanation of how things are.
 func (u *ui) state() (title, detail string, k colour, beat float64) {
@@ -157,7 +135,7 @@ func (u *ui) state() (title, detail string, k colour, beat float64) {
 		}
 		return u.tr(steam)
 	}
-	off, on, amber, red := grey(.5), colour{.45, .86, .55, 1}, colour{.93, .76, .32, 1}, colour{.86, .2, .2, 1}
+	off, on, red := grey(.5), colour{.45, .86, .55, 1}, colour{.86, .2, .2, 1}
 	switch {
 	case !u.known:
 		return u.tr("st_loading"), "", off, 0
@@ -181,6 +159,8 @@ func (u *ui) state() (title, detail string, k colour, beat float64) {
 		return u.tr("st_srv_on"), u.tr("dt_open_friends") + " " + u.tr("dt_need_game"), on, .9
 	case st.Server:
 		return u.tr("st_srv_on"), u.tr("dt_need_game") + " " + u.tr("dt_bots", bots), on, .9
+	case st.Joined.State == "open":
+		return u.tr("st_joined"), u.tr("dt_joined", st.Joined.Name), on, 1.2
 	case st.Game:
 		return u.tr("st_srv_off"), u.tr("dt_game_open"), amber, 0
 	}
@@ -201,7 +181,23 @@ func (u *ui) drawStatus() {
 	c.text(f, strings.ToUpper(title), edge, 152, grey(.97), right)
 	y := 166 + c.para(u.font("sans", 15, false), detail, edge-290, 168, 290, grey(.7), right) + 14
 
-	if room := u.st.Room; room != "" {
+	if n := len(u.st.Requests); n > 0 {
+		s := u.tr("wants_in", u.st.Requests[0].Name)
+		if n > 1 {
+			s = u.tr("want_in", strconv.Itoa(n))
+		}
+		f := u.font("sans", 15, true)
+		w := c.width(f, s)
+		c.disc(edge-w-12, y+9, 3, amber.alpha(.45+.55*math.Abs(math.Sin(u.t*2.4))))
+		c.text(f, s, edge, y+8, amber, right)
+		u.touch(hit{r: box(edge-w-24, y-6, w+24, 28), pointer: pointHand, click: func() { u.enter("host", "ask"+u.st.Requests[0].ID) }})
+		y += 36
+	}
+	room := u.st.Room
+	if room == "" {
+		room = u.st.Joined.Room
+	}
+	if room != "" {
 		c.text(u.font("tech", 12, false), strings.ToUpper(u.tr("h_room_code")), edge, y+8, grey(.6), right)
 		big := u.font("worn", 32, true)
 		w := c.width(big, room)

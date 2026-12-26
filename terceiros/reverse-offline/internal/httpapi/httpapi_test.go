@@ -207,7 +207,7 @@ func TestState(t *testing.T) {
 	if len(made.GameSessions) != 1 || len(made.GameSessions[0].Keyword) != 4 {
 		t.Fatalf("%+v", made)
 	}
-	if got := ask("GET", StatePath, ""); !strings.Contains(got, `"sala":"`+made.GameSessions[0].Keyword+`"`) || !strings.Contains(got, `"na_sala":1`) {
+	if got := ask("GET", StatePath, ""); !strings.Contains(got, `"sala":"`+lobby.Shown(made.GameSessions[0].Keyword)+`"`) || !strings.Contains(got, `"na_sala":1`) {
 		t.Fatal(got)
 	}
 	id := made.GameSessions[0].SessionID

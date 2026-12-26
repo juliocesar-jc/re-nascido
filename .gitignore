@@ -15,6 +15,8 @@ logs/
 players.json
 bot_script.json
 panel_settings.json
+amigos.json
+chave.txt
 presence.json
 trail.jsonl
 aviso.txt
