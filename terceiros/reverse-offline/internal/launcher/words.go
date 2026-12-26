@@ -272,6 +272,8 @@ var words = map[string][3]string{
 	"st_loading":           {"Carregando", "Loading", "Cargando"},
 	"st_not_found":         {"Jogo não encontrado", "Game not found", "Juego no encontrado"},
 	"st_not_opened":        {"O jogo ainda não abriu", "Game hasn't opened yet", "El juego aún no abrió"},
+	"st_to_prepare":        {"Falta preparar o jogo", "Game setup not finished", "Falta preparar el juego"},
+	"st_closed":            {"O jogo fechou logo depois de abrir", "Game closed right after opening", "El juego se cerró justo al abrirse"},
 	"st_opening":           {"Abrindo o jogo", "Opening game", "Abriendo el juego"},
 	"st_ready":             {"Pronto para jogar", "Ready to play", "Listo para jugar"},
 	"st_srv_off":           {"Servidor desligado", "Server off", "Servidor apagado"},

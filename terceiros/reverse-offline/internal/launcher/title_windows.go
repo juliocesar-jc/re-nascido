@@ -139,6 +139,10 @@ func (u *ui) state() (title, detail string, k colour, beat float64) {
 	switch {
 	case !u.known:
 		return u.tr("st_loading"), "", off, 0
+	case su.Game == "" && st.Finding:
+		return u.tr("finding"), u.tr("ds_finding"), amber, 1.5
+	case su.Game != "" && !st.Prepared:
+		return u.tr("st_to_prepare"), "", amber, 0
 	case su.Game == "":
 		d := u.backend(su.GameError)
 		if d == "" {
@@ -149,6 +153,8 @@ func (u *ui) state() (title, detail string, k colour, beat float64) {
 		return u.tr("st_opening"), pick("dt_opening_ext", "dt_opening_steam"), amber, 1.5
 	case st.Launching == "failed":
 		return u.tr("st_not_opened"), pick("dt_failed_ext", "dt_failed_steam"), red, .7
+	case st.Launching == "closed":
+		return u.tr("st_closed"), pick("dt_failed_ext", "dt_failed_steam"), red, .7
 	case st.Server && st.InMatch:
 		return u.tr("st_in_match"), u.count(st.Seen, "dt_player_1", "dt_players"), on, 1.9
 	case st.Server && st.Game && st.Online:
