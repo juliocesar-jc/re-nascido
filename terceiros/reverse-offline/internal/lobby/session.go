@@ -123,7 +123,7 @@ func (l *Lobby) byKeyword(keyword string) *Session {
 
 // Room is the private lobby people can join by its code right now.
 type Room struct {
-	Code    string // "" = none is open
+	Code    string // as the game shows it, with the letter; "" = none is open
 	Players int
 }
 
@@ -134,10 +134,25 @@ func (l *Lobby) Room() Room {
 	all := l.sessionList()
 	for i := len(all) - 1; i >= 0; i-- {
 		if s := all[i]; s.private() && !s.JoinDisabled && len(s.Players) < s.Capacity {
-			return Room{s.Keyword, len(s.Players)}
+			return Room{Shown(s.Keyword), len(s.Players)}
 		}
 	}
 	return Room{}
+}
+
+// Shown is a keyword as people see and type it in the game: with a check letter at the end, which the game works out
+// by itself and never sends (via.network.utility.CheckDigit).
+func Shown(keyword string) string {
+	const letters = "ACEFGHJKLNPQRTUWXY"
+	n := 14
+	for i, c := range []byte(keyword) {
+		if i%2 == 0 {
+			n += 3 * int(c)
+		} else {
+			n += int(c)
+		}
+	}
+	return keyword + letters[n%len(letters):][:1]
 }
 
 // sessionEvent notifies recipients (by default every seat holder) of a change to s.

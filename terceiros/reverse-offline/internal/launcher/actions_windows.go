@@ -1,9 +1,7 @@
 package launcher
 
 import (
-	"fmt"
 	"os/exec"
-	"strings"
 )
 
 // The buttons that do something. The rules (when to ask, what comes first) are here; the work is in internal/panel.
@@ -52,16 +50,12 @@ func (u *ui) playBots() {
 	}
 }
 
+// playFriends opens the server to the network, and the game with it.
 func (u *ui) playFriends() {
 	switch {
 	case u.noGame():
 	case u.st.Online:
 		u.do("play", u.set.body(), "", nil)
-	case len(u.set.Friends) == 0:
-		u.box = &dialog{text: u.tr("add_ip_first"), labels: []string{u.tr("bt_open_players"), u.tr("pr_back")},
-			acts: []func(){func() { u.open("options", tabPlayers) }, nil}, since: u.t}
-	case u.st.Radmin == "":
-		u.tell(u.tr("radmin_no_vpn"))
 	default:
 		u.sure("confirm_online", func() {
 			body := u.set.body()
@@ -69,6 +63,19 @@ func (u *ui) playFriends() {
 			u.do("online", body, u.tr("fw_wait"), nil)
 		})
 	}
+}
+
+func (u *ui) reply(q request, yes bool) {
+	u.do("reply", map[string]any{"id": q.ID, "yes": yes}, "", func(r map[string]any) {
+		if u.answer(r) && yes {
+			u.note(u.tr("accepted", q.Name))
+		}
+	})
+}
+
+// forget takes someone out of the list: the next time, they have to ask again.
+func (u *ui) forget(id, name string) {
+	u.ask(u.tr("confirm_forget", name), func() { u.do("forget", map[string]any{"id": id, "name": name}, "", nil) })
 }
 
 func (u *ui) stopServer() {
@@ -90,15 +97,6 @@ func (u *ui) restart() {
 	u.sure("confirm_restart", func() { u.do("restart", u.set.body(), "", nil) })
 }
 
-func (u *ui) join() {
-	ip := radminIP(u.hostIP)
-	if ip == "" {
-		u.tell(u.tr("guest_no_ip"))
-		return
-	}
-	u.do("join", map[string]any{"host_ip": ip, "port": 5080}, u.tr("guest_connecting"), nil)
-}
-
 func (u *ui) source(external, pick bool) {
 	which := "steam"
 	if external {
@@ -117,32 +115,7 @@ func (u *ui) copy(s string) {
 	}
 }
 
-func (u *ui) address() string {
-	ip := u.st.Radmin
-	if p := u.st.Settings.Port; ip != "" && p != 0 && p != 5080 {
-		ip = fmt.Sprintf("%s:%d", ip, p)
-	}
-	return ip
-}
-
-func (u *ui) steamOption() string {
-	if u.st.Radmin == "" {
-		return ""
-	}
-	return fmt.Sprintf("/Rebe/HjmUriStr:http://%s:%d", u.st.Radmin, max(u.st.Settings.Port, 1))
-}
-
-func (u *ui) invite() string {
-	return strings.Join([]string{u.tr("inv_1"), "", u.tr("inv_2"), u.tr("inv_3"), u.tr("inv_4"), "", u.address(), "", u.tr("inv_5"), "", u.tr("inv_6")}, "\r\n")
-}
-
-func (u *ui) copyRoom() {
-	s := u.tr("inv_room", u.st.Room)
-	if a := u.address(); u.st.Online && a != "" {
-		s += u.tr("inv_room_ip", a)
-	}
-	u.copy(s)
-}
+func (u *ui) copyRoom() { u.copy(u.tr("inv_room", u.st.Room)) }
 
 func (u *ui) test() {
 	u.do("check", nil, u.tr("wait"), func(r map[string]any) {
@@ -242,3 +215,29 @@ func (u *ui) clearFirewall() {
 func (u *ui) steamInstall() {
 	exec.Command("rundll32", "url.dll,FileProtocolHandler", "steam://install/1236300").Start()
 }
+
+// update leaves as soon as the new version is open: it waits for this one to close.
+func (u *ui) update() { u.do("update", nil, u.tr("updating"), u.done) }
+
+func (u *ui) done(r map[string]any) {
+	if u.answer(r) {
+		u.w.quit = true
+	}
+}
+
+func (u *ui) checkUpdate() {
+	u.do("checkupdate", nil, "", func(r map[string]any) {
+		if !u.answer(r) {
+			return
+		}
+		if u.offered = false; u.st.Update == "" {
+			u.tell(u.tr("up_to_date"))
+			return
+		}
+		u.offer()
+	})
+}
+
+func (u *ui) remove() { u.do("remove", nil, u.tr("fw_wait"), u.done) }
+
+func (u *ui) look(on bool) { u.do("visual", map[string]any{"on": on}, u.tr("preparing"), nil) }

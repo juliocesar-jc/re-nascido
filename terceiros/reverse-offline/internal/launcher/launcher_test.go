@@ -41,7 +41,7 @@ func TestTranslate(t *testing.T) {
 		"Servidor não ligou: a porta 5080 ou a UDP 5070 está em uso por outro programa": "The server did not start: port 5080 or UDP 5070 is in use by another program",
 		"Servidor desligado.": "Server stopped.",
 		"Jogo":                "Game",
-		"2 na lista.":         "2 on the list.",
+		"Feche o jogo antes.": "Close the game first.",
 	} {
 		if got := translate("en", in); got != want {
 			t.Errorf("%q", got)
@@ -52,12 +52,12 @@ func TestTranslate(t *testing.T) {
 	}
 }
 
-func TestRadminIP(t *testing.T) {
+func TestAddress(t *testing.T) {
 	for in, want := range map[string]string{
-		"26.1.2.3": "26.1.2.3", " 26.20.30.40\r\n": "26.20.30.40", "Bora jogar!\n\n26.5.6.7\n\n4. O programa": "26.5.6.7",
-		"192.168.0.1": "", "126.1.2.3": "", "26.1.2": "", "26.1.2.300": "", "": "",
+		"26.1.2.3": "26.1.2.3", " 26.20.30.40\r\n": "26.20.30.40", "Entra aqui: 100.64.0.7:5090, valeu": "100.64.0.7:5090",
+		"192.168.0.1": "192.168.0.1", "26.1.2": "", "26.1.2.300": "", "": "",
 	} {
-		if got := radminIP(in); got != want {
+		if got := address(in); got != want {
 			t.Errorf("%q: %q, want %q", in, got, want)
 		}
 	}

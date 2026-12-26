@@ -7,7 +7,7 @@ import (
 	"unsafe"
 )
 
-// installerExe is the game program chosen in our installer (instalador-amigos/codigo/Mod.cs), "" = Steam.
+// installerExe is the game program chosen in the installer of versions up to 1.0.0 RC, "" = Steam.
 func installerExe() string {
 	return regString(syscall.HKEY_CURRENT_USER, `Software\RE-NASCIDO`, "JogoExterno")
 }
