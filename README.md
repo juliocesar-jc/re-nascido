@@ -12,7 +12,7 @@ Com amigos pelo Radmin VPN ou sozinho contra bots.
 ![C#](https://img.shields.io/badge/C%23-instaladores-1a1a1a?style=for-the-badge)
 ![Idiomas](https://img.shields.io/badge/idiomas-PT%20%7C%20EN%20%7C%20ES-c8102e?style=for-the-badge)
 
-[O que é](#o-que-é) · [Como jogar](#como-jogar) · [O launcher](#o-launcher) · [Dentro do jogo](#dentro-do-jogo-f8) · [Problemas](#algo-não-funciona) · [Segurança](#segurança) · [Tecnologias](#tecnologias) · [Montar](#montar)
+[Trailer](#trailer) · [O que é](#o-que-é) · [Como jogar](#como-jogar) · [O launcher](#o-launcher) · [Dentro do jogo](#dentro-do-jogo-f8) · [Problemas](#algo-não-funciona) · [Segurança](#segurança) · [Tecnologias](#tecnologias) · [Montar](#montar)
 
 </div>
 
@@ -22,6 +22,17 @@ Com amigos pelo Radmin VPN ou sozinho contra bots.
 
 <div align="center">
 <img src="docs/midia/launcher.gif" alt="O launcher em uso: menu principal, menu Jogar e a tela de bots" width="800">
+</div>
+
+## Trailer
+
+<div align="center">
+
+| Trailer | Versão com outra música |
+|:---:|:---:|
+| [![Assistir ao trailer no YouTube](docs/midia/trailer.jpg)](https://youtu.be/77dyty4q0oo) | [![Assistir à versão com outra música no YouTube](docs/midia/trailer-2.jpg)](https://youtu.be/BIhXDr3Pnh0) |
+
+<em>Clique para assistir no YouTube</em>
 </div>
 
 ## O que é
