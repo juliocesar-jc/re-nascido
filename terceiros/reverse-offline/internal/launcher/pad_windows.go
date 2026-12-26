@@ -62,10 +62,6 @@ func (s *padState) key() int {
 		k = keyNext
 	case b&0x4000 != 0:
 		k = keyExtra
-	case s.lt > 100:
-		k = keyPartPrev
-	case s.rt > 100:
-		k = keyPartNext
 	}
 	return k
 }

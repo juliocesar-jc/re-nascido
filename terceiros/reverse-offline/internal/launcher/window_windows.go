@@ -175,7 +175,7 @@ func Notice(text string) { showBox(text, 0x40) }
 
 func showBox(text string, style uintptr) uintptr {
 	const inFront = 0x10000 | 0x1000 // or it may open behind the window the player is in
-	r, _, _ := pMessageBox.Call(0, uintptr(unsafe.Pointer(wide(text))), uintptr(unsafe.Pointer(wide("RE:Nascido"))), style|inFront)
+	r, _, _ := pMessageBox.Call(0, uintptr(unsafe.Pointer(wide(text))), uintptr(unsafe.Pointer(wide("RE:NASCIDO"))), style|inFront)
 	return r
 }
 
@@ -210,7 +210,7 @@ func Run(h Host) error {
 	}
 	pRegister.Call(uintptr(unsafe.Pointer(&cls)))
 	const anywhere = 0x80000000
-	w.hwnd, _, _ = pCreate.Call(0, uintptr(unsafe.Pointer(cls.Name)), uintptr(unsafe.Pointer(wide("RE:Nascido"))), styleWindow, anywhere, anywhere, 1280, 720, 0, 0, inst, 0)
+	w.hwnd, _, _ = pCreate.Call(0, uintptr(unsafe.Pointer(cls.Name)), uintptr(unsafe.Pointer(wide("RE:NASCIDO"))), styleWindow, anywhere, anywhere, 1280, 720, 0, 0, inst, 0)
 	if w.hwnd == 0 {
 		return errors.New("Windows did not make the window")
 	}

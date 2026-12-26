@@ -10,7 +10,7 @@ import (
 
 // Presence is where one player is right now, for the panel's friends list.
 type Presence struct {
-	State string `json:"state"` // menu, room, match, silent (nothing heard lately), left, dropped (while in a room)
+	State string `json:"state"` // menu, queue (looking for a match), room, match, silent (nothing heard lately), left, dropped (while in a room)
 	Since int64  `json:"since"` // unix time the state began
 }
 
@@ -36,6 +36,9 @@ func (l *Lobby) updatePresence(t time.Time) bool {
 		} else if t.Sub(l.heard[a]) > silentAfter {
 			state = "silent"
 		} else {
+			if t := l.activeTicket(a); t != nil && t.State == ticketQueued {
+				state = "queue"
+			}
 			for _, s := range l.sessionList() {
 				if s.Players[a] == nil {
 					continue

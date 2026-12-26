@@ -3,7 +3,6 @@ package lobby
 import (
 	"fmt"
 	"testing"
-	"time"
 )
 
 func seatedBots(s *Session) (n int) {
@@ -56,28 +55,97 @@ func TestFriendBots(t *testing.T) {
 	}
 }
 
-// A public match while friends are invited brings the people together, without bots.
-func TestFriendBotsPublic(t *testing.T) {
-	const friend = "player-26-1-2-3"
-	h := newHarness(t, 2, 4)
-	defer h.l.Close()
-	h.l.Guests = 1
-	for _, a := range []string{HostAccount, friend} {
-		h.connect(a)
-		if _, err := h.l.Handle(a, "POST", ticketPath, nil, func(string) string { return "" }, ticketBody(a, "eu")); err != nil {
-			t.Fatal(err)
+// A public match while friends are invited brings together everyone who is around, with no password, and bots take
+// the seats left when this PC's player is in it.
+func TestFriendsPublic(t *testing.T) {
+	const ana, beto = "player-26-1-2-3", "player-26-1-2-4"
+	for name, c := range map[string]struct {
+		guests, bots int
+		open         []string // with the game open
+		gone         []string // who closed it before
+		search       []string
+		people, seat int // in the match; 0 = it must wait
+		quiet        int // seconds since the last one began to search
+	}{
+		"two":                      {1, 0, []string{HostAccount, ana}, nil, []string{ana, HostAccount}, 2, 2, 0},
+		"with bots":                {1, 4, []string{HostAccount, ana}, nil, []string{ana, HostAccount}, 2, 6, 0},
+		"three and some bots":      {2, 2, []string{HostAccount, ana, beto}, nil, []string{ana, HostAccount, beto}, 3, 5, 0},
+		"one is not looking yet":   {2, 0, []string{HostAccount, ana, beto}, nil, []string{ana, HostAccount}, 0, 0, 0},
+		"one has not opened yet":   {2, 0, []string{HostAccount, ana}, nil, []string{ana, HostAccount}, 0, 0, 0},
+		"one closed the game":      {2, 0, []string{HostAccount, ana, beto}, []string{beto}, []string{ana, HostAccount}, 2, 2, 0},
+		"alone":                    {1, 4, []string{HostAccount}, nil, []string{HostAccount}, 0, 0, 0},
+		"friends without the host": {2, 4, []string{ana, beto, HostAccount}, []string{HostAccount}, []string{ana, beto}, 2, 2, 0},
+		"one is still opening it":  {2, 0, []string{HostAccount, ana}, nil, []string{ana, HostAccount}, 0, 0, 40},
+		"one never opened it":      {2, 0, []string{HostAccount, ana}, nil, []string{ana, HostAccount}, 2, 2, 61},
+		"one stays in the menu":    {2, 4, []string{HostAccount, ana, beto}, nil, []string{ana, HostAccount}, 2, 6, 61},
+		"alone for long":           {1, 4, []string{HostAccount}, nil, []string{HostAccount}, 0, 0, 600},
+	} {
+		h := newHarness(t, 2, c.bots)
+		h.l.SetGuests(c.guests)
+		h.l.FillWait = 15
+		for _, a := range c.open {
+			h.connect(a)
+			h.l.Seen(a)
 		}
-	}
-	for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
 		h.l.mu.Lock()
-		for _, s := range h.l.sessions {
-			if len(s.Reserved) != 2 || seatedBots(s) != 0 {
-				t.Errorf("matched %v", s.Reserved)
-			}
-			h.l.mu.Unlock()
-			return
+		for _, a := range c.gone {
+			delete(h.l.conns, a)
 		}
 		h.l.mu.Unlock()
+		for _, a := range c.search {
+			if _, err := h.l.Handle(a, "POST", ticketPath, nil, func(string) string { return "" }, ticketBody(a, "eu")); err != nil {
+				t.Fatal(name, err)
+			}
+		}
+		h.l.mu.Lock()
+		for k := range h.l.queueChanged {
+			h.l.queueChanged[k] -= float64(c.quiet)
+		}
+		h.l.mu.Unlock()
+		h.l.tick()
+		h.l.mu.Lock()
+		if n := len(h.l.sessions); (n == 1) != (c.people > 0) {
+			t.Errorf("%s: %d matches", name, n)
+		}
+		for _, s := range h.l.sessions {
+			if people := len(s.Reserved) - seatedBots(s); people != c.people || len(s.Reserved) != c.seat || s.Capacity != c.seat {
+				t.Errorf("%s: %v", name, s.Reserved)
+			}
+			if s.reservedHas(HostAccount) && s.Representative != HostAccount {
+				t.Errorf("%s: runs on %s", name, s.Representative)
+			}
+		}
+		h.l.mu.Unlock()
+		h.l.Close()
 	}
-	t.Error("never matched")
+}
+
+// The host may search long before the friend's game is open: the search must still be there.
+func TestFriendsSearchLasts(t *testing.T) {
+	for guests, want := range map[int]int{0: 0, 1: 1} {
+		h := newHarness(t, 2, 0)
+		h.l.SetGuests(guests)
+		h.connect(HostAccount)
+		if _, err := h.l.Handle(HostAccount, "POST", ticketPath, nil, func(string) string { return "" }, ticketBody(HostAccount, "eu")); err != nil {
+			t.Fatal(err)
+		}
+		h.l.mu.Lock()
+		for _, tk := range h.l.tickets {
+			tk.Expires -= 10 * 60 // ten minutes later
+		}
+		h.l.mu.Unlock()
+		h.l.tick()
+		h.l.mu.Lock()
+		n := 0
+		for _, tk := range h.l.tickets {
+			if tk.State == ticketQueued {
+				n++
+			}
+		}
+		h.l.mu.Unlock()
+		if n != want {
+			t.Errorf("%d friends: %d searches left, want %d", guests, n, want)
+		}
+		h.l.Close()
+	}
 }

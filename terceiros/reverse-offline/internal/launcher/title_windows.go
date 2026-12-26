@@ -15,19 +15,19 @@ type item struct {
 
 func (u *ui) items() []item {
 	dim := u.known && u.st.Setup.Game == ""
-	l := []item{{"btn_play_bots", "ds_bots", dim, u.playBots},
+	l := []item{{"btn_play_bots", "ds_bots", dim, func() { u.enter("bots", "play") }},
 		{"mn_host", "ds_host", dim, func() { u.enter("host", "open") }},
 		{"mn_join", "ds_join", dim, func() { u.enter("join", "") }}}
 	if u.st.Server && !u.st.Online {
 		l = append(l, item{"btn_stop", "ds_stop", false, u.stopServer})
 	}
-	return append(l, item{"tab_set", "ds_options", false, func() { u.open("options", tabMatch) }},
+	return append(l, item{"tab_set", "ds_options", false, func() { u.openFrom("", tabGame) }},
 		item{"mn_quit", "ds_quit", false, u.askQuit})
 }
 
-// open goes to a page of settings.
-func (u *ui) open(page string, tab int) {
-	u.goTo(func() { u.page, u.tab, u.tabAt, u.scroll, u.reveal = page, tab, u.t, 0, true })
+// openFrom goes to a tab of Options. "Back" there returns to the page given ("" = the title).
+func (u *ui) openFrom(page string, tab int) {
+	u.goTo(func() { u.page, u.behind, u.tab, u.tabAt, u.scroll, u.reveal = "options", page, tab, u.t, 0, true })
 }
 
 func (u *ui) titleKey(k int) {
@@ -152,7 +152,7 @@ func (u *ui) state() (title, detail string, k colour, beat float64) {
 	case st.Server && st.InMatch:
 		return u.tr("st_in_match"), u.count(st.Seen, "dt_player_1", "dt_players"), on, 1.9
 	case st.Server && st.Game && st.Online:
-		return u.tr("st_all_on"), u.tr("dt_create_room"), on, 1.2
+		return u.tr("st_all_on"), u.tr("dt_find_all"), on, 1.2
 	case st.Server && st.Game:
 		return u.tr("st_all_on"), u.tr("dt_find_match") + " " + u.tr("dt_bots", bots), on, 1.2
 	case st.Server && st.Online:
@@ -225,7 +225,7 @@ func (u *ui) drawStatus() {
 }
 
 func (u *ui) where(g guest) (string, bool) {
-	k := map[string]string{"menu": "onde_menu", "room": "onde_room", "match": "onde_match", "silent": "onde_silent", "left": "onde_left", "dropped": "onde_dropped"}[g.State]
+	k := map[string]string{"menu": "onde_menu", "room": "onde_room", "match": "onde_match", "queue": "onde_queue", "silent": "onde_silent", "left": "onde_left", "dropped": "onde_dropped"}[g.State]
 	if k == "" {
 		k = "onde_none"
 	}
@@ -233,7 +233,7 @@ func (u *ui) where(g guest) (string, bool) {
 	if g.Since > 0 {
 		s += ", " + time.Unix(int64(g.Since), 0).Format("15:04")
 	}
-	return s, g.State == "menu" || g.State == "room" || g.State == "match"
+	return s, g.State == "menu" || g.State == "queue" || g.State == "room" || g.State == "match"
 }
 
 // pulse is one heartbeat, as an electrocardiogram draws it. t goes from 0 to 1.

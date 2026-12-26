@@ -25,8 +25,6 @@ const (
 	keyNext
 	keyExtra
 	keyCopy
-	keyPartPrev
-	keyPartNext
 )
 
 const (
@@ -90,7 +88,7 @@ type ui struct {
 	selAt  float64 // when another item was chosen
 	tab    int
 	tabAt  float64
-	part   int // the second row of tabs
+	behind string // the page Options was opened from
 	scroll float64
 	reveal bool // scroll to the chosen row
 	box    *dialog
@@ -170,7 +168,7 @@ func (u *ui) watch() {
 }
 
 func (u *ui) take(st status) {
-	was := u.st.Joined
+	was, launching := u.st.Joined, u.st.Launching
 	u.st = st
 	if u.saveAt == 0 && !u.saving && u.edit == "" {
 		u.set = st.Settings
@@ -181,6 +179,9 @@ func (u *ui) take(st status) {
 	u.known = true
 	u.follow(was)
 	u.offer()
+	if launching == "opening" && st.Launching == "failed" {
+		u.explain()
+	}
 	if u.set.Lang != "" {
 		u.lang = u.set.Lang
 	}
@@ -315,9 +316,9 @@ func (u *ui) askQuit() {
 	}
 	switch {
 	case u.busy:
-	case u.st.Online && len(u.st.Guests) > 0:
+	case u.st.Online && anyoneHere(u.st.Guests):
 		u.ask(u.tr("confirm_quit_friends"), leave)
-	case u.st.Server:
+	case u.st.Server && u.st.Game:
 		u.ask(u.tr("confirm_quit"), leave)
 	default:
 		leave()
@@ -333,7 +334,7 @@ func (u *ui) keyDown(vk int, ctrl bool) {
 		return
 	}
 	k := map[int]int{0x26: keyUp, 0x28: keyDown, 0x25: keyLeft, 0x27: keyRight, 0x0D: keyOK, 0x20: keyOK, 0x1B: keyBack, 0x08: keyBack,
-		'Q': keyPrev, 0x21: keyPrev, 'E': keyNext, 0x22: keyNext, 'W': keyUp, 'S': keyDown, 'A': keyLeft, 'D': keyRight, 'R': keyExtra, 'C': keyCopy, '1': keyPartPrev, '3': keyPartNext}[vk]
+		'Q': keyPrev, 0x21: keyPrev, 'E': keyNext, 0x22: keyNext, 'W': keyUp, 'S': keyDown, 'A': keyLeft, 'D': keyRight, 'R': keyExtra, 'C': keyCopy}[vk]
 	if k != 0 {
 		u.key(k)
 	}
@@ -687,7 +688,7 @@ type prompt struct {
 // keyName is what is written on the key: of the keyboard, or of the controller when it is being used.
 func (u *ui) keyName(k int) string {
 	n := map[int][2]string{keyOK: {"Enter", "A"}, keyBack: {"Esc", "B"}, keyPrev: {"Q", "LB"}, keyNext: {"E", "RB"}, keyExtra: {"R", "X"},
-		keyCopy: {"C", ""}, keyPartPrev: {"1", "LT"}, keyPartNext: {"3", "RT"}}[k]
+		keyCopy: {"C", ""}}[k]
 	if u.usingPad && n[1] != "" {
 		return n[1]
 	}
@@ -718,7 +719,7 @@ func (u *ui) cap(k int, x, y float64) float64 {
 		return w
 	}
 	r, steel := box(x, y-keyHeight/2, w, keyHeight), colour{.67, .70, .737, 1}
-	if k == keyPrev || k == keyNext || k == keyPartPrev || k == keyPartNext {
+	if k == keyPrev || k == keyNext {
 		steel = colour{.80, .82, .84, 1}
 	}
 	if u.usingPad {

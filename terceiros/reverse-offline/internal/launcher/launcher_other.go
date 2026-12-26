@@ -14,3 +14,7 @@ func Alert(string) {}
 
 // Notice does nothing here.
 func Notice(string) {}
+
+func systemLanguage() string { return "pt" }
+
+func Quit() {}

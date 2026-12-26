@@ -76,6 +76,9 @@ func (p *Panel) visual(game string, on bool) error {
 // lookForUpdate asks GitHub for a newer version and remembers it.
 func (p *Panel) lookForUpdate() error {
 	r, err := update.Latest(context.Background(), update.Version)
+	if errors.Is(err, update.ErrNotPublic) {
+		return errors.New("A página do projeto ainda não está aberta ao público, então não há versão para comparar")
+	}
 	if err != nil {
 		return errors.New("Não consegui consultar a página do projeto. Veja a sua internet e tente de novo")
 	}
@@ -126,7 +129,7 @@ func (p *Panel) close() {
 	p.stop()
 }
 
-// remove takes RE:Nascido out of the PC. The part that asks for permission comes first: without it nothing changes.
+// remove takes RE:NASCIDO out of the PC. The part that asks for permission comes first: without it nothing changes.
 // The program's own folder is emptied after it closes (see cmd/reverse-offline).
 func (p *Panel) remove() error {
 	if tracker.GameRunning() {
