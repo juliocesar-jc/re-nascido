@@ -63,3 +63,15 @@ func TestPatience(t *testing.T) {
 		t.Fatal("kept a player who is gone")
 	}
 }
+
+// A slow game that gives up before registering is not an attacker; anything else before registering is.
+func TestGiveUpBeforeRegistering(t *testing.T) {
+	w := newWireSession(nil, &Peer{Account: "a", Alloc: &Allocation{}}, func([]byte) {})
+	w.srv = &Server{}
+	if err := w.application(app{fam: 1, op: 2, qual: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if w.application(app{fam: 4, op: 1, qual: 0x10}) == nil {
+		t.Fatal("took data from someone who never registered")
+	}
+}

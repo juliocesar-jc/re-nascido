@@ -129,6 +129,7 @@ func createShortcuts(exe, icon string) ([]string, error) {
 		if err := writeShortcut(s.file, exe, icon); err != nil {
 			return made, fmt.Errorf("%s: %v", s.label, err)
 		}
+		os.Rename(s.file, s.file) // Windows kept the capitals of the older shortcut, "RE-Nascido"
 		made = append(made, s.label)
 	}
 	return made, nil
@@ -152,7 +153,7 @@ func writeShortcut(file, exe, icon string) error {
 	for _, v := range []struct {
 		n    int
 		text string
-	}{{setPath, exe}, {setFolder, filepath.Dir(exe)}, {setDescription, "RE:Nascido"}, {setIcon, icon}} {
+	}{{setPath, exe}, {setFolder, filepath.Dir(exe)}, {setDescription, "RE:NASCIDO"}, {setIcon, icon}} {
 		t, err := syscall.UTF16PtrFromString(v.text)
 		if err != nil {
 			return err

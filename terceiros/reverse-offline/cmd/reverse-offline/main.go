@@ -122,12 +122,12 @@ func main() {
 	if len(args) > 0 && args[0] == "firewall" { // started by the panel, as administrator
 		os.Exit(panel.FirewallHelper(args[1:]))
 	}
-	if len(args) == 2 && args[0] == "finish-remove" { // started by leave
-		os.Exit(finishRemove(args[1]))
+	if len(args) == 3 && args[0] == "finish-remove" { // started by leave
+		os.Exit(finishRemove(args[1], args[2]))
 	}
 	if len(args) > 0 && args[0] == "remove" { // the button in Windows' own list of programs
 		exe, _ := os.Executable()
-		removeFromWindows(5090, &panel.Panel{Root: findRoot(), Exe: exe})
+		removeFromWindows(5090, &panel.Panel{Root: findRoot(), Exe: exe, Lang: launcher.Language, Say: launcher.Translate})
 		return
 	}
 	if len(args) > 0 && args[0] == "tools" {
@@ -179,7 +179,8 @@ func main() {
 		os.RemoveAll(filepath.Join(root, "atualizacao"))
 	}
 	unpack(root)
-	p := &panel.Panel{Root: root, Exe: exe, KeepIn: keepIn(root), AutoPlay: autoPlay}
+	p := &panel.Panel{Root: root, Exe: exe, KeepIn: keepIn(root), AutoPlay: autoPlay, Lang: launcher.Language, Say: launcher.Translate}
+	os.Remove(remover()) // of an earlier removal, which cannot delete itself
 	if !window {
 		p.Prepare()
 		fmt.Fprintln(os.Stderr, p.Serve(port))
@@ -189,7 +190,8 @@ func main() {
 	p.Prepare()
 	go p.Serve(port) // if something else has the port, only "open it twice" stops working
 	if err := launcher.Run(launcher.Host{Do: p.Do, Logo: panel.Logo}); err != nil {
-		launcher.Alert("O RE:Nascido não conseguiu abrir a janela.\n\n" + err.Error())
+		spoken = p.Language()
+		launcher.Alert(say("O RE:NASCIDO não conseguiu abrir a janela.") + "\n\n" + err.Error())
 		os.Exit(1)
 	}
 	if p.Removed() {

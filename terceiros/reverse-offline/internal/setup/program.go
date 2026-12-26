@@ -36,7 +36,7 @@ func place(exe, dir string) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	if err := os.WriteFile(filepath.Join(dir, programNote), []byte("Esta pasta foi criada pelo RE:NASCIDO. Para remover, use Opções, Sistema, Remover o RE:Nascido.\r\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, programNote), []byte("Esta pasta foi criada pelo RE:NASCIDO. Para remover, use Opções, Sistema, Remover o RE:NASCIDO.\r\n"), 0o644); err != nil {
 		return err
 	}
 	if err := os.WriteFile(filepath.Join(dir, licences), licenceText, 0o644); err != nil {

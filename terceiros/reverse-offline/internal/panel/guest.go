@@ -124,7 +124,7 @@ func (p *Panel) knock(id, address string) error {
 	case f.ID == p.key().ID():
 		return errors.New("Esse é o seu próprio servidor")
 	case !f.Same():
-		return errors.New("Vocês estão com versões diferentes do RE:Nascido. Atualizem os dois para jogar juntos")
+		return errors.New("Vocês estão com versões diferentes do RE:NASCIDO. Atualizem os dois para jogar juntos")
 	}
 	p.setOnline("")
 	p.stop() // the game will not use the server of this PC

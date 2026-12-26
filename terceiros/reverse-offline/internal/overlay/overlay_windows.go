@@ -265,7 +265,7 @@ func (o *Overlay) run() {
 		c.Size = uint32(unsafe.Sizeof(c))
 		pRegisterClass.Call(uintptr(unsafe.Pointer(&c)))
 		const popup = 0x80000000
-		h, _, _ := pCreateWindow.Call(ex, uintptr(unsafe.Pointer(c.ClassName)), uintptr(unsafe.Pointer(utf16("RE:Nascido"))), popup,
+		h, _, _ := pCreateWindow.Call(ex, uintptr(unsafe.Pointer(c.ClassName)), uintptr(unsafe.Pointer(utf16("RE:NASCIDO"))), popup,
 			0, 0, 10, 10, 0, 0, inst, 0)
 		if h != 0 {
 			pLayered.Call(h, 0, alpha, 2)
@@ -467,10 +467,10 @@ func (o *Overlay) refresh() {
 					o.problem.Store("")
 				} else {
 					o.keyVK = 0
-					o.problem.Store("A tecla " + want + " já está em uso por outro programa. Escolha outra em Ajustes.")
+					o.problem.Store("A tecla " + want + " já está em uso por outro programa. Escolha outra em Opções, Sistema.")
 					kept := fresh[:0:0]
 					for _, n := range fresh {
-						if n != want+" abre o RE:Nascido por cima do jogo" {
+						if n != opens(o.last.Lang, want) {
 							kept = append(kept, n)
 						}
 					}
@@ -690,9 +690,9 @@ func (o *Overlay) press() {
 		o.hide(true)
 		return
 	case r.id == "copy":
-		m := "Não deu para copiar. Tente de novo."
+		m := tr(s.Lang, "Não deu para copiar. Tente de novo.")
 		if o.copyText(invite(s)) {
-			m = "Copiado. Cole no chat do pessoal."
+			m = tr(s.Lang, "Copiado. Cole no chat do pessoal.")
 		}
 		o.mu.Lock()
 		o.msg = m
@@ -703,7 +703,7 @@ func (o *Overlay) press() {
 		o.hide(false)
 	}
 	o.mu.Lock()
-	o.busy, o.msg = true, "Um momento…"
+	o.busy, o.msg = true, tr(o.last.Lang, "Um momento…")
 	o.mu.Unlock()
 	pick := o.pick
 	go func() {
@@ -850,7 +850,7 @@ func (o *Overlay) drawMain(dc uintptr, w, h int32) {
 		key = "Esc"
 	}
 	right := o.px(panelWidth - margin)
-	text(dc, key+" fecha", rect{o.px(260), o.px(24), right, o.px(24) + o.px(50)}, fontText, 13*k, cMute, alignRight)
+	text(dc, tr(s.Lang, "%s fecha", key), rect{o.px(260), o.px(24), right, o.px(24) + o.px(50)}, fontText, 13*k, cMute, alignRight)
 	title, sub := headline(s)
 	color := uintptr(cInk)
 	if s.Server || s.Host != "" {
@@ -862,14 +862,14 @@ func (o *Overlay) drawMain(dc uintptr, w, h int32) {
 	for _, g := range s.Guests {
 		c := uintptr(cMute)
 		switch g.State {
-		case "menu", "room", "match":
+		case "menu", "queue", "room", "match":
 			c = cGood
 		case "silent", "dropped":
 			c = cAlert
 		}
 		r := rect{o.px(margin), o.px(y), right, o.px(y + guestH)}
 		text(dc, short(g.Name, 16), r, fontText, 15*k, cInk, alignLeft)
-		text(dc, where[g.State], r, fontText, 14*k, c, alignRight)
+		text(dc, tr(s.Lang, where[g.State]), r, fontText, 14*k, c, alignRight)
 		y += guestH
 	}
 	for i, r := range o.rows {
@@ -893,7 +893,7 @@ func (o *Overlay) drawMain(dc uintptr, w, h int32) {
 		}
 	}
 	if msg == "" {
-		msg = "Setas e Enter, ou o mouse. O jogo não pausa."
+		msg = tr(s.Lang, "Setas e Enter, ou o mouse. O jogo não pausa.")
 	}
 	text(dc, msg, rect{o.px(margin), h - o.px(50), right, h - o.px(18)}, fontText, 13*k, cMute, alignLeft)
 }

@@ -18,14 +18,15 @@ import (
 var visualGz []byte
 
 const (
-	visualVersion = "7" // changes only with logo.pak.gz
+	visualVersion = "8" // changes only with logo.pak.gz
 	visualMarker  = "RE-NASCIDO-visual.txt"
 	visualPak     = "re_chunk_000.pak.patch_001.pak"
-	visualSize    = 21993610 // of logo.pak.gz unpacked, to know it in a folder that was copied without the note
+	visualSize    = 21989788 // of logo.pak.gz unpacked, to know it in a folder that was copied without the note
+	visualSize7   = 21993610 // the one before, to replace it
 )
 
 // ErrOtherMod: another mod uses the name our file needs. It is left alone.
-var ErrOtherMod = errors.New("Já existe outro mod no lugar do visual do RE:Nascido, e eu não mexo nele. Continue sem o visual")
+var ErrOtherMod = errors.New("Já existe outro mod no lugar do visual do RE:NASCIDO, e eu não mexo nele. Continue sem o visual")
 
 func ours(game string) bool { return exists(filepath.Join(game, visualMarker)) }
 
@@ -34,7 +35,7 @@ func hasVisual(game string) bool {
 		return true
 	}
 	fi, err := os.Stat(filepath.Join(game, visualPak))
-	return err == nil && fi.Size() == visualSize
+	return err == nil && (fi.Size() == visualSize || fi.Size() == visualSize7)
 }
 
 // HasVisual tells whether our look is in the game folder.
@@ -69,6 +70,17 @@ func AddVisual(game string) error {
 		err = os.Rename(pak+".novo", pak)
 	}
 	return inFolder(err)
+}
+
+// RefreshVisual replaces our look of an earlier version, right before the game opens. A folder without it stays as it is.
+func RefreshVisual(game string) error {
+	if game == "" || !hasVisual(game) {
+		return nil
+	}
+	if fi, err := os.Stat(filepath.Join(game, visualPak)); err == nil && fi.Size() == visualSize {
+		return nil
+	}
+	return AddVisual(game)
 }
 
 // RemoveVisual takes our look away. A file without our note was put there by the player, and stays.

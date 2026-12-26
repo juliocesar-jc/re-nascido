@@ -108,7 +108,11 @@ type Panel struct {
 	// Front brings the launcher's window forward (nil = there is no window).
 	Front func() bool
 	// Quit closes the launcher (nil = there is no window).
-	Quit     func()
+	Quit func()
+	// Lang is the language to speak, given the saved one ("" = the one of Windows), and Say puts in it what is written
+	// here in Portuguese (nil = Portuguese only).
+	Lang     func(saved string) string
+	Say      func(lang, text string) string
 	mu       sync.Mutex
 	proc     sync.Mutex     // one start/stop at a time
 	names    sync.Mutex     // players.json
@@ -120,6 +124,7 @@ type Panel struct {
 	roster   roster      // who may come in without asking
 	guest    guest       // this player on someone else's server
 	removed  bool
+	finding  bool            // looking for the game, the first time
 	newer    *update.Release // nil = this is the newest version, as far as we know
 	self     door.Key        // see key
 	keyOnce  sync.Once
@@ -419,7 +424,7 @@ func (p *Panel) start(s Settings) string {
 	if err != nil {
 		logx.SetOutput(io.Discard)
 		logf.Close()
-		return "não ligou, veja o registro técnico em Ajustes"
+		return "não ligou, veja o registro técnico em Opções, Sistema, Avançado"
 	}
 	p.mu.Lock()
 	p.srv, p.logf, p.since = srv, logf, time.Now()
@@ -468,6 +473,39 @@ func (p *Panel) useSource(s Settings) {
 
 const pickTitle = "Escolha a pasta do Resident Evil Re:Verse. É a que tem o arquivo re_chunk_000.pak."
 
+// Language is the one the player reads.
+func (p *Panel) Language() string {
+	if p.Lang == nil {
+		return "pt"
+	}
+	return p.Lang(p.load().Lang)
+}
+
+func (p *Panel) say(text string) string {
+	if p.Say == nil {
+		return text
+	}
+	return p.Say(p.Language(), text)
+}
+
+// findGame fills in where the game is on a PC where Steam does not have it. It is only a suggestion on the first page,
+// and a choice the player makes meanwhile wins.
+func (p *Panel) findGame() {
+	exe := setup.FindExternal(setup.Places(), 30*time.Second)
+	p.proc.Lock()
+	defer p.proc.Unlock()
+	if s := p.load(); !s.Prepared && s.Source == "" && (exe != "" || !setup.SteamHere()) {
+		if s.Source = setup.SourceExternal; exe != "" {
+			s.GameExe = exe
+		}
+		p.apply(s)
+		p.useSource(s)
+	}
+	p.mu.Lock()
+	p.finding = false
+	p.mu.Unlock()
+}
+
 // setSource changes where the game comes from. Only this action does: the folder is checked here and the program is
 // found by us, so no path to run is ever taken as it is. External with no folder uses the one chosen
 // before, or asks for it; pick always asks.
@@ -484,7 +522,7 @@ func (p *Panel) setSource(external, pick bool, folder string) (string, error) {
 		}
 		if _, err := (setup.Source{External: true, Exe: s.GameExe}).Dir(); pick || folder != "" || err != nil {
 			if folder == "" {
-				if folder, err = setup.PickFolder(pickTitle); err != nil {
+				if folder, err = setup.PickFolder(p.say(pickTitle)); err != nil {
 					return "", err
 				} else if folder == "" {
 					return "Nada mudou.", nil
@@ -531,6 +569,9 @@ func (p *Panel) launch(port int) string {
 	}
 	note := p.refill()
 	src := p.source()
+	if game, err := src.Dir(); err == nil {
+		setup.RefreshVisual(game) // the game opens the same with the old one
+	}
 	if err := src.Launch(port); err != nil {
 		return ", mas o jogo não abriu: " + err.Error()
 	}
@@ -635,11 +676,14 @@ func (p *Panel) status() map[string]any {
 	game := tracker.GameRunning()
 	s.Friends = p.roster.friends()
 	asking := []map[string]any{}
+	p.mu.Lock()
+	finding := p.finding
+	p.mu.Unlock()
 	for _, a := range p.requests() {
 		asking = append(asking, map[string]any{"id": a.ID, "name": a.Name})
 	}
 	st := map[string]any{"online": up && p.onlineIP() != "", "server": up, "networks": p.networks(), "requests": asking, "hosts": p.hosts(), "joined": p.joined(),
-		"prepared": s.Prepared, "version": update.Shown(update.Version), "update": p.newerVersion(), "game": game, "settings": s, "events": p.events(14),
+		"prepared": s.Prepared, "finding": finding, "version": update.Shown(update.Version), "update": p.newerVersion(), "game": game, "settings": s, "events": p.events(14),
 		"known_chars": p.knownChars(), "in_match": false, "players_seen": 0, "tracker": false, "setup": setup.Check(p.source()), "maxed": p.maxed(), "root": p.Root,
 		"patch_types": httpapi.PatchTypes, "default_tu": httpapi.DefaultTU, "room": p.room().Code, "launching": p.launching(game, time.Now()),
 		"overlay_problem": p.overlayProblem()}
@@ -762,7 +806,7 @@ func (p *Panel) Do(act string, body map[string]any) map[string]any {
 		return map[string]any{"results": p.check()}
 	case "overlay":
 		if !p.over.Show() {
-			return map[string]any{"error": "O Windows não deixou abrir o overlay."}
+			return map[string]any{"error": "O Windows não deixou abrir o painel do jogo."}
 		}
 		return map[string]any{"msg": "Aberto no canto da tela. Esc fecha."}
 	case "clearfw":
@@ -851,6 +895,12 @@ func (p *Panel) Prepare() {
 		p.apply(s)
 	}
 	p.useSource(s)
+	if !s.Prepared && s.Source == "" && !p.source().External {
+		if _, err := setup.GameDir(); err != nil {
+			p.finding = true
+			go p.findGame()
+		}
+	}
 	go p.look()
 	go p.lookForUpdate()
 	p.over = overlay.Start(overlay.Source{State: p.overlayState, Logo: Logo, Do: p.overlayDo})

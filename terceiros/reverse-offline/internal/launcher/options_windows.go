@@ -10,14 +10,12 @@ import (
 )
 
 const (
-	tabMatch = iota
+	tabGame = iota
 	tabBots
-	tabGame
-	tabOverlay
 	tabSystem
 )
 
-var tabNames = []string{"h_match", "mn_bots", "tb_game", "tb_overlay", "tb_system"}
+var tabNames = []string{"tb_game", "mn_bots", "tb_system"}
 
 type kind int
 
@@ -70,36 +68,85 @@ func (u *ui) rows() []row {
 		return u.pageRows()
 	}
 	switch u.tab {
-	case tabMatch:
-		return u.matchRows()
-	case tabBots:
-		return u.botRows()
 	case tabGame:
 		return u.gameRows()
-	case tabOverlay:
-		return u.overlayRows()
+	case tabBots:
+		return u.botRows()
 	}
 	return u.systemRows()
 }
 
-func (u *ui) matchRows() []row {
+func (u *ui) nameRow(desc string) row {
 	s := &u.set
-	recorded := s.Mode == "joiner"
-	mode := 0
-	if recorded {
-		mode = 1
+	text := s.PlayerName
+	if !s.named() {
+		text = ""
 	}
-	var maps, durations, tus []string
-	for _, k := range stages {
-		maps = append(maps, u.tr(k))
+	return row{kind: kText, id: "name", label: u.tr("lbl_name"), desc: u.tr(desc), pic: art.Squad, text: text, limit: 16,
+		commit: func(t string) bool { s.PlayerName = strings.TrimSpace(t); u.changed(); return true }}
+}
+
+func (u *ui) countRow() row {
+	s := &u.set
+	return row{kind: kChoice, id: "bots", label: u.tr("lbl_bots"), desc: u.tr("ds_nbots"), pic: art.Fight, values: []string{"1", "2", "3", "4", "5"}, at: max(0, s.Bots-1),
+		set: func(i int) { s.Bots = i + 1; u.changed() }}
+}
+
+func (u *ui) levelRow() row {
+	b := &u.set.Bot
+	names := []string{u.tr("diff_easy"), u.tr("diff_med"), u.tr("diff_hard")}
+	at := slices.IndexFunc(levels, func(l level) bool {
+		a := b.level()
+		near := func(x, y float64) bool { return math.Abs(x-y) < .001 }
+		return near(l.Miss, a.Miss) && near(l.Spread, a.Spread) && near(l.Fire, a.Fire) && near(l.Burst, a.Burst) && near(l.Pause, a.Pause) &&
+			near(l.React, a.React) && near(l.Roll, a.Roll)
+	})
+	if at < 0 {
+		names, at = append(names, u.tr("diff_custom")), 3
 	}
-	for _, m := range minutes {
-		if m == 0 {
-			durations = append(durations, u.tr("dur_def"))
-		} else {
-			durations = append(durations, fmt.Sprintf("%d min", m))
+	return row{kind: kChoice, id: "level", label: u.tr("h_diff"), desc: u.tr("ds_level"), pic: []string{art.Squad, art.Fight, art.Tyrant, art.Dinner}[at], values: names, at: at,
+		set: func(i int) {
+			if i < len(levels) {
+				b.setLevel(levels[i])
+				u.changed()
+			}
+		}}
+}
+
+// botRows is who the bots are and how they act.
+func (u *ui) botRows() []row {
+	s, b := &u.set, &u.set.Bot
+	var unknown []string
+	for _, c := range chars[1:] {
+		if !slices.Contains(u.st.KnownChars, c) {
+			unknown = append(unknown, c)
 		}
 	}
+	note := ""
+	if len(unknown) > 0 {
+		note = u.tr("chars_unknown", strings.Join(unknown, ", "))
+	}
+	who := append([]string{u.tr("char_random")}, chars[1:]...)
+	r := []row{{label: u.tr("h_behavior")}, u.levelRow(), u.onOff("shoot", "chk_shoot", "ds_shoot", &b.Shoot), u.onOff("move", "chk_move_shoot", "ds_move", &b.MoveShoot),
+		u.onOff("ammo", "chk_inf_ammo", "ds_ammo", &b.InfiniteAmmo), u.onOff("creature", "chk_creature", "ds_creature", &b.Creature),
+		{label: u.tr("h_who_plays")}}
+	for i := 0; i < max(1, s.Bots) && i < len(s.BotNames) && i < len(s.BotChars); i++ {
+		r = append(r, row{kind: kText, id: fmt.Sprint("bn", i), label: fmt.Sprintf("Bot %d", i+1), desc: u.tr("ds_botname"), text: s.BotNames[i], limit: 16,
+			commit: func(t string) bool { s.BotNames[i] = strings.TrimSpace(t); u.changed(); return true }},
+			row{kind: kChoice, id: fmt.Sprint("bc", i), label: u.tr("lbl_char"), desc: u.tr("ds_char"), extra: note, values: who,
+				at: max(0, slices.Index(chars, s.BotChars[i])), set: func(k int) { s.BotChars[i] = chars[k]; u.changed() }})
+	}
+	return r
+}
+
+// advancedRows are the things almost nobody needs, out of the way of the others.
+func (u *ui) advancedRows() []row {
+	s, su := &u.set, u.st.Setup
+	mode, about := 0, "mode_host"
+	if s.Mode == "joiner" {
+		mode, about = 1, "mode_recorded"
+	}
+	var tus []string
 	types := append([]string{""}, u.st.PatchTypes...)
 	for _, t := range types {
 		n := u.tr("tu_none")
@@ -117,78 +164,34 @@ func (u *ui) matchRows() []row {
 		}
 		tus = append(tus, n)
 	}
-	note := u.tr("bots_note_normal")
-	stage := max(0, min(s.Stage, len(stages)-1))
-	modeNote := u.tr("mode_host")
-	if recorded {
-		modeNote = u.tr("mode_recorded")
-	}
-	return []row{{label: u.tr("h_match")},
-		{kind: kText, id: "name", label: u.tr("lbl_name"), desc: u.tr("ds_name"), text: s.PlayerName, limit: 16,
-			commit: func(t string) bool { s.PlayerName = strings.TrimSpace(t); u.changed(); return true }},
-		{kind: kChoice, id: "bots", label: u.tr("lbl_bots"), desc: u.tr("ds_nbots"), pic: art.Fight, values: []string{"1", "2", "3", "4", "5"}, at: max(0, s.Bots-1),
-			off: recorded, set: func(i int) { s.Bots = i + 1; u.changed() }},
-		{kind: kChoice, id: "map", label: u.tr("lbl_map"), desc: u.tr("note_map") + " " + note, pic: stagePics[stage], values: maps, at: stage,
-			set: func(i int) { s.Stage = i; u.changed() }},
-		{kind: kChoice, id: "time", label: u.tr("lbl_dur"), desc: u.tr("note_dur") + " " + note, values: durations, at: max(0, slices.Index(minutes, s.MatchMin)),
-			set: func(i int) { s.MatchMin = minutes[i]; u.changed() }},
-		{label: u.tr("h_advanced")},
-		{kind: kChoice, id: "mode", label: u.tr("lbl_host_mode"), desc: modeNote, values: []string{u.tr("host_you"), u.tr("host_recorded")}, at: mode,
+	r := []row{{label: u.tr("h_match")},
+		{kind: kButton, id: "fine", label: u.tr("sum_fine"), desc: u.tr("ds_open_fine"), pic: art.Fight, act: func() { u.enter("fine", "") }},
+		{kind: kChoice, id: "mode", label: u.tr("lbl_host_mode"), desc: u.tr(about), values: []string{u.tr("host_you"), u.tr("host_recorded")}, at: mode,
 			set: func(i int) { s.Mode = []string{"host", "joiner"}[i]; u.changed() }},
 		{kind: kChoice, id: "tu", label: u.tr("lbl_content"), desc: u.tr("hint_content"), values: tus, at: max(0, slices.Index(types, s.TU)),
-			set: func(i int) { s.TU = types[i]; u.changed() }}}
+			set: func(i int) { s.TU = types[i]; u.changed() }},
+		{label: u.tr("h_server")},
+		{kind: kButton, id: "server", label: u.tr("btn_start"), desc: u.tr("ds_start"), off: u.st.Server, act: func() { u.do("start", u.set.body(), "", nil) }},
+		{kind: kButton, id: "log", label: u.tr("sum_tech_log"), desc: u.tr("ds_log"), act: u.log}}
+	if (u.fw.Rules > 0 || u.fw.Wide > 0) && !u.st.Online {
+		k := "fw_given"
+		if u.fw.Wide > 0 {
+			k = "fw_wide"
+		}
+		r = append(r, row{kind: kButton, id: "fw", label: u.tr("btn_clean_rules"), desc: u.tr(k), extra: u.tr("hint_firewall"), act: u.clearFirewall})
+	}
+	if su.Supported && su.Game != "" {
+		k, d := "btn_shortcut_create", "su_no"
+		if su.Shortcut {
+			k, d = "btn_shortcut_remove", "su_has"
+		}
+		r = append(r, row{label: u.tr("h_shortcut")}, row{kind: kButton, id: "shortcut", label: u.tr(k), desc: u.tr(d), act: func() { u.shortcut(!su.Shortcut) }})
+	}
+	return r
 }
 
-func (u *ui) botRows() []row {
-	s, b := &u.set, &u.set.Bot
-	names := []string{u.tr("diff_easy"), u.tr("diff_med"), u.tr("diff_hard")}
-	at := slices.IndexFunc(levels, func(l level) bool {
-		a := b.level()
-		near := func(x, y float64) bool { return math.Abs(x-y) < .001 }
-		return near(l.Miss, a.Miss) && near(l.Spread, a.Spread) && near(l.Fire, a.Fire) && near(l.Burst, a.Burst) && near(l.Pause, a.Pause) &&
-			near(l.React, a.React) && near(l.Roll, a.Roll)
-	})
-	if at < 0 {
-		names, at = append(names, u.tr("diff_custom")), 3
-	}
-	r := []row{{label: u.tr("h_diff")},
-		{kind: kChoice, id: "level", label: u.tr("h_diff"), desc: u.tr("ds_level"), pic: []string{art.Squad, art.Fight, art.Tyrant, art.Dinner}[at], values: names, at: at,
-			set: func(i int) {
-				if i < len(levels) {
-					b.setLevel(levels[i])
-					u.changed()
-				}
-			}},
-		{label: u.tr("h_who_plays")}}
-	n := max(1, s.Bots)
-	if s.Mode == "joiner" {
-		n = 1
-	}
-	var unknown []string
-	for _, c := range chars[1:] {
-		if !slices.Contains(u.st.KnownChars, c) {
-			unknown = append(unknown, c)
-		}
-	}
-	note := ""
-	if len(unknown) > 0 {
-		note = u.tr("chars_unknown", strings.Join(unknown, ", "))
-	}
-	who := append([]string{u.tr("char_random")}, chars[1:]...)
-	for i := 0; i < n && i < len(s.BotNames) && i < len(s.BotChars); i++ {
-		r = append(r, row{kind: kText, id: fmt.Sprint("bn", i), label: fmt.Sprintf("Bot %d", i+1), desc: u.tr("ds_botname"), text: s.BotNames[i], limit: 16,
-			commit: func(t string) bool { s.BotNames[i] = strings.TrimSpace(t); u.changed(); return true }},
-			row{kind: kChoice, id: fmt.Sprint("bc", i), label: u.tr("lbl_char"), desc: u.tr("ds_char"), extra: note, values: who,
-				at: max(0, slices.Index(chars, s.BotChars[i])), set: func(k int) { s.BotChars[i] = chars[k]; u.changed() }})
-	}
-	if u.part == 0 {
-		return r
-	}
-	if u.part == 1 {
-		return []row{{label: u.tr("h_behavior")}, u.onOff("shoot", "chk_shoot", "ds_shoot", &b.Shoot), u.onOff("move", "chk_move_shoot", "ds_move", &b.MoveShoot),
-			u.onOff("ammo", "chk_inf_ammo", "ds_ammo", &b.InfiniteAmmo), u.onOff("creature", "chk_creature", "ds_creature", &b.Creature)}
-	}
-	r = []row{{label: u.tr("sum_fine")}}
+func (u *ui) fineRows() []row {
+	b, r := &u.set.Bot, []row{{label: u.tr("sum_fine")}}
 	pct := func(v float64) string { return fmt.Sprintf("%.0f%%", v*100) }
 	unit := func(digits int, s string) func(float64) string {
 		return func(v float64) string { return u.number(v, digits) + s }
@@ -235,7 +238,7 @@ func (u *ui) gameRows() []row {
 			about = u.tr("src_choose")
 		}
 	}
-	r := []row{{label: u.tr("tb_game")},
+	r := []row{{label: u.tr("h_your_game")}, u.nameRow("ds_name_friends"),
 		{kind: kChoice, id: "source", label: u.tr("lbl_source"), desc: u.tr("ds_source"), extra: about, values: []string{u.tr("src_steam"), u.tr("src_ext")}, at: at,
 			off: u.st.Game, set: func(i int) { u.source(i == 1, false) }}}
 	if su.External {
@@ -261,13 +264,6 @@ func (u *ui) gameRows() []row {
 	}
 	r = append(r, row{label: u.tr("h_max_account")},
 		row{kind: kButton, id: "max", label: u.tr(maxLabel), desc: u.tr(maxText), extra: u.tr("hint_achievements"), pic: art.Fire, off: su.Game == "", act: func() { u.maxAccount(!u.st.Maxed) }})
-	if su.Supported && su.Game != "" {
-		k, d := "btn_shortcut_create", "su_no"
-		if su.Shortcut {
-			k, d = "btn_shortcut_remove", "su_has"
-		}
-		r = append(r, row{label: u.tr("h_shortcut")}, row{kind: kButton, id: "shortcut", label: u.tr(k), desc: u.tr(d), act: func() { u.shortcut(!su.Shortcut) }})
-	}
 	return r
 }
 
@@ -298,22 +294,13 @@ func (u *ui) systemRows() []row {
 	r := []row{{label: u.tr("tb_system")},
 		{kind: kChoice, id: "lang", label: u.tr("lbl_lang"), desc: u.tr("ds_lang"), values: []string{"Português", "English", "Español"}, at: max(0, slices.Index(langs, u.lang)),
 			set: func(i int) { u.lang, u.set.Lang = langs[i], langs[i]; u.changed() }},
-		{label: u.tr("h_test")},
-		{kind: kButton, id: "test", label: u.tr("btn_test"), desc: u.tr("hint_test"), act: u.test},
-		{kind: kButton, id: "server", label: u.tr("btn_start"), desc: u.tr("ds_start"), off: u.st.Server, act: func() { u.do("start", u.set.body(), "", nil) }},
-		{kind: kButton, id: "log", label: u.tr("sum_tech_log"), desc: u.tr("ds_log"), act: u.log}}
-	if (u.fw.Rules > 0 || u.fw.Wide > 0) && !u.st.Online {
-		k := "fw_given"
-		if u.fw.Wide > 0 {
-			k = "fw_wide"
-		}
-		r = append(r, row{label: u.tr("h_firewall")}, row{kind: kButton, id: "fw", label: u.tr("btn_clean_rules"), desc: u.tr(k), extra: u.tr("hint_firewall"), act: u.clearFirewall})
-	}
-	r = append(r, row{label: u.tr("h_program")},
+		{kind: kButton, id: "test", label: u.tr("btn_test"), desc: u.tr("hint_test"), act: u.test}}
+	r = append(r, u.overlayRows()...)
+	return append(r, row{label: u.tr("h_program")},
 		row{kind: kButton, id: "update", label: u.tr("btn_check_update"), desc: u.tr("ds_check_update"), text: u.st.Version, act: u.checkUpdate},
+		row{kind: kButton, id: "advanced", label: u.tr("h_advanced"), desc: u.tr("ds_advanced"), act: func() { u.firewall(); u.enter("advanced", "") }},
+		row{kind: kButton, id: "about", label: u.tr("h_about"), desc: u.tr("footer"), pic: art.Heroes, act: func() { u.read("RE:NASCIDO", []readLine{{text: u.tr("footer")}}) }},
 		row{kind: kButton, id: "remove", label: u.tr("btn_remove"), desc: u.tr("ds_remove"), act: func() { u.ask(u.tr("confirm_remove"), u.remove) }})
-	return append(r, row{label: u.tr("h_about")},
-		row{kind: kButton, id: "about", label: "RE:Nascido", desc: u.tr("footer"), pic: art.Heroes, act: func() { u.read("RE:Nascido", []readLine{{text: u.tr("footer")}}) }})
 }
 
 // ---- moving around
@@ -321,9 +308,6 @@ func (u *ui) systemRows() []row {
 func (u *ui) place() string {
 	if u.page != "options" {
 		return u.page
-	}
-	if u.parted() {
-		return fmt.Sprint("tab", u.tab, "/", u.part)
 	}
 	return fmt.Sprint("tab", u.tab)
 }
@@ -342,9 +326,6 @@ func (u *ui) setTab(n int) {
 	if n = max(0, min(n, len(tabNames)-1)); n != u.tab {
 		u.endEdit(true)
 		u.tab, u.tabAt, u.scroll, u.reveal = n, u.t, 0, true
-		if n == tabSystem {
-			u.firewall()
-		}
 	}
 }
 
@@ -372,8 +353,6 @@ func (u *ui) rowKey(k int) {
 		if u.page == "options" {
 			u.setTab(u.tab + map[int]int{keyPrev: -1, keyNext: 1}[k])
 		}
-	case keyPartPrev, keyPartNext:
-		u.setPart(u.part + map[int]int{keyPartPrev: -1, keyPartNext: 1}[k])
 	case keyLeft:
 		u.turn(r, -1)
 	case keyRight:
@@ -385,7 +364,14 @@ func (u *ui) rowKey(k int) {
 			u.askQuit()
 			return
 		}
-		u.goTo(func() { u.page = parents[u.page] })
+		u.goTo(func() {
+			if u.page == "options" {
+				u.page, u.behind = u.behind, ""
+			} else {
+				u.page = parents[u.page]
+			}
+			u.scroll, u.reveal = 0, true
+		})
 	}
 }
 
@@ -543,17 +529,12 @@ func (u *ui) drawOptions() {
 	rows := u.rows()
 	sel := u.chosen(rows)
 	bottom := c.H - 83
-	listTop, first := listTop, 0.0
-	if u.parted() {
-		u.drawParts(lx)
-		listTop, first = partLine+12.7, 18.7
-	}
 	in := ease((u.t - u.tabAt) / .25)
 	fade := c.fade
 	c.fade = fade * in
 
 	lw := min(c.W*.5, listWidth)
-	total, selTop := first, 0.0
+	total, selTop := 0.0, 0.0
 	for i := range rows {
 		if i == sel {
 			selTop = total
@@ -573,7 +554,7 @@ func (u *ui) drawOptions() {
 	u.scroll = max(0, min(u.scroll, total-room))
 	open := ease((u.t - max(u.tabAt, u.pageAt)) / .3) // the list unfolds from the left
 	c.clip(box(lx-6, listTop-2, (lw+12)*open, room+4), func() {
-		y := listTop + first - u.scroll
+		y := listTop - u.scroll
 		for i, r := range rows {
 			h := height(rows, i)
 			if y+h > listTop-40 && y < bottom+40 {
@@ -677,45 +658,6 @@ func (u *ui) drawTabs(lx float64) {
 		c.text(f, c.fit(f, s, each-8), mid, y, k, centre)
 		c.line(x+each, 66.7, x+each, 93.3, grey(.30), 1.3)
 		u.touch(hit{r: r, pointer: pointHand, click: func() { u.setTab(i) }})
-	}
-}
-
-// parted tells whether the page has a second row of tabs.
-func (u *ui) parted() bool { return u.page == "options" && u.tab == tabBots }
-
-var partNames = []string{"h_who_plays", "h_behavior", "sum_fine"}
-
-func (u *ui) setPart(n int) {
-	if n = max(0, min(n, len(partNames)-1)); u.parted() && n != u.part {
-		u.endEdit(true)
-		u.part, u.tabAt, u.scroll, u.reveal = n, u.t, 0, true
-	}
-}
-
-func (u *ui) drawParts(lx float64) {
-	c := u.c
-	const y, side = 154.0, 61.5
-	each := (listWidth - 2*side) / float64(len(partNames))
-	c.line(lx, partLine, lx+listWidth, partLine, grey(.28), 1.2)
-	for i, k := range []int{keyPartPrev, keyPartNext} {
-		x := lx + float64(i)*(listWidth-side)
-		u.cap(k, x+(side-u.capWidth(k))/2, y)
-		u.touch(hit{r: box(x, y-16, side, 32), pointer: pointHand, click: func() { u.key(k) }})
-	}
-	f := u.font("tech", 14.8, false)
-	for i, n := range partNames {
-		r, k := box(lx+side+each*float64(i), y-16, each, 33), grey(.60)
-		mid := lx + side + each*(float64(i)+.5)
-		if i == u.part {
-			k = grey(.98)
-			t := ease((u.t - u.tabAt) / .3)
-			c.draw(u.rise, box(mid-50*t, partLine-15, 100*t, 15), 1, nil)
-			c.draw(u.shine, box(mid-50*t, partLine-.7, 100*t, 1.4), 1, nil)
-		} else if u.over(r) {
-			k = grey(.85)
-		}
-		c.text(f, c.fit(f, u.tr(n), each-6), mid, y, k, centre)
-		u.touch(hit{r: r, pointer: pointHand, click: func() { u.setPart(i) }})
 	}
 }
 

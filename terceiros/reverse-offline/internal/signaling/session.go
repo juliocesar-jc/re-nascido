@@ -449,15 +449,21 @@ func (w *WireSession) application(a app) error {
 		}
 		return nil
 	}
+	if key == [3]byte{1, 2, 1} {
+		// The game waits about 20 seconds for everyone. On a slow PC it may give up before it even registers; it leaves
+		// and searches again by itself, so this is not an error.
+		if w.registered {
+			logf("%s unregistered (gave up waiting for peers)", p.Account)
+		} else {
+			logf("%s gave up before registering (slow PC or network)", p.Account)
+		}
+		return nil
+	}
 	if !w.registered {
 		return werr("payload before registration")
 	}
-	switch key {
-	case [3]byte{4, 1, 0x10}:
+	if key == [3]byte{4, 1, 0x10} {
 		return w.forward(a.body)
-	case [3]byte{1, 2, 1}:
-		logf("%s unregistered (gave up waiting for peers)", p.Account)
-		return nil
 	}
 	b := a.body
 	if len(b) > 200 {

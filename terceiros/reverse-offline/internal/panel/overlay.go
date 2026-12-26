@@ -27,7 +27,7 @@ func (p *Panel) room() lobby.Room {
 
 func (p *Panel) overlayState() overlay.State {
 	s, room := p.load(), p.room()
-	st := overlay.State{Server: p.running(), Online: p.onlineIP() != "", Game: tracker.GameRunning(), Recorded: s.Mode == "joiner",
+	st := overlay.State{Lang: p.Language(), Server: p.running(), Online: p.onlineIP() != "", Game: tracker.GameRunning(), Recorded: s.Mode == "joiner",
 		Room: room.Code, RoomPlayers: room.Players, Key: s.OverlayKey, Quiet: s.OverlayQuiet,
 		Match: overlay.Match{Bots: s.Bots, Stage: s.Stage, Minutes: s.MatchMin}}
 	if st.Online {
@@ -69,7 +69,7 @@ func (p *Panel) overlayDo(action string, m overlay.Match) string {
 	r := p.Do(action, body)
 	msg, _ := r["msg"].(string)
 	bad, _ := r["error"].(string)
-	return msg + bad
+	return p.say(msg + bad)
 }
 
 // needsRestart: something the running server uses was changed. The overlay's own settings, the language and

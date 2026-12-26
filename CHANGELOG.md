@@ -6,6 +6,11 @@
 - Tudo em um programa só, o `RE-NASCIDO.exe`. Ele se instala sem administrador, prepara o jogo, hospeda, entra, se atualiza e se remove.
 - O launcher acha os servidores na mesma rede, pelo nome. Ninguém precisa mandar nem digitar IP.
 - Pedido para entrar: quem hospeda aceita cada pessoa uma vez, no launcher ou no F8.
+- Jogar com amigos sem senha: todos vão em Partida Padrão > Organizar partida, e a partida começa quando todo mundo estiver procurando. Quem demorar mais de 1 minuto fica para a próxima. A sala com senha continua para quem quiser escolher o mapa.
+- O launcher procura o jogo no PC na primeira vez e já preenche a pasta.
+- "Jogar com bots" ganhou uma página própria, com quantidade, dificuldade, mapa e duração.
+- Se o jogo não abrir, o launcher testa tudo sozinho e mostra só o que falhou.
+- O F8, os avisos e as mensagens de instalar e remover agora aparecem em português, inglês e espanhol.
 - Cada pessoa escolhe o próprio nome.
 - Hospedar em qualquer VPN, ou na rede de casa.
 - Aviso de versão nova, com atualização em um clique.
@@ -13,6 +18,9 @@
 
 ### Alterado
 - O menu principal mostra direto os três jeitos de jogar.
+- Opções passou de cinco abas para três (Jogo, Bots e Sistema). O que quase ninguém usa foi para Avançado.
+- "Overlay" agora se chama "Painel no jogo", e o nome do projeto é RE:NASCIDO em todas as telas.
+- O launcher só pergunta antes de sair se houver amigos no servidor ou um jogo aberto.
 - O Windows pede permissão para o firewall só na primeira vez, e não a cada partida.
 - Os programas "Hospedar" e "Instalar Mod" saíram. Os ajustes, a lista de amigos e o visual de quem já usava são aproveitados.
 
@@ -22,6 +30,10 @@
 - O servidor derrubava da sala quem ficasse 10 segundos sem responder, o que acontece em um PC lento carregando o mapa. Agora espera até 1 minuto.
 - Se quem hospeda fechasse e abrisse o servidor de novo, o amigo só voltava fechando o jogo. Agora o launcher dele continua tentando enquanto o jogo estiver aberto.
 - A senha da sala aparecia sem a letra do final, que o jogo exige.
+- Quando o jogo de alguém desistia de esperar em um PC lento, o servidor tratava como ataque e derrubava a conexão.
+- Quem esperava os amigos na Partida Padrão por mais de 2 minutos ficava preso em "Procurando adversários" até reabrir o jogo. Agora a busca continua enquanto a pessoa estiver conectada.
+- Uma das dicas de carregamento cobria o texto "Mudar Dica".
+- "Procurar atualização" culpava a internet quando a página do projeto não estava pública.
 - "Testar tudo" acusava um problema na porta do servidor que não existia.
 - Com o jogo ainda carregando, o F8 abria, mas as setas e o Enter não respondiam.
 
