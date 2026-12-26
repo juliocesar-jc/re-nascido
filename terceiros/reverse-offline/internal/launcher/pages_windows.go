@@ -1,0 +1,321 @@
+package launcher
+
+import (
+	"os/exec"
+	"slices"
+	"strconv"
+	"strings"
+
+	"reverse-offline/internal/art"
+)
+
+// The pages that are not settings: getting the game ready, opening the server to friends and joining one of them.
+// Nobody types an address here: who hosts is found on the network, and lets each person in once.
+
+const (
+	radminSite = "https://www.radmin-vpn.com"
+	roomSize   = 6
+	searchTime = 8 // seconds without finding anyone before the other ways are offered
+)
+
+var pageTitles = map[string]string{"setup": "h_setup", "host": "mn_host", "friends": "h_accepted", "join": "mn_join"}
+
+// parents is where "back" goes, when it is not the title.
+var parents = map[string]string{"friends": "host"}
+
+func (u *ui) pageRows() []row {
+	switch u.page {
+	case "setup":
+		return u.setupRows()
+	case "host":
+		return u.hostRows()
+	case "friends":
+		return u.friendRows()
+	}
+	return u.joinRows()
+}
+
+// enter opens a page with one of its rows already chosen.
+func (u *ui) enter(page, id string) {
+	u.goTo(func() {
+		u.page, u.tabAt, u.scroll, u.reveal, u.sel[page] = page, u.t, 0, true, 0
+		u.choosen(id)
+	})
+}
+
+// choosen puts the selection on the row with this id, if there is one.
+func (u *ui) choosen(id string) {
+	if i := slices.IndexFunc(u.rows(), func(r row) bool { return r.id == id }); id != "" && i >= 0 {
+		u.sel[u.place()] = i
+	}
+}
+
+// steady runs f, which may add or remove rows, keeping the chosen one: a request that arrives must not end up under a
+// key that was meant for something else.
+func (u *ui) steady(f func()) {
+	id := ""
+	if pageTitles[u.page] != "" {
+		rows := u.rows()
+		id = rows[u.chosen(rows)].id
+	}
+	f()
+	if id != "" {
+		u.choosen(id)
+	}
+}
+
+func openSite(url string) { exec.Command("rundll32", "url.dll,FileProtocolHandler", url).Start() }
+
+// ---- the first time
+
+func (u *ui) setupRows() []row {
+	su, s := u.st.Setup, &u.set
+	at, about := 0, u.tr("src_note_steam")
+	if su.External {
+		at, about = 1, u.tr("src_choose")
+	}
+	r := []row{{label: u.tr("h_your_game")},
+		{kind: kText, id: "name", label: u.tr("lbl_name"), desc: u.tr("ds_name_friends"), pic: art.Squad, text: s.PlayerName, limit: 16,
+			commit: func(t string) bool { s.PlayerName = strings.TrimSpace(t); u.changed(); return true }},
+		{kind: kChoice, id: "source", label: u.tr("lbl_source"), desc: u.tr("ds_source"), extra: about, pic: art.Precinct,
+			values: []string{u.tr("src_steam"), u.tr("src_ext")}, at: at, set: func(i int) { u.source(i == 1, false) }}}
+	switch {
+	case su.External:
+		text := su.Game
+		if text == "" {
+			text = u.tr("btn_choose_folder")
+		}
+		r = append(r, row{kind: kButton, id: "folder", label: u.tr("lbl_folder"), desc: u.tr("src_choose"), extra: su.Exe, pic: art.Precinct, text: text,
+			act: func() { u.source(true, true) }})
+	case su.Game == "":
+		r = append(r, row{kind: kButton, id: "install", label: u.tr("btn_steam_install"), desc: u.tr("hint_install"), act: u.steamInstall})
+	}
+	look := u.onOff("visual", "lbl_visual", "ds_visual", &u.visual)
+	look.set, look.pic = func(i int) { u.visual = i == 1 }, art.Heroes
+	ready, missing := su.Game != "", ""
+	if !ready {
+		missing = u.backend(su.GameError)
+	}
+	return append(r, look, row{label: u.tr("h_all_set")},
+		row{kind: kButton, id: "ready", label: u.tr("btn_ready"), desc: u.tr("ds_ready"), extra: missing, pic: art.Heroes, off: !ready, act: u.prepare})
+}
+
+func (u *ui) prepare() { u.getReady(false) }
+
+func (u *ui) getReady(mayCloseSteam bool) {
+	body := u.set.body()
+	body["visual"], body["closesteam"] = u.visual, mayCloseSteam
+	u.do("prepare", body, u.tr("preparing"), func(r map[string]any) {
+		if ask, _ := r["closesteam"].(bool); ask {
+			u.ask(u.tr("confirm_steam"), func() { u.getReady(true) })
+			return
+		}
+		if u.answer(r) {
+			u.goTo(func() { u.page, u.menuAt = "", u.t })
+		}
+	})
+}
+
+// ---- opening to friends
+
+// vpn tells whether some network other than the one of the house is on.
+func (u *ui) vpn() bool {
+	return slices.ContainsFunc(u.st.Networks, func(n network) bool { return n.Kind != "lan" })
+}
+
+// noNetworkRows is what is shown while the player shares no network with anyone.
+func (u *ui) noNetworkRows() []row {
+	r := []row{{label: u.tr("h_no_network")},
+		{kind: kNote, id: "waitnet", label: u.tr("waiting_network"), desc: u.tr("ds_no_network"), pic: art.Partners, wait: true},
+		{kind: kButton, id: "radmin", label: u.tr("btn_radmin"), desc: u.tr("ds_radmin"), pic: art.Partners, act: func() { openSite(radminSite) }}}
+	if len(u.st.Networks) > 0 {
+		lan := u.st.Networks[0]
+		r = append(r, row{kind: kButton, id: "lan", label: u.tr("btn_lan"), desc: u.tr("ds_lan"), pic: art.Partners,
+			act: func() { u.set.Network = lan.ID; u.changed() }})
+	}
+	return r
+}
+
+func (u *ui) hostRows() []row {
+	if u.st.Online {
+		return u.openRows()
+	}
+	at := slices.IndexFunc(u.st.Networks, func(n network) bool { return n.ID == u.set.Network })
+	if at < 0 { // the VPN that is on; the network of the house only when the player says so
+		if at = slices.IndexFunc(u.st.Networks, func(n network) bool { return n.Kind != "lan" }); at < 0 {
+			return u.noNetworkRows()
+		}
+	}
+	var names []string
+	for _, n := range u.st.Networks {
+		name := n.Name
+		if n.Kind == "lan" {
+			name = u.tr("net_lan")
+		}
+		names = append(names, name)
+	}
+	bots := u.onOff("fbots", "lbl_fill_bots", "ds_fill_bots", &u.set.FriendBots)
+	bots.pic = art.Fight
+	return []row{{label: u.tr("h_your_match")},
+		{kind: kChoice, id: "net", label: u.tr("lbl_network"), desc: u.tr("ds_network"), extra: u.tr("your_address", u.st.Networks[at].IP), pic: art.Partners,
+			values: names, at: at, set: func(i int) { u.set.Network = u.st.Networks[i].ID; u.changed() }},
+		bots,
+		{kind: kButton, id: "friends", label: u.tr("h_accepted"), desc: u.tr("ds_accepted"), pic: art.Squad, text: strconv.Itoa(len(u.set.Friends)),
+			act: func() { u.enter("friends", "") }},
+		{label: u.tr("h_all_set")},
+		{kind: kButton, id: "open", label: u.tr("btn_open_play"), desc: u.tr("ds_open_play"), extra: u.tr("fw_once"), pic: art.Partners, act: u.playFriends}}
+}
+
+// openRows is the same page with the server open: who wants in, the password and who is here.
+func (u *ui) openRows() []row {
+	st := &u.st
+	r := []row{{label: u.tr("h_requests")}}
+	for _, q := range st.Requests {
+		r = append(r, row{kind: kAsk, id: "ask" + q.ID, label: q.Name, desc: u.tr("ds_request", q.Name), extra: u.tr("ds_request_once"), pic: art.Partners,
+			values: []string{u.tr("btn_accept"), u.tr("btn_refuse")}, set: func(i int) { u.reply(q, i == 0) }})
+	}
+	if len(st.Requests) == 0 {
+		r = append(r, row{kind: kNote, id: "noask", label: u.tr("no_requests"), desc: u.tr("ds_no_requests"), pic: art.Partners, wait: true})
+	}
+	r = append(r, row{label: u.tr("h_room")})
+	if st.Room == "" {
+		r = append(r, row{kind: kNote, id: "noroom", label: u.tr("no_room"), desc: u.tr("ds_make_room"), pic: art.Hall})
+	} else {
+		r = append(r, row{kind: kButton, id: "room", label: u.tr("h_room_code"), desc: u.tr("ds_room"), pic: art.Hall, text: st.Room, act: u.copyRoom})
+	}
+	if len(st.Guests) > 0 {
+		r = append(r, row{label: u.tr("h_whos_here")})
+		for _, g := range st.Guests {
+			where, _ := u.where(g)
+			r = append(r, row{kind: kButton, id: "guest" + g.ID, label: g.Name, desc: u.tr("ds_guest", g.Name), pic: art.Squad, text: where,
+				act: func() { u.forget(g.ID, g.Name) }})
+		}
+	}
+	r = append(r, row{label: u.tr("h_server")})
+	if !st.Game {
+		r = append(r, row{kind: kButton, id: "game", label: u.tr("btn_open_game"), desc: u.tr("dt_need_game"), pic: art.Precinct, act: u.playFriends})
+	}
+	return append(r, row{kind: kButton, id: "close", label: u.tr("btn_close_friends"), desc: u.tr("ds_close"), pic: art.Street, act: u.stopServer})
+}
+
+func (u *ui) friendRows() []row {
+	r := []row{{label: u.tr("h_accepted")}}
+	for _, f := range u.set.Friends {
+		r = append(r, row{kind: kButton, id: "friend" + f.ID + f.Name, label: f.Name, desc: u.tr("ds_forget", f.Name), pic: art.Squad, act: func() { u.forget(f.ID, f.Name) }})
+	}
+	if len(u.set.Friends) == 0 {
+		r = append(r, row{kind: kNote, id: "nofriend", label: u.tr("no_friends"), desc: u.tr("ds_accepted"), pic: art.Squad})
+	}
+	return r
+}
+
+// ---- joining a friend
+
+func (u *ui) joinRows() []row {
+	st := &u.st
+	if j := st.Joined; j.State == "open" {
+		return u.joinedRows()
+	}
+	r := []row{{label: u.tr("h_servers")}}
+	for _, h := range st.Hosts {
+		text, desc := u.tr("srv_no_room"), u.tr("ds_knock", h.Name)
+		switch {
+		case !h.Same:
+			text, desc = u.tr("srv_version"), u.tr("ds_version", h.Name)
+		case h.Room:
+			text = u.tr("srv_room", strconv.Itoa(h.Players), strconv.Itoa(roomSize))
+		}
+		if h.Known && h.Same {
+			desc = u.tr("ds_known", h.Name)
+		}
+		r = append(r, row{kind: kButton, id: "host" + h.ID, label: h.Name, desc: desc, pic: art.Partners, text: text, off: !h.Same,
+			act: func() { u.knock(map[string]any{"id": h.ID}) }})
+	}
+	if len(st.Hosts) > 0 {
+		return r
+	}
+	r = append(r, row{kind: kNote, id: "search", label: u.tr("searching"), desc: u.tr("ds_searching"), pic: art.Partners, wait: true})
+	if u.t-u.pageAt < searchTime && u.vpn() {
+		return r
+	}
+	r = append(r, row{label: u.tr("h_not_found")})
+	if !u.vpn() {
+		r = append(r, row{kind: kButton, id: "radmin", label: u.tr("btn_radmin"), desc: u.tr("ds_no_network"), pic: art.Partners, act: func() { openSite(radminSite) }})
+	}
+	return append(r, row{kind: kText, id: "hostip", label: u.tr("lbl_address"), desc: u.tr("ds_address"), pic: art.Partners, text: u.hostIP, limit: 21,
+		commit: func(s string) bool {
+			u.hostIP = strings.TrimSpace(s)
+			if u.hostIP == "" {
+				return true
+			}
+			a := address(s)
+			if a == "" {
+				u.tell(u.tr("bad_address"))
+				return false
+			}
+			u.hostIP = a
+			u.knock(map[string]any{"address": a})
+			return true
+		}})
+}
+
+func (u *ui) joinedRows() []row {
+	st, j := &u.st, u.st.Joined
+	r := []row{{label: u.tr("h_server_of", j.Name)}}
+	if j.Room == "" {
+		r = append(r, row{kind: kNote, id: "noroom", label: u.tr("wait_room"), desc: u.tr("ds_wait_room", j.Name), pic: art.Hall, wait: true})
+	} else {
+		r = append(r, row{kind: kButton, id: "room", label: u.tr("h_room_code"), desc: u.tr("ds_join_room"), pic: art.Hall, text: j.Room, act: func() { u.copy(j.Room) }})
+	}
+	r = append(r, row{label: u.tr("tb_game")})
+	if !st.Game {
+		r = append(r, row{kind: kButton, id: "game", label: u.tr("btn_open_game"), desc: u.tr("dt_need_game"), pic: art.Precinct, act: func() { u.do("rejoin", nil, "", nil) }})
+	}
+	return append(r, row{kind: kButton, id: "leave", label: u.tr("btn_leave"), desc: u.tr("ds_leave"), pic: art.Street, act: func() { u.do("leave", nil, "", nil) }})
+}
+
+// knock asks who hosts to let this player in. The game opens when the answer comes.
+func (u *ui) knock(body map[string]any) {
+	if !u.noGame() {
+		u.do("knock", body, "", nil)
+	}
+}
+
+// follow opens and closes the box that waits for the host's answer, and tells how it ended.
+func (u *ui) follow(was joined) {
+	j := u.st.Joined
+	ours := u.box != nil && u.box.id == "knock"
+	if j.State == "waiting" {
+		if u.box == nil {
+			u.box = &dialog{id: "knock", text: u.tr("knocking", j.Name), dots: true, labels: []string{u.tr("pr_cancel")},
+				acts: []func(){func() { u.do("leave", nil, "", nil) }}, since: u.t}
+		}
+		return
+	}
+	if ours {
+		u.box = nil
+	}
+	say := ""
+	switch {
+	case j.State != was.State && j.State == "refused":
+		say = u.tr("refused", j.Name)
+	case j.State != was.State && j.State == "lost":
+		say = u.tr("lost_host", j.Name)
+	case j.Problem != "" && j.Problem != was.Problem:
+		say = u.backend(j.Problem)
+	}
+	if say != "" && u.box == nil {
+		u.tell(say)
+	} else if say != "" {
+		u.note(say)
+	}
+}
+
+// offer tells about a new version, once.
+func (u *ui) offer() {
+	if u.st.Update == "" || u.offered || u.box != nil || !u.st.Prepared || u.st.Server {
+		return
+	}
+	u.offered = true
+	u.box = &dialog{text: u.tr("update_offer", u.st.Update), labels: []string{u.tr("btn_update"), u.tr("btn_later")}, acts: []func(){u.update, nil}, since: u.t}
+}

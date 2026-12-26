@@ -1,5 +1,35 @@
 # Changelog
 
+## 1.0.0 RC2 (26/12/2026)
+
+### Adicionado
+- Tudo em um programa só, o `RE-NASCIDO.exe`. Ele se instala sem administrador, prepara o jogo, hospeda, entra, se atualiza e se remove.
+- O launcher acha os servidores na mesma rede, pelo nome. Ninguém precisa mandar nem digitar IP.
+- Pedido para entrar: quem hospeda aceita cada pessoa uma vez, no launcher ou no F8.
+- Cada pessoa escolhe o próprio nome.
+- Hospedar em qualquer VPN, ou na rede de casa.
+- Aviso de versão nova, com atualização em um clique.
+- O F8 de quem entra mostra a senha da sala.
+
+### Alterado
+- O menu principal mostra direto os três jeitos de jogar.
+- O Windows pede permissão para o firewall só na primeira vez, e não a cada partida.
+- Os programas "Hospedar" e "Instalar Mod" saíram. Os ajustes, a lista de amigos e o visual de quem já usava são aproveitados.
+
+### Corrigido
+- Os amigos perdiam o acesso cerca de 40 segundos depois de o servidor abrir: o programa não reconhecia o próprio servidor ligado e apagava as regras do firewall.
+- Em um PC lento, "Jogar com amigos" desistia depois de 10 segundos com "As regras do firewall não ficaram prontas". Agora espera até 1 minuto.
+- O servidor derrubava da sala quem ficasse 10 segundos sem responder, o que acontece em um PC lento carregando o mapa. Agora espera até 1 minuto.
+- Se quem hospeda fechasse e abrisse o servidor de novo, o amigo só voltava fechando o jogo. Agora o launcher dele continua tentando enquanto o jogo estiver aberto.
+- A senha da sala aparecia sem a letra do final, que o jogo exige.
+- "Testar tudo" acusava um problema na porta do servidor que não existia.
+- Com o jogo ainda carregando, o F8 abria, mas as setas e o Enter não respondiam.
+
+### Ainda não testado
+- Uma partida entre pessoas do começo ao fim. Em duas máquinas virtuais, os dois jogadores entraram na mesma sala e no mapa. Os jogos caíram logo depois, porque essas máquinas não têm placa de vídeo e congelavam.
+- A atualização em um clique, que depende de o projeto estar público.
+- Um controle de verdade.
+
 ## 1.0.0 RC (25/12/2026)
 
 Primeira versão candidata pública. A numeração recomeça em 1.0.0.

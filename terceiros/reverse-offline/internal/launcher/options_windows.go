@@ -12,13 +12,12 @@ import (
 const (
 	tabMatch = iota
 	tabBots
-	tabPlayers
 	tabGame
 	tabOverlay
 	tabSystem
 )
 
-var tabNames = []string{"h_match", "mn_bots", "tab_plr", "tb_game", "tb_overlay", "tb_system"}
+var tabNames = []string{"h_match", "mn_bots", "tb_game", "tb_overlay", "tb_system"}
 
 type kind int
 
@@ -28,6 +27,8 @@ const (
 	kSlider       // the same, along a line
 	kText         // something to write
 	kButton
+	kAsk  // someone to let in or not
+	kNote // nothing to do, only something to know
 )
 
 // row is one line of a page of settings. The rows are made again on every frame, from how things are.
@@ -46,6 +47,7 @@ type row struct {
 	commit func(string) bool // false = not good, keep writing
 	act    func()
 	off    bool
+	wait   bool // a kNote that is waiting for something
 }
 
 var chars = []string{"Random", "Leon", "Claire", "Hunk", "Jill", "Ada", "Chris", "Umber Eyes", "Canine", "Lobo", "Night Howl", "Tundra"}
@@ -64,42 +66,20 @@ func (u *ui) onOff(id, label, desc string, v *bool) row {
 }
 
 func (u *ui) rows() []row {
-	if u.page == "guest" {
-		return u.guestRows()
+	if pageTitles[u.page] != "" {
+		return u.pageRows()
 	}
 	switch u.tab {
 	case tabMatch:
 		return u.matchRows()
 	case tabBots:
 		return u.botRows()
-	case tabPlayers:
-		return u.playerRows()
 	case tabGame:
 		return u.gameRows()
 	case tabOverlay:
 		return u.overlayRows()
 	}
 	return u.systemRows()
-}
-
-func (u *ui) guestRows() []row {
-	su := u.st.Setup
-	pick := "btn_choose_folder"
-	if su.Exe != "" {
-		pick = "btn_pick_folder"
-	}
-	return []row{{label: u.tr("mn_join")},
-		{kind: kText, id: "hostip", label: u.tr("lbl_host_ip_guest"), desc: u.tr("hint_guest"), pic: art.Partners, text: u.hostIP, limit: 15,
-			commit: func(s string) bool { u.hostIP = u.cleanIP(s); return true }},
-		{kind: kButton, id: "folder", label: u.tr(pick), desc: u.tr("src_choose"), extra: su.Exe, act: func() { u.source(true, true) }},
-		{kind: kButton, id: "join", label: u.tr("btn_connect"), desc: u.tr("ds_join"), pic: art.Partners, act: u.join}}
-}
-
-func (u *ui) cleanIP(s string) string {
-	if ip := radminIP(s); ip != "" {
-		return ip
-	}
-	return strings.TrimSpace(s)
 }
 
 func (u *ui) matchRows() []row {
@@ -139,24 +119,6 @@ func (u *ui) matchRows() []row {
 	}
 	note := u.tr("bots_note_normal")
 	stage := max(0, min(s.Stage, len(stages)-1))
-	guests := len(s.Friends)
-	fit := max(0, min(s.Bots, 5-guests))
-	friends := u.tr("fb_no_bots")
-	switch {
-	case !s.FriendBots:
-	case recorded:
-		friends = u.tr("fb_no_friends")
-	case fit == 0:
-		friends = u.tr("fb_no_room")
-	default:
-		g := u.tr("the_guests")
-		if guests > 0 {
-			g = u.count(guests, "n_guest_1", "n_guests")
-		}
-		friends = u.tr("fb_bots", g, u.count(fit, "n_bot_1", "n_bots"))
-	}
-	fb := u.onOff("fbots", "lbl_fbots", "", &s.FriendBots)
-	fb.desc, fb.pic = friends, art.Partners
 	modeNote := u.tr("mode_host")
 	if recorded {
 		modeNote = u.tr("mode_recorded")
@@ -170,7 +132,6 @@ func (u *ui) matchRows() []row {
 			set: func(i int) { s.Stage = i; u.changed() }},
 		{kind: kChoice, id: "time", label: u.tr("lbl_dur"), desc: u.tr("note_dur") + " " + note, values: durations, at: max(0, slices.Index(minutes, s.MatchMin)),
 			set: func(i int) { s.MatchMin = minutes[i]; u.changed() }},
-		{label: u.tr("h_with_friends")}, fb,
 		{label: u.tr("h_advanced")},
 		{kind: kChoice, id: "mode", label: u.tr("lbl_host_mode"), desc: modeNote, values: []string{u.tr("host_you"), u.tr("host_recorded")}, at: mode,
 			set: func(i int) { s.Mode = []string{"host", "joiner"}[i]; u.changed() }},
@@ -265,59 +226,6 @@ func (u *ui) botRows() []row {
 	return r
 }
 
-func (u *ui) playerRows() []row {
-	s := &u.set
-	mine, about := u.address(), u.tr("hint_radmin_on")
-	if mine == "" {
-		mine, about = "—", u.tr("hint_radmin_off")
-	}
-	no := u.st.Radmin == ""
-	invite := u.tr("inv_no_radmin")
-	if !no {
-		invite = strings.ReplaceAll(u.invite(), "\r", "")
-	}
-	r := []row{{label: u.tr("h_host_ip")},
-		{kind: kButton, id: "ip", label: u.tr("btn_copy_ip"), desc: about, text: mine, off: no, act: func() { u.copy(u.address()) }},
-		{kind: kButton, id: "invite", label: u.tr("btn_copy_invite"), desc: u.tr("hint_invite"), extra: invite, off: no, act: func() { u.copy(u.invite()) }},
-		{kind: kButton, id: "steamopt", label: u.tr("btn_copy_steam"), desc: u.tr("ds_steamopt"), extra: u.steamOption(), off: no, act: func() { u.copy(u.steamOption()) }}}
-	for i := 0; i <= len(s.Friends) && i < 5; i++ {
-		f := friend{}
-		if i < len(s.Friends) {
-			f = s.Friends[i]
-		}
-		r = append(r, row{label: fmt.Sprintf("%s %d", u.tr("lbl_player"), i+1)},
-			row{kind: kText, id: fmt.Sprint("fi", i), label: u.tr("lbl_radmin_ip"), desc: u.tr("hint_player_list"), extra: u.tr("ds_friendip"), text: f.IP, limit: 15,
-				commit: func(t string) bool { return u.setFriend(i, t) }},
-			row{kind: kText, id: fmt.Sprint("fn", i), label: u.tr("lbl_pname"), desc: u.tr("ds_friendname"), text: f.Name, limit: 16, off: f.IP == "",
-				commit: func(t string) bool { s.Friends[i].Name = strings.TrimSpace(t); u.changed(); return true }})
-	}
-	return r
-}
-
-func (u *ui) setFriend(i int, t string) bool {
-	s := &u.set
-	list := slices.Clone(s.Friends)
-	switch ip := u.cleanIP(t); {
-	case ip == "" && i < len(list):
-		list = slices.Delete(list, i, i+1)
-	case ip == "":
-		return true
-	case radminIP(ip) == "":
-		u.tell(u.tr("bad_ip"))
-		return false
-	case ip == u.st.Radmin:
-		u.tell(u.tr("own_ip"))
-		return false
-	case i < len(list):
-		list[i].IP = ip
-	default:
-		list = append(list, friend{IP: ip, Name: fmt.Sprintf("%s %d", u.tr("lbl_player"), i+1)})
-	}
-	s.Friends = list
-	u.changed()
-	return true
-}
-
 func (u *ui) gameRows() []row {
 	su := u.st.Setup
 	at, about := 0, u.tr("src_note_steam")
@@ -338,6 +246,11 @@ func (u *ui) gameRows() []row {
 		r = append(r, row{kind: kButton, id: "folder", label: u.tr(k), desc: u.tr("src_choose"), extra: su.Exe, off: u.st.Game, act: func() { u.source(true, true) }})
 	} else if su.Game == "" {
 		r = append(r, row{kind: kButton, id: "install", label: u.tr("btn_steam_install"), desc: u.tr("hint_install"), act: u.steamInstall})
+	}
+	if su.Game != "" {
+		look := u.onOff("visual", "lbl_visual", "ds_visual", &su.Visual)
+		look.set, look.pic, look.off = func(i int) { u.look(i == 1) }, art.Heroes, u.st.Game
+		r = append(r, look)
 	}
 	maxLabel, maxText := "btn_max_on", "max_off_steam"
 	if su.External {
@@ -387,14 +300,18 @@ func (u *ui) systemRows() []row {
 			set: func(i int) { u.lang, u.set.Lang = langs[i], langs[i]; u.changed() }},
 		{label: u.tr("h_test")},
 		{kind: kButton, id: "test", label: u.tr("btn_test"), desc: u.tr("hint_test"), act: u.test},
+		{kind: kButton, id: "server", label: u.tr("btn_start"), desc: u.tr("ds_start"), off: u.st.Server, act: func() { u.do("start", u.set.body(), "", nil) }},
 		{kind: kButton, id: "log", label: u.tr("sum_tech_log"), desc: u.tr("ds_log"), act: u.log}}
 	if (u.fw.Rules > 0 || u.fw.Wide > 0) && !u.st.Online {
-		k := "fw_leftover"
+		k := "fw_given"
 		if u.fw.Wide > 0 {
 			k = "fw_wide"
 		}
 		r = append(r, row{label: u.tr("h_firewall")}, row{kind: kButton, id: "fw", label: u.tr("btn_clean_rules"), desc: u.tr(k), extra: u.tr("hint_firewall"), act: u.clearFirewall})
 	}
+	r = append(r, row{label: u.tr("h_program")},
+		row{kind: kButton, id: "update", label: u.tr("btn_check_update"), desc: u.tr("ds_check_update"), text: u.st.Version, act: u.checkUpdate},
+		row{kind: kButton, id: "remove", label: u.tr("btn_remove"), desc: u.tr("ds_remove"), act: func() { u.ask(u.tr("confirm_remove"), u.remove) }})
 	return append(r, row{label: u.tr("h_about")},
 		row{kind: kButton, id: "about", label: "RE:Nascido", desc: u.tr("footer"), pic: art.Heroes, act: func() { u.read("RE:Nascido", []readLine{{text: u.tr("footer")}}) }})
 }
@@ -402,8 +319,8 @@ func (u *ui) systemRows() []row {
 // ---- moving around
 
 func (u *ui) place() string {
-	if u.page == "guest" {
-		return "guest"
+	if u.page != "options" {
+		return u.page
 	}
 	if u.parted() {
 		return fmt.Sprint("tab", u.tab, "/", u.part)
@@ -464,11 +381,19 @@ func (u *ui) rowKey(k int) {
 	case keyOK:
 		u.use(r)
 	case keyBack:
-		u.goTo(func() { u.page = "" })
+		if u.page == "setup" {
+			u.askQuit()
+			return
+		}
+		u.goTo(func() { u.page = parents[u.page] })
 	}
 }
 
 func (u *ui) turn(r row, d int) {
+	if r.kind == kAsk {
+		u.askAt = max(0, min(1, u.askAt+d))
+		return
+	}
 	if n := len(r.values); !r.off && n > 0 {
 		to := r.at + d
 		if r.kind == kChoice {
@@ -489,6 +414,10 @@ func (u *ui) use(r row) {
 		u.edit, u.buf, u.selAt = r.id, []rune(r.text), u.t
 	case r.kind == kButton:
 		r.act()
+	case r.kind == kAsk:
+		at := u.askAt
+		u.askAt = 0
+		r.set(at)
 	}
 }
 
@@ -539,7 +468,7 @@ func (u *ui) editKey(vk int, ctrl bool) {
 		u.buf = u.buf[:len(u.buf)-1]
 	case vk == 'V' && ctrl:
 		s := u.w.pasted()
-		if ip := radminIP(s); ip != "" && (u.edit == "hostip" || strings.HasPrefix(u.edit, "fi")) { // from a whole invite
+		if ip := address(s); ip != "" && u.edit == "hostip" { // from a whole message
 			u.buf = []rune(ip)
 			return
 		}
@@ -597,9 +526,9 @@ func (u *ui) drawHead(title string) float64 {
 
 func (u *ui) drawOptions() {
 	c := u.c
-	title := "tab_set"
-	if u.page == "guest" {
-		title = "mn_join"
+	title := pageTitles[u.page]
+	if title == "" {
+		title = "tab_set"
 	}
 	lx := u.drawHead(u.tr(title))
 
@@ -696,15 +625,19 @@ func (u *ui) drawOptions() {
 	case u.edit != "":
 		keys = []prompt{{keyOK, u.tr("pr_done")}, {keyBack, u.tr("pr_cancel")}}
 	default:
-		ok := map[kind]string{kChoice: "pr_change", kSlider: "pr_change", kText: "pr_write", kButton: "pr_ok"}[r.kind]
+		ok := map[kind]string{kChoice: "pr_change", kSlider: "pr_change", kText: "pr_write", kButton: "pr_ok", kAsk: "pr_ok"}[r.kind]
 		keys = []prompt{{keyOK, u.tr(ok)}}
-		if r.kind == kSlider || r.off {
+		if r.kind == kSlider || r.kind == kNote || r.off {
 			keys = nil
 		}
 		if u.st.Server && u.st.RestartNeeded {
 			keys = append(keys, prompt{keyExtra, u.tr("btn_restart")})
 		}
-		keys = append(keys, prompt{keyBack, u.tr("pr_back")})
+		if u.page == "setup" {
+			keys = append(keys, prompt{keyBack, u.tr("mn_quit")})
+		} else {
+			keys = append(keys, prompt{keyBack, u.tr("pr_back")})
+		}
 	}
 	u.prompts(keys, c.W/2, c.H-19.3, true)
 	if u.t-u.noteAt < 7 && u.notice != "" {
@@ -848,10 +781,31 @@ func (u *ui) drawRow(r row, i int, on bool, x, y, w float64) {
 	}
 	centreX := x + w*.7665
 	switch r.kind {
+	case kNote:
+		c.text(f, c.fit(f, r.label, w-90), x+indent, mid, grey(.6), left)
+		if r.wait {
+			u.dots(x+w-38, mid)
+		}
+		return
+	case kAsk:
+		label(w - 270)
+		for i, s := range r.values {
+			b := box(x+w-236+float64(i)*114, y+8, 106, rowHeight-16)
+			ink := grey(.7)
+			if on && i == u.askAt {
+				ink = grey(.04)
+				c.fill(b, grey(.9))
+			} else {
+				c.outline(b, grey(1).alpha(.28), 1)
+			}
+			c.text(u.font("sans", 15, true), s, float64(b.L+b.R)/2, mid, ink, centre)
+			u.touch(hit{r: b, pointer: pointHand, hover: func() { choose(); u.askAt = i }, click: func() { choose(); u.askAt = 0; r.set(i) }})
+		}
+		return
 	case kButton:
 		label(w * .68)
 		if r.text != "" {
-			c.text(f, r.text, x+w-50, mid, k, right)
+			c.text(f, c.fit(f, r.text, w-50-indent-24-c.width(f, r.label)), x+w-50, mid, k, right)
 		}
 		// a frame with an arrow going out of it
 		a, b := x+w-35.6, mid-7.4

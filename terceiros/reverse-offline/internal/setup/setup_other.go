@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"time"
 )
 
 // Supported: one-click setup exists on this OS. Linux uses scripts/linux and a Steam launch option.
@@ -29,5 +30,16 @@ func installerExe() string { return "" }
 // PickFolder is Windows only.
 func PickFolder(title string) (string, error) { return "", errors.New("not available on this OS") }
 
-// LaunchGame is Windows only.
-func LaunchGame(port int) error { return errors.New("not available on this OS") }
+var errOS = errors.New("not available on this OS")
+
+func launchSteam(string) error { return errOS }
+
+func ForgetInstaller()                                          {}
+func ProgramDir() string                                        { return "" }
+func InstalledVersion() string                                  { return "" }
+func InstallSelf(string, string, time.Duration) (string, error) { return "", errOS }
+func ForgetSelf(string)                                         {}
+func Open(string, ...string) error                              { return errOS }
+func SteamOpen() bool                                           { return false }
+func CloseSteam() (func(), error)                               { return nil, errOS }
+func SteamName() string                                         { return "" }

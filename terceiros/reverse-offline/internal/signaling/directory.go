@@ -21,9 +21,11 @@ import (
 
 const (
 	idleTimeout      = 90 * time.Second
-	handshakeTimeout = 10 * time.Second
+	handshakeTimeout = 30 * time.Second
 	maxSession       = 2 * time.Hour
 	retryAfter       = 500 * time.Millisecond
+	retryLater       = 2 * time.Second  // once a packet went unanswered for a while
+	giveUpAfter      = 60 * time.Second // a slow PC can stop answering this long while it loads a map
 )
 
 func logf(f string, a ...any) { logx.Log("signaling", f, a...) }

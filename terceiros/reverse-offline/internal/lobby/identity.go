@@ -38,6 +38,14 @@ func (l *Lobby) roomBots(owner string, capacity int) []string {
 	return l.botsUpTo(capacity - 1 - l.Guests)
 }
 
+// SetGuests changes how many people from other PCs there are: each keeps a seat in a new room, and a public match
+// waits for all of them.
+func (l *Lobby) SetGuests(n int) {
+	l.mu.Lock()
+	l.Guests, l.MatchPlayers = n, clamp(1+n, 2, 10)
+	l.mu.Unlock()
+}
+
 // botsUpTo is BotAccounts cut to at most n.
 func (l *Lobby) botsUpTo(n int) []string {
 	bots, n := l.BotAccounts(), max(n, 0)

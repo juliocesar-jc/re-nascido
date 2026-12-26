@@ -11,3 +11,6 @@ func Focus() bool { return false }
 func LetFront() {}
 
 func Alert(string) {}
+
+// Notice does nothing here.
+func Notice(string) {}

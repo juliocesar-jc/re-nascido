@@ -28,14 +28,18 @@ func ValidKey(k string) bool { _, ok := Keys[k]; return ok || k == Off }
 // Guest is an invited player and where they are (see lobby.Presence).
 type Guest struct{ Name, State string }
 
+// Request is someone who wants to join and waits for an answer.
+type Request struct{ ID, Name string }
+
 // State is what the overlay shows; the panel fills it in.
 type State struct {
 	Server, Online, Game bool
 	Recorded             bool   // the mode with the recorded bot: nothing to choose for the next match
 	Room                 string // code of the open private room, "" = none
 	RoomPlayers          int
-	IP                   string // this PC's Radmin address
+	Host                 string // the friend whose server the player is on, "" = none
 	Guests               []Guest
+	Requests             []Request
 	Match                Match
 	Key                  string // one of Keys, or Off
 	Quiet                bool   // no notices over the game
@@ -47,7 +51,7 @@ type Match struct{ Bots, Stage, Minutes int }
 // Source connects the overlay to the panel.
 type Source struct {
 	State func() State
-	// Do runs a panel action ("start", "stop", "restart", "panel") and returns the message to show.
+	// Do runs a panel action ("start", "stop", "restart", "panel", or "accept " and "refuse " with a Request's ID) and returns the message to show.
 	Do   func(action string, m Match) string
 	Logo []byte // PNG
 }
@@ -103,11 +107,13 @@ type line struct {
 
 // lines is the menu for a state. m is what the player has picked for the next match, not applied yet.
 func lines(s State, m Match) []line {
-	l := []line{{id: "back", label: "Voltar ao jogo"}}
+	var l []line
+	for _, q := range s.Requests { // first of all: someone is waiting
+		l = append(l, line{id: "accept " + q.ID, label: "Aceitar " + short(q.Name, 16)}, line{id: "refuse " + q.ID, label: "Recusar " + short(q.Name, 16)})
+	}
+	l = append(l, line{id: "back", label: "Voltar ao jogo"})
 	if s.Room != "" {
-		l = append(l, line{id: "copy", label: "Copiar convite da sala"})
-	} else if s.Online && s.IP != "" {
-		l = append(l, line{id: "copy", label: "Copiar o seu IP"})
+		l = append(l, line{id: "copy", label: "Copiar senha da sala"})
 	}
 	if s.Server && !s.Online && !s.Recorded {
 		for _, x := range [][2]string{{"bots", "Bots"}, {"stage", "Mapa"}, {"minutes", "Duração"}} {
@@ -118,6 +124,7 @@ func lines(s State, m Match) []line {
 		}
 	}
 	switch {
+	case s.Host != "": // their server, not ours
 	case s.Online:
 		l = append(l, line{id: "stop", label: "Fechar para os amigos", confirm: "Encerra a partida de todos. Confirmar?"})
 	case s.Server:
@@ -131,8 +138,16 @@ func lines(s State, m Match) []line {
 // headline is the title and the text under it.
 func headline(s State) (title, text string) {
 	switch {
+	case s.Host != "" && s.Room == "":
+		return "No servidor de " + short(s.Host, 16), "A senha da sala aparece aqui quando a sala for criada."
+	case s.Host != "":
+		return "Sala " + s.Room, "No jogo: Partida com Senha, Entrar na Sala."
 	case !s.Server:
 		return "Servidor desligado", "O jogo só conecta com ele ligado."
+	case len(s.Requests) == 1:
+		return short(s.Requests[0].Name, 16) + " quer entrar", "Você só precisa aceitar uma vez."
+	case len(s.Requests) > 1:
+		return fmt.Sprintf("%d pessoas querem entrar", len(s.Requests)), "Você só precisa aceitar cada uma vez."
 	case s.Room != "":
 		n := "1 pessoa na sala."
 		if s.RoomPlayers != 1 {
@@ -140,20 +155,14 @@ func headline(s State) (title, text string) {
 		}
 		return "Sala " + s.Room, n
 	case s.Online:
-		return "Aberto para os amigos", "Crie uma sala privada no jogo. O código aparece aqui."
+		return "Aberto para os amigos", "No jogo: Partida com Senha, Criar Sala. A senha aparece aqui."
 	}
 	return "Servidor ligado", "No jogo, procure uma partida pública."
 }
 
 // invite is the text copied for the friends.
 func invite(s State) string {
-	if s.Room == "" {
-		return s.IP
-	}
-	if s.IP == "" || !s.Online {
-		return "RE:Nascido: código da sala " + s.Room
-	}
-	return "RE:Nascido: a sala está aberta! Código: " + s.Room + ". IP do host: " + s.IP
+	return "RE:Nascido: a sala está aberta! Senha: " + s.Room
 }
 
 var where = map[string]string{"": "ainda não entrou", "menu": "com o jogo aberto", "room": "na sala", "match": "na partida",
@@ -172,11 +181,24 @@ func news(old, now State) []string {
 		n = append(n, "O servidor foi desligado")
 	}
 	if now.Room != "" && now.Room != old.Room {
-		t := "Código da sala: " + now.Room
+		t := "Senha da sala: " + now.Room
 		if now.Key != Off {
 			t += ". " + now.Key + " para copiar"
 		}
 		n = append(n, t)
+	}
+	asked := map[string]bool{}
+	for _, q := range old.Requests {
+		asked[q.ID] = true
+	}
+	for _, q := range now.Requests {
+		if !asked[q.ID] {
+			t := short(q.Name, 16) + " quer entrar"
+			if now.Key != Off {
+				t += ". " + now.Key + " para aceitar"
+			}
+			n = append(n, t)
+		}
 	}
 	before := map[string]string{}
 	for _, g := range old.Guests {
