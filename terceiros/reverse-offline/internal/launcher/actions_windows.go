@@ -21,7 +21,7 @@ func (u *ui) noGame() bool {
 	}
 	_, detail, _, _ := u.state()
 	u.box = &dialog{text: u.tr("st_not_found") + "\n\n" + detail, labels: []string{u.tr("bt_open_game"), u.tr("pr_back")},
-		acts: []func(){func() { u.open("options", tabGame) }, nil}, since: u.t}
+		acts: []func(){func() { u.openFrom("", tabGame) }, nil}, since: u.t}
 	return true
 }
 
@@ -117,12 +117,14 @@ func (u *ui) copy(s string) {
 
 func (u *ui) copyRoom() { u.copy(u.tr("inv_room", u.st.Room)) }
 
+type results struct {
+	Error   string
+	Results []struct{ Name, State, Text string }
+}
+
 func (u *ui) test() {
 	u.do("check", nil, u.tr("wait"), func(r map[string]any) {
-		var a struct {
-			Error   string
-			Results []struct{ Name, State, Text string }
-		}
+		var a results
 		if decode(r, &a) != nil || a.Error != "" || len(a.Results) == 0 {
 			u.tell(u.tr("test_fail") + "\n" + u.backend(a.Error))
 			return
@@ -145,6 +147,32 @@ func (u *ui) test() {
 			head = u.count(warn, "test_warn_1", "test_warns")
 		}
 		u.read(head, lines)
+	})
+}
+
+// explain runs the test by itself when the game did not open, and shows only what is wrong.
+func (u *ui) explain() {
+	if u.box != nil || u.busy || u.edit != "" || u.leave > 0 {
+		return
+	}
+	hint := "dt_failed_steam"
+	if u.st.Setup.External {
+		hint = "dt_failed_ext"
+	}
+	u.do("check", nil, u.tr("explaining"), func(r map[string]any) {
+		var a results
+		decode(r, &a)
+		var lines []readLine
+		for _, x := range a.Results {
+			if x.State != "ok" && x.Name != "Rede" { // a match opens without a network
+				lines = append(lines, readLine{x.State, u.backend(x.Name), u.backend(x.Text)})
+			}
+		}
+		if len(lines) == 0 {
+			u.tell(u.tr("st_not_opened") + "\n\n" + u.tr(hint))
+			return
+		}
+		u.read(u.tr("st_not_opened"), append(lines, readLine{text: u.tr(hint)}))
 	})
 }
 

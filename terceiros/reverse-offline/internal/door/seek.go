@@ -90,7 +90,7 @@ func hello(ctx context.Context, addr string) (helloReply, error) {
 	var h helloReply
 	c, ok := readCard(raw)
 	if !ok || json.Unmarshal(raw, &h) != nil || !verify(c.ID, helloText(nonce, h.Challenge, c.ID), h.Sig) {
-		return helloReply{}, errors.New("that is not a RE:Nascido server")
+		return helloReply{}, errors.New("that is not a RE:NASCIDO server")
 	}
 	h.Card = c
 	return h, nil

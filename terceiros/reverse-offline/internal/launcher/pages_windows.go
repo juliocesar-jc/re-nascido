@@ -1,6 +1,7 @@
 package launcher
 
 import (
+	"fmt"
 	"os/exec"
 	"slices"
 	"strconv"
@@ -18,10 +19,10 @@ const (
 	searchTime = 8 // seconds without finding anyone before the other ways are offered
 )
 
-var pageTitles = map[string]string{"setup": "h_setup", "host": "mn_host", "friends": "h_accepted", "join": "mn_join"}
+var pageTitles = map[string]string{"setup": "h_setup", "host": "mn_host", "friends": "h_accepted", "join": "mn_join", "bots": "btn_play_bots", "advanced": "h_advanced", "fine": "sum_fine"}
 
 // parents is where "back" goes, when it is not the title.
-var parents = map[string]string{"friends": "host"}
+var parents = map[string]string{"friends": "host", "advanced": "options", "fine": "advanced"}
 
 func (u *ui) pageRows() []row {
 	switch u.page {
@@ -31,6 +32,12 @@ func (u *ui) pageRows() []row {
 		return u.hostRows()
 	case "friends":
 		return u.friendRows()
+	case "bots":
+		return u.playRows()
+	case "advanced":
+		return u.advancedRows()
+	case "fine":
+		return u.fineRows()
 	}
 	return u.joinRows()
 }
@@ -74,12 +81,12 @@ func (u *ui) setupRows() []row {
 	if su.External {
 		at, about = 1, u.tr("src_choose")
 	}
-	r := []row{{label: u.tr("h_your_game")},
-		{kind: kText, id: "name", label: u.tr("lbl_name"), desc: u.tr("ds_name_friends"), pic: art.Squad, text: s.PlayerName, limit: 16,
-			commit: func(t string) bool { s.PlayerName = strings.TrimSpace(t); u.changed(); return true }},
+	r := []row{{label: u.tr("h_your_game")}, u.nameRow("ds_name_friends"),
 		{kind: kChoice, id: "source", label: u.tr("lbl_source"), desc: u.tr("ds_source"), extra: about, pic: art.Precinct,
 			values: []string{u.tr("src_steam"), u.tr("src_ext")}, at: at, set: func(i int) { u.source(i == 1, false) }}}
 	switch {
+	case su.Game == "" && u.st.Finding:
+		r = append(r, row{kind: kNote, id: "finding", label: u.tr("finding"), desc: u.tr("ds_finding"), pic: art.Precinct, wait: true})
 	case su.External:
 		text := su.Game
 		if text == "" {
@@ -93,11 +100,47 @@ func (u *ui) setupRows() []row {
 	look := u.onOff("visual", "lbl_visual", "ds_visual", &u.visual)
 	look.set, look.pic = func(i int) { u.visual = i == 1 }, art.Heroes
 	ready, missing := su.Game != "", ""
-	if !ready {
+	switch {
+	case !ready && u.st.Finding:
+		missing = u.tr("ds_finding")
+	case !ready:
 		missing = u.backend(su.GameError)
+	case !s.named():
+		ready, missing = false, u.tr("need_name")
 	}
 	return append(r, look, row{label: u.tr("h_all_set")},
 		row{kind: kButton, id: "ready", label: u.tr("btn_ready"), desc: u.tr("ds_ready"), extra: missing, pic: art.Heroes, off: !ready, act: u.prepare})
+}
+
+// ---- against bots
+
+// playRows is the match on this PC only: what matters for it, and the button.
+func (u *ui) playRows() []row {
+	s := &u.set
+	play := row{kind: kButton, id: "play", label: u.tr("btn_play"), desc: u.tr("ds_bots"), extra: u.tr("dt_find_match"), pic: art.Fight, act: u.playBots}
+	if s.Mode == "joiner" {
+		return []row{{label: u.tr("h_your_match")}, {kind: kNote, id: "recorded", label: u.tr("host_recorded"), desc: u.tr("mode_recorded"), extra: u.tr("recorded_where")},
+			{label: u.tr("h_all_set")}, play}
+	}
+	var maps, durations []string
+	for _, k := range stages {
+		maps = append(maps, u.tr(k))
+	}
+	for _, m := range minutes {
+		if m == 0 {
+			durations = append(durations, u.tr("dur_def"))
+		} else {
+			durations = append(durations, fmt.Sprintf("%d min", m))
+		}
+	}
+	stage := max(0, min(s.Stage, len(stages)-1))
+	return []row{{label: u.tr("h_your_match")}, u.countRow(), u.levelRow(),
+		{kind: kChoice, id: "map", label: u.tr("lbl_map"), desc: u.tr("note_map"), pic: stagePics[stage], values: maps, at: stage,
+			set: func(i int) { s.Stage = i; u.changed() }},
+		{kind: kChoice, id: "time", label: u.tr("lbl_dur"), desc: u.tr("note_dur"), values: durations, at: max(0, slices.Index(minutes, s.MatchMin)),
+			set: func(i int) { s.MatchMin = minutes[i]; u.changed() }},
+		{kind: kButton, id: "who", label: u.tr("lbl_who"), desc: u.tr("ds_who"), pic: art.Squad, act: func() { u.openFrom("bots", tabBots) }},
+		{label: u.tr("h_all_set")}, play}
 }
 
 func (u *ui) prepare() { u.getReady(false) }
@@ -156,14 +199,17 @@ func (u *ui) hostRows() []row {
 	}
 	bots := u.onOff("fbots", "lbl_fill_bots", "ds_fill_bots", &u.set.FriendBots)
 	bots.pic = art.Fight
-	return []row{{label: u.tr("h_your_match")},
+	r := []row{{label: u.tr("h_your_match")},
 		{kind: kChoice, id: "net", label: u.tr("lbl_network"), desc: u.tr("ds_network"), extra: u.tr("your_address", u.st.Networks[at].IP), pic: art.Partners,
 			values: names, at: at, set: func(i int) { u.set.Network = u.st.Networks[i].ID; u.changed() }},
-		bots,
-		{kind: kButton, id: "friends", label: u.tr("h_accepted"), desc: u.tr("ds_accepted"), pic: art.Squad, text: strconv.Itoa(len(u.set.Friends)),
-			act: func() { u.enter("friends", "") }},
-		{label: u.tr("h_all_set")},
-		{kind: kButton, id: "open", label: u.tr("btn_open_play"), desc: u.tr("ds_open_play"), extra: u.tr("fw_once"), pic: art.Partners, act: u.playFriends}}
+		bots}
+	if u.set.FriendBots {
+		r = append(r, u.countRow(), u.levelRow())
+	}
+	return append(r, row{kind: kButton, id: "friends", label: u.tr("h_accepted"), desc: u.tr("ds_accepted"), pic: art.Squad, text: strconv.Itoa(len(u.set.Friends)),
+		act: func() { u.enter("friends", "") }},
+		row{label: u.tr("h_all_set")},
+		row{kind: kButton, id: "open", label: u.tr("btn_open_play"), desc: u.tr("ds_open_play"), extra: u.tr("fw_once"), pic: art.Partners, act: u.playFriends})
 }
 
 // openRows is the same page with the server open: who wants in, the password and who is here.
@@ -177,7 +223,7 @@ func (u *ui) openRows() []row {
 	if len(st.Requests) == 0 {
 		r = append(r, row{kind: kNote, id: "noask", label: u.tr("no_requests"), desc: u.tr("ds_no_requests"), pic: art.Partners, wait: true})
 	}
-	r = append(r, row{label: u.tr("h_room")})
+	r = append(r, row{label: u.tr("h_how")}, row{kind: kNote, id: "how", label: u.tr("how_match"), desc: u.tr("ds_how_host"), pic: art.Fight})
 	if st.Room == "" {
 		r = append(r, row{kind: kNote, id: "noroom", label: u.tr("no_room"), desc: u.tr("ds_make_room"), pic: art.Hall})
 	} else {
@@ -261,10 +307,8 @@ func (u *ui) joinRows() []row {
 
 func (u *ui) joinedRows() []row {
 	st, j := &u.st, u.st.Joined
-	r := []row{{label: u.tr("h_server_of", j.Name)}}
-	if j.Room == "" {
-		r = append(r, row{kind: kNote, id: "noroom", label: u.tr("wait_room"), desc: u.tr("ds_wait_room", j.Name), pic: art.Hall, wait: true})
-	} else {
+	r := []row{{label: u.tr("h_server_of", j.Name)}, {kind: kNote, id: "how", label: u.tr("how_match"), desc: u.tr("ds_how_join", j.Name), pic: art.Fight}}
+	if j.Room != "" {
 		r = append(r, row{kind: kButton, id: "room", label: u.tr("h_room_code"), desc: u.tr("ds_join_room"), pic: art.Hall, text: j.Room, act: func() { u.copy(j.Room) }})
 	}
 	r = append(r, row{label: u.tr("tb_game")})

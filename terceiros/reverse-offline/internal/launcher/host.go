@@ -91,6 +91,11 @@ type prefs struct {
 	Network      string   `json:"network"` // "" = the VPN that is on
 }
 
+// noName is what the player is called until they choose.
+const noName = "Player"
+
+func (p prefs) named() bool { return p.PlayerName != "" && p.PlayerName != noName }
+
 func (p prefs) body() map[string]any {
 	if p.Friends == nil {
 		p.Friends = []friend{} // an empty list clears it, a missing one does not
@@ -128,6 +133,7 @@ type status struct {
 	OverlayProblem string    `json:"overlay_problem"`
 	Settings       prefs     `json:"settings"`
 	Prepared       bool      `json:"prepared"` // the first page was answered
+	Finding        bool      `json:"finding"`  // looking for the game on this PC
 	Version        string    `json:"version"`
 	Update         string    `json:"update"` // a newer version, "" = none
 	Networks       []network `json:"networks"`
@@ -177,4 +183,15 @@ func address(s string) string {
 		return ""
 	}
 	return m[1] + m[2]
+}
+
+// anyoneHere says whether closing the server would cut someone off: who already left, or only is on the list, does not count.
+func anyoneHere(guests []guest) bool {
+	for _, g := range guests {
+		switch g.State {
+		case "menu", "queue", "room", "match", "silent":
+			return true
+		}
+	}
+	return false
 }

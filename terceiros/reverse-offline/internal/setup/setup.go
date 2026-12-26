@@ -26,7 +26,7 @@ import (
 const (
 	AppID        = "1236300"
 	KnownBuild   = "11027038"   // the last build, and the one everything here was tested with
-	ShortcutName = "RE-Nascido" // ':' is not allowed in file names
+	ShortcutName = "RE-NASCIDO" // ':' is not allowed in file names
 	gameExe      = "Reverse.exe"
 	defaultDir   = "Resident Evil ReVerse"
 	dllName      = "steam_api64.dll"

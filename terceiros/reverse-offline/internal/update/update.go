@@ -71,6 +71,9 @@ func Newer(a, b string) bool {
 	return false
 }
 
+// ErrNotPublic: GitHub answered, but nobody outside the project can see its page yet.
+var ErrNotPublic = errors.New("the page of the project is not public")
+
 // Release is a newer version that can be downloaded.
 type Release struct {
 	Version string
@@ -106,6 +109,9 @@ func get(ctx context.Context, address, accept string) (*http.Response, error) {
 	}
 	if r.StatusCode != http.StatusOK {
 		r.Body.Close()
+		if r.StatusCode == http.StatusNotFound {
+			return nil, ErrNotPublic
+		}
 		return nil, fmt.Errorf("GitHub answered %d", r.StatusCode)
 	}
 	return r, nil

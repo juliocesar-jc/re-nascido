@@ -43,3 +43,4 @@ func Open(string, ...string) error                              { return errOS }
 func SteamOpen() bool                                           { return false }
 func CloseSteam() (func(), error)                               { return nil, errOS }
 func SteamName() string                                         { return "" }
+func Places() []string                                          { return nil }
