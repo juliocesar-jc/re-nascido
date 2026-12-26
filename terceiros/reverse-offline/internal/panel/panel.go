@@ -128,7 +128,9 @@ type Panel struct {
 	newer    *update.Release // nil = this is the newest version, as far as we know
 	self     door.Key        // see key
 	keyOnce  sync.Once
-	launched time.Time        // when the game was asked to open, until it does
+	launched time.Time        // when the game was asked to open, until it is open for good
+	up       time.Time        // when it was first seen open since then
+	upLast   time.Time        // and last
 	src      setup.Source     // where the game comes from; see useSource
 	over     *overlay.Overlay // nil until Serve
 }

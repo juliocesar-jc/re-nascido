@@ -35,13 +35,16 @@
 - Em um PC lento, a partida com bots podia nunca começar: o jogo repetia um pacote antes de ver a resposta, os bots respondiam de novo com outro número, e o jogo passava a ignorar os bots.
 - O launcher podia fechar sozinho depois de muito uso do F8 e dos avisos.
 - Com o jogo já aberto, "Abrir o jogo" parecia não fazer nada. Agora traz o jogo para a frente.
+- Se o jogo abrisse e fechasse na mesma hora, o launcher não dizia nada. Agora ele avisa e procura o motivo.
+- O aviso de que o RE:NASCIDO foi removido saía no idioma do Windows, e não no escolhido.
+- Na preparação, o launcher dizia "Jogo não encontrado" enquanto ainda procurava.
 - Uma das dicas de carregamento cobria o texto "Mudar Dica".
 - "Procurar atualização" culpava a internet quando a página do projeto não estava pública.
 - "Testar tudo" acusava um problema na porta do servidor que não existia.
 - Com o jogo ainda carregando, o F8 abria, mas as setas e o Enter não respondiam.
 
 ### Ainda não testado
-- Uma partida entre pessoas do começo ao fim. Em duas máquinas virtuais, os dois jogadores entraram na mesma sala e no mapa. Os jogos caíram logo depois, porque essas máquinas não têm placa de vídeo e congelavam.
+- Uma partida entre pessoas do começo ao fim. Em duas máquinas virtuais sem placa de vídeo, o servidor junta os dois na Partida Padrão, mas os jogos são lentos demais e desistem antes de o mapa abrir. Pela sala com senha, os dois chegaram ao mapa e caíram logo depois.
 - A atualização em um clique, que depende de o projeto estar público.
 - Um controle de verdade.
 

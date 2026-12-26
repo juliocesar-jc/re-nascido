@@ -179,7 +179,7 @@ func (u *ui) take(st status) {
 	u.known = true
 	u.follow(was)
 	u.offer()
-	if launching == "opening" && st.Launching == "failed" {
+	if st.Launching != launching && (st.Launching == "failed" || st.Launching == "closed") {
 		u.explain()
 	}
 	if u.set.Lang != "" {
