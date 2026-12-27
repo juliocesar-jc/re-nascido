@@ -9,19 +9,18 @@ Com amigos pelo Radmin VPN ou sozinho contra bots.
 
 ![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-1a1a1a?style=for-the-badge&logo=windows&logoColor=white)
 ![Go](https://img.shields.io/badge/Go-1.27.5-1a1a1a?style=for-the-badge&logo=go&logoColor=white)
-![C#](https://img.shields.io/badge/C%23-instaladores-1a1a1a?style=for-the-badge)
 ![Idiomas](https://img.shields.io/badge/idiomas-PT%20%7C%20EN%20%7C%20ES-c8102e?style=for-the-badge)
 
 [Trailer](#trailer) · [O que é](#o-que-é) · [Como jogar](#como-jogar) · [O launcher](#o-launcher) · [Dentro do jogo](#dentro-do-jogo-f8) · [Problemas](#algo-não-funciona) · [Segurança](#segurança) · [Tecnologias](#tecnologias) · [Montar](#montar)
 
 </div>
 
-> **Este projeto existe por causa do [reverse-offline](https://github.com/Ryan6795/reverse-offline), de [Ryan6795](https://github.com/Ryan6795).** O servidor, os bots e o estudo de como o jogo conversa com a rede são a base que ele fez e liberou com licença MIT. O RE:NASCIDO coloca por cima o launcher, os instaladores, o modo amigos com firewall, o overlay e o visual. Obrigado, Ryan!
+> **Este projeto existe por causa do [reverse-offline](https://github.com/Ryan6795/reverse-offline), de [Ryan6795](https://github.com/Ryan6795).** O servidor, os bots e o estudo de como o jogo conversa com a rede são a base que ele fez e liberou com licença MIT. O RE:NASCIDO coloca por cima o launcher, o modo amigos, o painel no jogo e o visual. Obrigado, Ryan!
 >
 > *This project is built on [reverse-offline](https://github.com/Ryan6795/reverse-offline) by [Ryan6795](https://github.com/Ryan6795) (MIT). The server, the bots and the protocol research are his work.*
 
 <div align="center">
-<img src="docs/midia/launcher.gif" alt="O launcher em uso: menu principal, menu Jogar e a tela de bots" width="800">
+<img src="docs/midia/launcher.gif" alt="O launcher em uso: menu, hospedar, aceitar um amigo e entrar no jogo de alguém" width="800">
 </div>
 
 ## Trailer
@@ -42,9 +41,10 @@ O servidor oficial do Resident Evil Re:Verse foi desligado, e sem ele o jogo nã
 | | |
 |---|---|
 | **Jogar com bots** | De 1 a 5 bots que andam pelo mapa, miram, atiram, recarregam, esquivam e voltam como criatura |
-| **Jogar com amigos** | Sala privada pelo Radmin VPN, aberta só para quem está na sua lista |
+| **Jogar com amigos** | O launcher acha seus amigos na mesma rede. Ninguém digita IP nem senha, e só entra quem você aceitar |
+| **Tudo em um programa** | Instalar, hospedar, entrar, atualizar e remover ficam no launcher |
 | **Launcher nativo** | Janela do Windows no estilo dos menus do Resident Evil Requiem. Sem navegador e sem janela preta |
-| **Overlay no jogo** | Código da sala, quem entrou e a próxima partida, sem sair do jogo |
+| **Painel no jogo (F8)** | Aceitar amigos, ver quem entrou e mudar a próxima partida, sem sair do jogo |
 | **Bots do seu jeito** | Três dificuldades prontas, 11 personagens, nomes e 12 ajustes finos |
 | **Três idiomas** | Português, inglês e espanhol, trocados na hora |
 | **Steam ou pasta** | Acha o jogo pela Steam ou usa a pasta que você apontar |
@@ -67,56 +67,65 @@ Projeto de fã, sem ligação com a Capcom. **O jogo não vem aqui.**
 
 ### Baixar
 
-**[Instalar-RE-NASCIDO.zip](https://github.com/juliocesar-jc/re-nascido/releases/download/v1.0.0-rc/Instalar-RE-NASCIDO.zip)** (versão 1.0.0 RC) · [Notas da versão](https://github.com/juliocesar-jc/re-nascido/releases/tag/v1.0.0-rc) · [Changelog](CHANGELOG.md)
+**[RE-NASCIDO.exe](https://github.com/juliocesar-jc/re-nascido/releases/download/v1.0.0-rc2/RE-NASCIDO.exe)** (versão 1.0.0 RC2) · [Notas da versão](https://github.com/juliocesar-jc/re-nascido/releases/tag/v1.0.0-rc2) · [Changelog](CHANGELOG.md)
 
-Extraia o zip. Dentro há dois programas:
+É um arquivo só, para quem hospeda e para quem entra. Abra, e ele se instala na sua conta do Windows, sem pedir administrador, e cria o atalho **RE-NASCIDO**. Depois disso, o arquivo baixado pode ser apagado.
 
-| Programa | Para quem |
-|---|---|
-| `Hospedar RE-NASCIDO.exe` | Quem vai jogar com bots ou abrir a partida para os amigos |
-| `Instalar Mod RE-NASCIDO.exe` | Quem só vai entrar na partida de alguém |
+Na primeira vez, o launcher procura o jogo no seu PC e pergunta o seu nome. Clique em **Preparar e continuar** e pronto.
+
+![Preparar o jogo](docs/midia/preparar.jpg)
 
 ### Sozinho, contra bots
 
-1. Abra `Hospedar RE-NASCIDO`, clique em **Instalar servidor** e depois em **Abrir o RE:Nascido**.
-2. Se o seu jogo não é o da Steam, vá em **Opções > Jogo**, mude a **Origem do jogo** para **Externo** e escolha a pasta.
-3. Vá em **Jogar > Jogar com bots**. O servidor liga e o jogo abre sozinho.
-4. No jogo, escolha **Partida Padrão**. Os bots entram com você.
+1. Clique em **Jogar com bots**, escolha quantos bots, a dificuldade e o mapa, e clique em **Abrir o jogo**.
+2. No jogo, vá em **Partida Padrão > Organizar partida**. Os bots entram com você.
 
-### Com amigos: quem hospeda
+### Com amigos
 
-1. Ligue o Radmin VPN.
-2. Em **Jogadores**, coloque o IP do Radmin de cada pessoa. Pode colar a mensagem inteira, o launcher acha o IP nela.
-3. Ainda em **Jogadores**, use **Copiar convite** e mande para elas. O seu IP já vai preenchido.
-4. Vá em **Jogar > Jogar com amigos** e aceite o pedido do Windows. Ele aparece quando você abre a partida para os amigos e serve para liberar só os IPs da sua lista.
-5. No jogo, crie uma partida com senha. O código aparece no overlay e no programa de quem foi convidado.
+Todo mundo precisa estar na mesma rede do Radmin VPN: uma pessoa cria a rede e as outras entram nela. Outra VPN ou a rede de casa também servem.
 
-### Com amigos: quem entra
+**Quem hospeda**
 
-Escolha um dos dois jeitos:
+1. Clique em **Hospedar para amigos** e em **Abrir servidor e jogar**. Só na primeira vez, o Windows pede permissão para abrir o firewall.
+2. Quando alguém pedir para entrar, aceite pelo **F8**, dentro do jogo, ou no launcher. Cada pessoa só precisa ser aceita uma vez.
+3. No jogo, vá em **Partida Padrão > Organizar partida**.
 
-- **Pelo instalador:** abra `Instalar Mod RE-NASCIDO`, cole o IP do host, clique em **Instalar mod** e depois em **Jogar**. Ele avisa quando o servidor abrir e mostra o código da sala.
-- **Pelo launcher:** vá em **Jogar > Entrar no jogo de um amigo**, cole o IP do host e escolha **Conectar**. Se o host não estiver aberto ou não tiver colocado você na lista, o launcher avisa antes de abrir o jogo.
+**Quem entra**
 
-| Instalar o mod | Esperar a sala | Hospedar |
-|---|---|---|
-| ![Instalador do mod](instalador-amigos/imagens/1-instalar-mod.jpg) | ![Código da sala e botão Jogar](instalador-amigos/imagens/2-jogar.jpg) | ![Instalador do servidor](instalador-amigos/imagens/3-hospedar.jpg) |
+1. Clique em **Entrar no jogo de um amigo** e escolha o servidor na lista.
+2. Espere a pessoa aceitar. O jogo abre sozinho.
+3. No jogo, vá em **Partida Padrão > Organizar partida**.
+
+A partida começa sozinha quando quem hospeda e todos os amigos com o jogo aberto estiverem procurando. Ninguém digita senha. Se alguém demorar mais de 1 minuto, ela começa sem essa pessoa.
+
+<details>
+<summary><b>Prefere escolher o mapa ou os times?</b></summary>
+
+<br>
+
+Quem hospeda cria uma sala em **Partida com Senha**. A senha aparece sozinha no launcher e no F8 de todos. Os amigos escolhem **Partida com Senha > Entrar na Sala** e digitam a senha.
+
+</details>
+
+| Hospedar | Entrar |
+|---|---|
+| ![Página de hospedar, com os amigos procurando partida](docs/midia/hospedar.jpg) | ![Lista de servidores na rede](docs/midia/entrar.jpg) |
 
 ## O launcher
 
 ### Menu principal
 
-![Menu principal](instalador-amigos/imagens/7-menu.jpg)
+![Menu principal](docs/midia/menu.jpg)
 
 No canto direito ficam o seu nome e um cardiograma, que mostra como está o servidor: parado, abrindo o jogo, tudo ligado ou em partida.
 
 | Item | O que faz |
 |---|---|
-| **Jogar** | Bots, amigos, entrar no jogo de alguém ou só ligar o servidor |
-| **Jogadores** | O seu IP, o convite e quem pode entrar |
-| **Bots** | Dificuldade, nomes, personagens e comportamento |
-| **Opções** | Partida, jogo, overlay, idioma e diagnóstico |
-| **Sair** | Fecha o launcher e desliga o servidor. Se houver servidor ligado, ele pergunta antes |
+| **Jogar com bots** | Quantidade, dificuldade, mapa e duração. Liga o servidor só neste PC e abre o jogo |
+| **Hospedar para amigos** | Abre o servidor para a sua rede, mostra os pedidos e quem está aqui |
+| **Entrar no jogo de um amigo** | Procura os servidores da rede e pede para entrar |
+| **Opções** | Jogo, bots e sistema |
+| **Sair** | Fecha o launcher e desliga o servidor. Se houver amigos no servidor ou um jogo aberto com ele, pergunta antes |
 
 **Controles**
 
@@ -126,46 +135,49 @@ No canto direito ficam o seu nome e um cardiograma, que mostra como está o serv
 | Confirmar | Enter ou clique | A |
 | Voltar | Esc ou botão direito | B |
 | Trocar de aba | Q e E | LB e RB |
-| Trocar de parte, em Bots | 1 e 3 | LT e RT |
 
-### Jogar
+### Jogar com bots
 
-![Menu Jogar](instalador-amigos/imagens/4-painel-jogar.jpg)
+![Página Jogar com bots](docs/midia/jogar-com-bots.jpg)
+
+| Item | O que muda |
+|---|---|
+| **Bots** | De 1 a 5 |
+| **Dificuldade** | Fácil, Médio ou Difícil |
+| **Mapa** | Aleatório, Delegacia de Raccoon City, Casa dos Baker, Vilarejo, Tutorial ou Área de treino. Escolher o mapa é experimental |
+| **Duração** | De 1 a 30 minutos. O padrão do jogo é 5, e mudar é experimental |
+| **Nomes e personagens** | Abre a aba Bots, em Opções |
+
+O mapa e a duração valem só para o jogo com bots.
+
+### Hospedar para amigos
 
 | Item | O que faz |
 |---|---|
-| **Jogar com bots** | Liga o servidor só neste PC e abre o jogo |
-| **Jogar com amigos** | Abre o servidor só para a sua lista e abre o jogo |
-| **Entrar no jogo de um amigo** | Conecta no servidor de quem convidou você. Não precisa ligar um servidor |
-| **Ligar só o servidor** | Liga sem abrir o jogo. Com ele ligado, vira **Desligar servidor** |
+| **Rede** | Em qual rede o servidor abre. A VPN ligada vem escolhida; a rede de casa só é usada se você escolher |
+| **Completar com bots** | Preenche os lugares que sobrarem. Ligado, mostra a quantidade e a dificuldade |
+| **Amigos aceitos** | Quem pode entrar sem pedir. Dá para tirar alguém da lista |
 
-![Entrar no jogo de um amigo](docs/midia/entrar-no-jogo.jpg)
+![Pedido para entrar](docs/midia/pedido.jpg)
 
-### Opções > Partida
+### Entrar no jogo de um amigo
 
-![Aba Partida](docs/midia/opcoes-partida.jpg)
+Os servidores da sua rede aparecem pelo nome, sem IP. Se nenhum aparecer em alguns segundos, a página mostra um campo para digitar o endereço, para redes que não deixam os PCs se acharem.
 
-| Opção | O que muda |
-|---|---|
-| **Seu nome** | O nome que os outros veem |
-| **Bots** | De 1 a 5 |
-| **Mapa** | Aleatório, Delegacia de Raccoon City, Casa dos Baker, Vilarejo, Tutorial ou Área de treino. Escolher o mapa é experimental |
-| **Duração** | De 1 a 30 minutos. O padrão do jogo é 5, e mudar é experimental |
-| **Bots com amigos** | Completa a sala privada com bots, guardando o lugar de cada convidado |
-| **Quem hospeda** | **Você**, com bots que jogam por conta própria, ou uma **partida gravada**, com um bot que repete o que foi gravado |
-| **Conteúdo do jogo** | Define quais personagens aparecem. A 3.5, recomendada, tem todos |
+### Opções > Jogo
 
-O mapa e a duração valem para o jogo com bots. Com amigos, vale o que for escolhido no jogo.
+![Aba Jogo](docs/midia/opcoes-jogo.jpg)
+
+- **Seu nome:** o que seus amigos veem na lista de servidores e dentro do jogo.
+- **Origem do jogo:** **Steam** acha o jogo sozinha. **Externo** usa a pasta que você escolher, e reconhece o programa do jogo mesmo com outro nome.
+- **Visual do RE:NASCIDO:** a logo e o menu dentro do jogo. Dá para tirar e colocar.
+- **Colocar a conta no máximo:** opcional. Leva o Passe de Batalha ao nível 120 e os pontos a 999.999. O seu progresso de antes fica guardado, e **Voltar ao meu progresso** traz tudo de volta.
 
 ### Opções > Bots
 
-![Aba Bots](instalador-amigos/imagens/9-painel-bots.jpg)
+![Aba Bots](docs/midia/opcoes-bots.jpg)
 
-**Quem joga:** a dificuldade (Fácil, Médio ou Difícil), o nome e o personagem de cada bot. Os personagens são Leon, Claire, Hunk, Jill, Ada, Chris, Umber Eyes, Canine, Lobo, Night Howl e Tundra, ou aleatório.
-
-| Comportamento | Ajuste fino |
-|---|---|
-| ![Comportamento dos bots](docs/midia/bots-comportamento.jpg) | ![Ajuste fino dos bots](docs/midia/bots-ajuste-fino.jpg) |
+A dificuldade, o comportamento, o nome e o personagem de cada bot. Os personagens são Leon, Claire, Hunk, Jill, Ada, Chris, Umber Eyes, Canine, Lobo, Night Howl e Tundra, ou aleatório.
 
 <details>
 <summary><b>Todos os ajustes dos bots</b></summary>
@@ -194,45 +206,41 @@ O mapa e a duração valem para o jogo com bots. Com amigos, vale o que for esco
 | Distância máxima | 4 a 35 m |
 | Chance de esquiva | 0 a 100% |
 
-Mudar um ajuste fino deixa a dificuldade como **Personalizada**.
+O ajuste fino fica em **Opções > Sistema > Avançado**. Mudar qualquer um deixa a dificuldade como **Personalizada**.
 
 </details>
-
-### Opções > Jogadores
-
-![Aba Jogadores](instalador-amigos/imagens/5-painel-jogadores.jpg)
-
-- **Copiar IP:** o seu endereço no Radmin.
-- **Copiar convite:** a mensagem pronta para mandar, com o seu IP.
-- **Copiar opção da Steam:** para quem abre o jogo pela Steam sem usar o instalador do mod.
-- **Jogador 1 a 5:** o IP e o nome de quem pode entrar. Quem não está na lista não conecta. Apague o IP para tirar a pessoa.
-
-### Opções > Jogo
-
-![Aba Jogo](docs/midia/opcoes-jogo.jpg)
-
-- **Origem do jogo:** **Steam** acha o jogo sozinha. **Externo** usa a pasta que você escolher, e reconhece o programa do jogo mesmo com outro nome.
-- **Colocar a conta no máximo:** opcional. Leva o Passe de Batalha ao nível 120 e os pontos a 999.999. O seu progresso de antes fica guardado, e **Voltar ao meu progresso** traz tudo de volta.
-- **Criar atalho:** na área de trabalho e no menu Iniciar.
-
-### Opções > Overlay
-
-![Aba Overlay](docs/midia/opcoes-overlay.jpg)
-
-- **Tecla:** de F5 a F11, ou desligado. O padrão é **F8**.
-- **Avisos rápidos:** mostram por cima do jogo quando a sala abre ou alguém entra, sai ou cai.
-- **Ver como fica:** mostra o overlay na hora, sem abrir o jogo.
 
 ### Opções > Sistema
 
 | Sistema | Testar tudo |
 |---|---|
-| ![Aba Sistema](docs/midia/opcoes-sistema.jpg) | ![Resultado do Testar tudo](instalador-amigos/imagens/6-testar-tudo.jpg) |
+| ![Aba Sistema](docs/midia/opcoes-sistema.jpg) | ![Resultado do Testar tudo](docs/midia/testar-tudo.jpg) |
 
-- **Idioma:** português, inglês ou espanhol.
-- **Testar tudo:** confere o jogo, o endereço, o servidor, o Radmin, a lista de jogadores, o firewall e o overlay. Não muda nada.
+- **Idioma:** português, inglês ou espanhol. Vale também para o F8.
+- **Testar tudo:** confere o jogo, o servidor, a rede, o firewall e o painel no jogo. Não muda nada. Se o jogo não abrir, o launcher faz esse teste sozinho e mostra só o que falhou.
+- **Painel no jogo:** a tecla, de F5 a F11 ou desligada (o padrão é **F8**), os avisos rápidos por cima do jogo e uma prévia para ver como fica.
+- **Procurar atualização:** o launcher também avisa sozinho quando sai uma versão nova, e atualiza com um clique.
+- **Avançado:** o que quase ninguém precisa mexer.
+- **Remover o RE:NASCIDO:** tira o programa, o visual, os atalhos e a permissão do firewall. O progresso do jogo fica. Também dá para remover em **Aplicativos instalados**, no Windows.
+
+<details>
+<summary><b>O que tem em Avançado</b></summary>
+
+<br>
+
+| Avançado | Ajuste fino dos bots |
+|---|---|
+| ![Página Avançado](docs/midia/avancado.jpg) | ![Ajuste fino dos bots](docs/midia/bots-ajuste-fino.jpg) |
+
+- **Ajuste fino dos bots:** doze ajustes de mira, tiro e movimento.
+- **Quem hospeda:** **Você**, com bots que jogam por conta própria, ou uma **partida gravada**, com um bot que repete o que foi gravado.
+- **Conteúdo do jogo:** define quais personagens aparecem. A 3.5, recomendada, tem todos.
+- **Ligar só o servidor:** sem abrir o jogo.
 - **Registro técnico:** o que o servidor anotou, para quem for ajudar você.
-- **Limpar regras do firewall:** só aparece se alguma regra tiver sobrado.
+- **Remover regras:** tira a permissão do firewall. O Windows pergunta de novo quando você hospedar.
+- **Atalho:** cria ou remove, na área de trabalho e no menu Iniciar.
+
+</details>
 
 | English | Español |
 |---|---|
@@ -241,14 +249,14 @@ Mudar um ajuste fino deixa a dificuldade como **Personalizada**.
 ## Dentro do jogo (F8)
 
 <div align="center">
-<img src="docs/midia/overlay.gif" alt="O overlay abrindo por cima do jogo, trocando o mapa e fechando" width="720">
+<img src="docs/midia/painel.jpg" alt="O painel do F8, com um amigo pedindo para entrar" width="720">
 </div>
 
-O F8 abre o RE:Nascido por cima da partida, sem Alt+Tab. Use as setas e Enter, ou o mouse. O jogo não pausa.
+O F8 abre o RE:NASCIDO por cima da partida, sem Alt+Tab. Use as setas e Enter, ou o mouse. O jogo não pausa.
 
 - **Com bots:** muda a quantidade, o mapa e a duração da próxima partida, e desliga o servidor.
-- **Com amigos:** mostra o código da sala e quem já entrou, copia o convite e fecha o servidor.
-- **Quem só joga:** vê a janela do instalador com o código da sala.
+- **Quem hospeda:** aceita ou recusa pedidos, vê quem já está procurando partida e fecha o servidor.
+- **Quem entrou no jogo de alguém:** vê o que escolher no jogo e, se houver sala, a senha dela.
 
 A tecla só funciona com o jogo na frente. Fora dele, ela continua livre para os outros programas.
 
@@ -259,7 +267,7 @@ Comece por **Opções > Sistema > Testar tudo**.
 <details>
 <summary><b>O F8 não aparece</b></summary>
 
-Nas opções de vídeo do jogo, use o modo janela sem bordas. Em tela cheia exclusiva, nenhuma janela aparece por cima. Confira também a tecla em **Opções > Overlay**.
+Nas opções de vídeo do jogo, use o modo janela sem bordas. Em tela cheia exclusiva, nenhuma janela aparece por cima. Confira também a tecla em **Opções > Sistema**.
 </details>
 
 <details>
@@ -269,9 +277,15 @@ Vá em **Opções > Jogo**. Com o jogo fora da Steam, mude para **Externo** e es
 </details>
 
 <details>
-<summary><b>"O host não respondeu"</b></summary>
+<summary><b>O servidor do meu amigo não aparece</b></summary>
 
-Confira com o host se o Radmin está ligado nos dois PCs, se ele já escolheu **Jogar com amigos** e se o seu IP está na lista dele.
+Confira se os dois estão na mesma rede do Radmin e se quem hospeda já abriu o servidor. Se ainda não aparecer, digite o endereço no campo que surge na página.
+</details>
+
+<details>
+<summary><b>A partida com amigos não começa</b></summary>
+
+Ela espera até 1 minuto por quem está com o jogo aberto e ainda não procura. Veja quem falta em **Hospedar para amigos**: a pessoa precisa aparecer como **Procurando partida**. São necessárias pelo menos duas pessoas procurando.
 </details>
 
 <details>
@@ -295,23 +309,24 @@ Não libere nem crie exceção. Avise quem te mandou ou abra uma issue.
 ## Segurança
 
 - **Fechado por padrão.** Com bots, o servidor só atende o seu próprio PC. Ele só abre para os amigos quando você manda, e volta fechado quando o launcher reabre.
-- **Só a sua lista entra.** O servidor recusa qualquer IP que não esteja nela, e o código da sala só vai para quem está.
-- **Firewall temporário.** O Windows pede permissão e o launcher libera duas portas (TCP 5080 e UDP 5070), só para a lista, e bloqueia o resto na rede do Radmin. As regras saem sozinhas alguns segundos depois de fechar.
+- **Só entra quem você aceitou.** Cada pessoa tem uma chave própria, criada pelo launcher. Outra pessoa no mesmo endereço ou com o mesmo nome precisa pedir de novo, e a senha da sala só vai para quem foi aceito.
+- **Firewall.** O Windows pede permissão uma vez, e a regra vale só para este programa, em quatro portas (TCP 5080 e 5071, UDP 5070 e 5071), e só para redes locais e VPNs. Ela sai quando você remove o RE:NASCIDO.
+- **Atualizações conferidas.** O launcher consulta as versões na página do projeto no GitHub, sem mandar nada sobre você, e só abre um arquivo baixado se ele for idêntico ao publicado.
 - **Sem segredos nos registros.** Tíquetes da Steam e tokens não são anotados.
 - **O jogo fica intacto.** Nenhum arquivo original muda e nada é colocado dentro do processo dele. O servidor apenas lê a posição dos jogadores, para os bots saberem onde você está.
 
 <details>
-<summary><b>O que os programas mudam no seu PC</b></summary>
+<summary><b>O que o programa muda no seu PC</b></summary>
 
 <br>
 
-- Colocam dois arquivos novos na pasta do jogo, com imagens e textos. Nenhum arquivo original muda.
-- **Origem Steam:** escrevem o IP do host na opção de inicialização do Re:Verse. As outras opções ficam, e uma cópia do arquivo da Steam é guardada ao lado, em `localconfig.vdf.antes-do-RE-NASCIDO`.
-- **Origem Externo:** a Steam não é usada nem alterada. A pasta do jogo e o IP do host ficam anotados em `HKEY_CURRENT_USER\Software\RE-NASCIDO`.
-- **Só para quem hospeda:** criam a pasta `RE-Nascido`, dois atalhos e uma anotação na mesma chave do registro.
-- **Só se você escolher "Colocar a conta no máximo":** mudam os pontos e o nível no seu progresso, e guardam o de antes em `conta-guardada`.
+- Fica em `%LOCALAPPDATA%\Programs\RE-Nascido`, com os ajustes ao lado, e cria dois atalhos e a entrada em **Aplicativos instalados**.
+- Coloca dois arquivos novos na pasta do jogo, com imagens e textos. Nenhum arquivo original muda.
+- **Origem Steam:** se uma versão antiga deixou um endereço nas opções de inicialização do jogo, ele sai. A Steam só fecha com a sua permissão, e uma cópia do arquivo dela é guardada ao lado, em `localconfig.vdf.antes-do-RE-NASCIDO`.
+- **Só para quem hospeda:** a regra do Firewall do Windows. É o único momento que pede administrador, além de tirar essa regra.
+- **Só se você escolher "Colocar a conta no máximo":** muda os pontos e o nível no seu progresso, e guarda o de antes em `conta-guardada`.
 
-Os instaladores não pedem administrador, não baixam nada e não trazem o IP de ninguém. Para desfazer, abra o mesmo programa de novo.
+Quem já usava "Hospedar" e "Instalar Mod" só precisa abrir o arquivo novo: ele aproveita os ajustes, a lista de amigos e o visual, e troca o atalho.
 
 </details>
 
@@ -323,9 +338,8 @@ Os instaladores não pedem administrador, não baixam nada e não trazem o IP de
 | **Navegação dos bots** | Grades de caminho tiradas das colisões dos mapas, com busca A* |
 | **Launcher** | Go com Win32, Direct2D e DirectWrite, sem navegador nem biblioteca de interface |
 | **Controle** | XInput |
-| **Overlay** | Janela Win32 comum, por cima do jogo |
+| **Painel no jogo** | Janela Win32 comum, por cima do jogo |
 | **Fundos do launcher** | Lidos do `re_chunk_000.pak` do jogo instalado, com [klauspost/compress](https://github.com/klauspost/compress) (zstd) |
-| **Instaladores** | C# e Windows Forms, com o compilador que já vem no Windows |
 | **Visual dentro do jogo** | [Node.js](https://nodejs.org) e ffmpeg |
 | **Montagem e testes** | PowerShell e GitHub Actions |
 | **Fontes** | Cutive, Saira, Hind e Special Elite, todas livres |
@@ -341,7 +355,7 @@ flowchart LR
         S["Servidor"]
         B["Bots"]
         J["Re:Verse"]
-        O["Overlay (F8)"]
+        O["Painel (F8)"]
         L -- liga --> S
         L -- abre --> J
         L -- mostra --> O
@@ -349,9 +363,12 @@ flowchart LR
         J <-- "TCP 5080 · UDP 5070" --> S
         O -. por cima .- J
     end
-    subgraph Amigo["PC de um amigo da lista"]
+    subgraph Amigo["PC de um amigo"]
+        L2["Launcher"]
         J2["Re:Verse"]
+        L2 -- abre --> J2
     end
+    L2 -- "acha e pede para entrar · 5071" --> L
     J2 <-- "Radmin VPN" --> S
 ```
 
@@ -361,7 +378,7 @@ Para ir mais fundo, veja [arquitetura](terceiros/reverse-offline/docs/architectu
 
 ## Montar
 
-1. Windows 10 ou 11 de 64 bits. O compilador dos instaladores já vem no Windows.
+1. Windows 10 ou 11 de 64 bits.
 2. [Go 1.27.5](https://go.dev/dl/), instalado ou extraído em `ferramentas\go-1.27.5`.
 3. No PowerShell, nesta pasta:
 
@@ -369,7 +386,7 @@ Para ir mais fundo, veja [arquitetura](terceiros/reverse-offline/docs/architectu
 powershell -ExecutionPolicy Bypass -File .\montar-tudo.ps1
 ```
 
-Ele testa, compila e deixa em `prontos` a pasta `Instalar RE-NASCIDO` e o zip dela. Não baixa nada e não mexe na Steam nem no jogo. O GitHub roda o mesmo script a cada envio.
+Ele testa, compila e deixa o `RE-NASCIDO.exe` em `prontos`. Não baixa nada e não mexe na Steam nem no jogo. O GitHub roda o mesmo script a cada envio.
 
 Para refazer a logo e os textos dentro do jogo também são necessários Node 22.15 ou mais novo, ffmpeg e o jogo instalado pela Steam.
 
@@ -378,7 +395,6 @@ Para refazer a logo e os textos dentro do jogo também são necessários Node 22
 | Pasta | O que é |
 |---|---|
 | `terceiros/reverse-offline` | O servidor, os bots e o launcher (Go) |
-| `instalador-amigos` | Os dois instaladores (C#), o `readme.txt` e as imagens que vão com eles |
 | `mod-visual/fonte` | O que gera a logo e os textos dentro do jogo (Node) |
 | `docs/midia` | As imagens e animações desta página |
 | `logo`, `banner` | A marca do projeto |

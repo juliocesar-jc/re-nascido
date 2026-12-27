@@ -54,7 +54,7 @@ type Lobby struct {
 	MatchPlayers int
 	FillWait     int
 	Bots         int
-	Guests       int // people invited from other PCs; with any, bots join only the host's private room (see roomBots)
+	Guests       int // people invited from other PCs; with any, bots join only matches this PC's player is in (see roomBots and match)
 	Sig          Signaling
 	PresenceFile string // "" = not kept
 

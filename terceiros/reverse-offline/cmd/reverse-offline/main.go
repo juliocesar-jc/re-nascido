@@ -33,7 +33,7 @@ import (
 func findRoot() string {
 	isRoot := func(d string) bool {
 		_, err := os.Stat(filepath.Join(d, filepath.FromSlash(paths.Marker)))
-		return err == nil
+		return err == nil || setup.Installed(d)
 	}
 	if exe, err := os.Executable(); err == nil {
 		if real, err := filepath.EvalSymlinks(exe); err == nil {
@@ -122,6 +122,14 @@ func main() {
 	if len(args) > 0 && args[0] == "firewall" { // started by the panel, as administrator
 		os.Exit(panel.FirewallHelper(args[1:]))
 	}
+	if len(args) == 3 && args[0] == "finish-remove" { // started by leave
+		os.Exit(finishRemove(args[1], args[2]))
+	}
+	if len(args) > 0 && args[0] == "remove" { // the button in Windows' own list of programs
+		exe, _ := os.Executable()
+		removeFromWindows(5090, &panel.Panel{Root: findRoot(), Exe: exe, Lang: launcher.Language, Say: launcher.Translate})
+		return
+	}
 	if len(args) > 0 && args[0] == "tools" {
 		tools(args[1:])
 		return
@@ -151,6 +159,10 @@ func main() {
 		}
 	}
 	launcher.LetFront()
+	root := findRoot()
+	if window && runtime.GOOS == "windows" && root == dataDir() { // the file that was downloaded
+		installSelf(port)
+	}
 	if autoPlay {
 		if msg, ok := panel.RemotePlay(port); ok {
 			fmt.Println(msg)
@@ -162,20 +174,29 @@ func main() {
 		return
 	}
 	exe, _ := os.Executable()
-	root := findRoot()
+	if setup.Installed(root) { // it may have just been updated
+		assets.Refresh(root)
+		os.RemoveAll(filepath.Join(root, "atualizacao"))
+	}
 	unpack(root)
-	p := &panel.Panel{Root: root, Exe: exe, KeepIn: keepIn(root), AutoPlay: autoPlay}
+	p := &panel.Panel{Root: root, Exe: exe, KeepIn: keepIn(root), AutoPlay: autoPlay, Lang: launcher.Language, Say: launcher.Translate}
+	os.Remove(remover()) // of an earlier removal, which cannot delete itself
 	if !window {
 		p.Prepare()
 		fmt.Fprintln(os.Stderr, p.Serve(port))
 		os.Exit(1)
 	}
-	p.Front = launcher.Focus
+	p.Front, p.Quit = launcher.Focus, launcher.Quit
 	p.Prepare()
 	go p.Serve(port) // if something else has the port, only "open it twice" stops working
-	if err := launcher.Run(launcher.Host{Do: p.Do, Logo: panel.Logo}); err != nil {
-		launcher.Alert("O RE:Nascido não conseguiu abrir a janela.\n\n" + err.Error())
+	err := launcher.Run(launcher.Host{Do: p.Do, Logo: panel.Logo})
+	spoken = p.Language()
+	if err != nil {
+		launcher.Alert(say("O RE:NASCIDO não conseguiu abrir a janela.") + "\n\n" + err.Error())
 		os.Exit(1)
+	}
+	if p.Removed() {
+		leave(exe, root)
 	}
 }
 
@@ -311,7 +332,7 @@ func serve(args []string) {
 	}
 	unpack(root)
 	if _, err := server.Start(server.Options{Root: root, Ports: ports, Bots: nbots, Players: players, FillWait: fill, TU: tu,
-		Listen: listen, Friends: friends}); err != nil {
+		Listen: listen, Allow: func(ip net.IP) bool { return friends[ip.String()] }}); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

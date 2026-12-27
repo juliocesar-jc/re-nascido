@@ -21,6 +21,6 @@ jobs:
         run: .\montar-tudo.ps1
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: Instalar RE-NASCIDO
-          path: prontos/Instalar RE-NASCIDO/
+          name: RE-NASCIDO
+          path: prontos/RE-NASCIDO.exe
           if-no-files-found: error

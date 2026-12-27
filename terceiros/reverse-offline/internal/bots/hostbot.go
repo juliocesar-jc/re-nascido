@@ -428,6 +428,9 @@ func (h *Handler) sendReliable(c *Ctx, st *botState, plain []byte, fl byte, what
 }
 
 func (h *Handler) hostMode(c *Ctx, body []byte, script map[string]any) ([][]byte, string) {
+	if h.tooEarly(c, body, script) {
+		return nil, "empty data before the bot's first packet -> wait"
+	}
 	key := [2]uint32{c.PlayerNonce, c.BotNonce}
 	h.mu.Lock()
 	st := h.states[key]

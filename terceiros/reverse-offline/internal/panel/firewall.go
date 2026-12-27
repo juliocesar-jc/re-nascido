@@ -2,28 +2,19 @@ package panel
 
 import (
 	"errors"
-	"net"
 	"strconv"
 )
 
-// firewallArgs reads "<own Radmin IP> <TCP port> <friend IP>...", trusting nothing: it runs as administrator.
-func firewallArgs(args []string) (own string, tcp int, friends []Friend, err error) {
+// firewallArgs reads "clear" (port 0) or "allow <TCP port>", trusting nothing: it runs as administrator.
+func firewallArgs(args []string) (tcp int, err error) {
 	bad := errors.New("bad firewall arguments")
-	if len(args) < 3 {
-		return "", 0, nil, bad
+	switch {
+	case len(args) == 1 && args[0] == "clear":
+		return 0, nil
+	case len(args) == 2 && args[0] == "allow":
+		if tcp, err = strconv.Atoi(args[1]); err == nil && tcp > 1 && tcp < 65536 {
+			return tcp, nil
+		}
 	}
-	ip := net.ParseIP(args[0]).To4()
-	tcp, err = strconv.Atoi(args[1])
-	if ip == nil || !radminNet.Contains(ip) || err != nil || tcp < 2 || tcp > 65534 {
-		return "", 0, nil, bad
-	}
-	var list []any
-	for _, a := range args[2:] {
-		list = append(list, map[string]any{"ip": a})
-	}
-	friends, err = cleanFriends(list, ip.String())
-	if err == nil && len(friends) == 0 {
-		err = bad
-	}
-	return ip.String(), tcp, friends, err
+	return 0, bad
 }

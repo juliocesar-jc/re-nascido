@@ -96,6 +96,7 @@ const (
 	wmDpi         = 0x02E0
 	wmWake        = 0x8001
 	wmFront       = 0x8002
+	wmLeave       = 0x8003
 	styleWindow   = 0x00CF0000 // title, borders, minimize, maximize
 	popupStyle    = 0x80000000
 	visible       = 0x10000000
@@ -167,8 +168,28 @@ func Focus() bool {
 func LetFront() { pAllowFront.Call(^uintptr(0)) }
 
 // Alert shows a plain Windows message, for when the launcher itself cannot open.
-func Alert(text string) {
-	pMessageBox.Call(0, uintptr(unsafe.Pointer(wide(text))), uintptr(unsafe.Pointer(wide("RE:Nascido"))), 0x10)
+func Alert(text string) { showBox(text, 0x10) }
+
+// Notice is a plain Windows message for good news.
+func Notice(text string) { showBox(text, 0x40) }
+
+func showBox(text string, style uintptr) uintptr {
+	const inFront = 0x10000 | 0x1000 // or it may open behind the window the player is in
+	r, _, _ := pMessageBox.Call(0, uintptr(unsafe.Pointer(wide(text))), uintptr(unsafe.Pointer(wide("RE:NASCIDO"))), style|inFront)
+	return r
+}
+
+// Confirm is a plain Windows question.
+func Confirm(text string) bool {
+	const yesNo, question, second, yes = 0x4, 0x20, 0x100, 6
+	return showBox(text, yesNo|question|second) == yes
+}
+
+// Quit closes the launcher without asking.
+func Quit() {
+	if w := shown.Load(); w != nil {
+		pPost.Call(w.hwnd, wmLeave, 0, 0)
+	}
 }
 
 // Run shows the launcher until the player closes it.
@@ -189,7 +210,7 @@ func Run(h Host) error {
 	}
 	pRegister.Call(uintptr(unsafe.Pointer(&cls)))
 	const anywhere = 0x80000000
-	w.hwnd, _, _ = pCreate.Call(0, uintptr(unsafe.Pointer(cls.Name)), uintptr(unsafe.Pointer(wide("RE:Nascido"))), styleWindow, anywhere, anywhere, 1280, 720, 0, 0, inst, 0)
+	w.hwnd, _, _ = pCreate.Call(0, uintptr(unsafe.Pointer(cls.Name)), uintptr(unsafe.Pointer(wide("RE:NASCIDO"))), styleWindow, anywhere, anywhere, 1280, 720, 0, 0, inst, 0)
 	if w.hwnd == 0 {
 		return errors.New("Windows did not make the window")
 	}
@@ -385,6 +406,9 @@ func (w *window) proc(h, msg, wp, lp uintptr) uintptr {
 		w.ui.askQuit()
 		return 0
 	case wmWake:
+		return 0
+	case wmLeave:
+		w.quit = true
 		return 0
 	case wmFront:
 		if r, _, _ := pIconic.Call(h); r != 0 {
