@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"slices"
 	"sort"
 )
 
@@ -168,8 +169,9 @@ func regions(t *Ticket) map[string]bool {
 }
 
 // match turns queued tickets into offers, oldest first. With bots on, each person gets a match of their own
-// filled with bots. Otherwise, and always while friends are invited, people with the same request and a region in common are grouped; a short group
-// is offered only once the queue has been quiet for FillWait seconds.
+// filled with bots. Otherwise, and always while friends are invited, people with the same request and a region in
+// common are grouped; a short group is offered only once the queue has been quiet for FillWait seconds. A group of
+// friends starts as soon as everyone around is in it, and bots take the seats left when this PC's player is there.
 func (l *Lobby) match() {
 	var queue []*Ticket
 	for _, t := range l.tickets {
@@ -186,11 +188,19 @@ func (l *Lobby) match() {
 			l.makeOffer([]*Ticket{first}, l.botsUpTo(l.MatchPlayers-1))
 			continue
 		}
-		group := l.group(first, queue)
-		if len(group) < l.MatchPlayers && !l.fillTimeUp(first.Ruleset, len(group)) {
+		group, want := l.group(first, queue), l.MatchPlayers
+		if l.Guests > 0 {
+			want = l.awaited()
+		}
+		if len(group) < want && !l.fillTimeUp(first.Ruleset, len(group)) {
 			continue
 		}
-		l.makeOffer(group, nil)
+		var extra []string
+		if host := slices.IndexFunc(group, func(t *Ticket) bool { return t.Owner == HostAccount }); l.Guests > 0 && host >= 0 {
+			group[0], group[host] = group[host], group[0] // the match runs on this PC, where the bots find their way
+			extra = l.botsUpTo(matchSeats - len(group))
+		}
+		l.makeOffer(group, extra)
 	}
 }
 
@@ -225,7 +235,11 @@ func (l *Lobby) fillTimeUp(ruleset string, size int) bool {
 	if !ok {
 		since = now()
 	}
-	return l.FillWait > 0 && size >= 2 && now()-since >= float64(l.FillWait)
+	wait := l.FillWait
+	if l.Guests > 0 {
+		wait = max(wait, friendsWait)
+	}
+	return l.FillWait > 0 && size >= 2 && now()-since >= float64(wait)
 }
 
 // makeOffer opens a match for the selected tickets plus extra (bot) seats and offers it to each ticket owner.
@@ -258,6 +272,11 @@ func (l *Lobby) makeOffer(selected []*Ticket, extra []string) {
 func (l *Lobby) sweep() {
 	t := now()
 	for _, tk := range l.tickets {
+		if tk.State == ticketQueued && l.Guests > 0 && l.online(tk.Owner) {
+			// Friends may take long to open the game, and after a search runs out the game shows the next one but never
+			// sends it, until it is restarted.
+			tk.Expires = max(tk.Expires, t+ticketLifetime)
+		}
 		if tk.State == ticketQueued && tk.Expires <= t {
 			l.queueChanged[tk.Ruleset] = t
 			tk.State = ticketExpired

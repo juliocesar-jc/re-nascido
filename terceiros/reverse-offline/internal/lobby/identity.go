@@ -38,6 +38,35 @@ func (l *Lobby) roomBots(owner string, capacity int) []string {
 	return l.botsUpTo(capacity - 1 - l.Guests)
 }
 
+// SetGuests changes how many people from other PCs there are: each keeps a seat in a new room, and a public match
+// waits for those who are still around (see awaited).
+func (l *Lobby) SetGuests(n int) {
+	l.mu.Lock()
+	l.Guests, l.MatchPlayers = n, matchSeats
+	l.mu.Unlock()
+}
+
+// friendsWait, in seconds with nobody else joining the search, is enough for a friend whose game is still opening.
+const friendsWait = 60
+
+// matchSeats is how many a match holds, bots included.
+const matchSeats = 6
+
+// awaited is how many people a public match among friends should start with: this PC's player and everyone let in,
+// except who closed the game or is in another match. People with the game open always count. After
+// friendsWait the match starts without who is late.
+func (l *Lobby) awaited() int {
+	n, free := 1+l.Guests, 0
+	for a := range l.heard {
+		if l.online(a) && !l.inSession(a) {
+			free++
+		} else {
+			n--
+		}
+	}
+	return clamp(max(n, free), 2, matchSeats)
+}
+
 // botsUpTo is BotAccounts cut to at most n.
 func (l *Lobby) botsUpTo(n int) []string {
 	bots, n := l.BotAccounts(), max(n, 0)

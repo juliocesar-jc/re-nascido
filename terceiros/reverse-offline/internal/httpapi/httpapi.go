@@ -661,6 +661,21 @@ func (s *Server) untrack(c net.Conn) {
 	s.mu.Unlock()
 }
 
+// Drop ends the connections of one address.
+func (s *Server) Drop(ip string) {
+	s.mu.Lock()
+	var open []net.Conn
+	for c := range s.conns {
+		if h, _, _ := net.SplitHostPort(c.RemoteAddr().String()); h == ip {
+			open = append(open, c)
+		}
+	}
+	s.mu.Unlock()
+	for _, c := range open {
+		c.Close()
+	}
+}
+
 // Close frees the ports and ends every connection.
 func (s *Server) Close() {
 	s.mu.Lock()

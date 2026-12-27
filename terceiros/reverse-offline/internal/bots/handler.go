@@ -41,6 +41,8 @@ type Handler struct {
 	hostChar   int
 	gameTokens map[[2]uint32]uint32
 	indexSeq   map[[2]uint32]int
+	answered   map[[4]uint32]int  // the number of the reply already given to each record of the index stream
+	opened     map[[3]uint32]bool // the bot has sent its first data packet to this game
 	replays    map[[2]uint32]*Replay
 	lowestBot  map[uint32]int
 	scriptMT   int64
@@ -52,7 +54,7 @@ type Handler struct {
 func NewHandler(root string, nick func(string) string, positions func() *Positions) *Handler {
 	return &Handler{Root: root, Nick: nick, Positions: positions, states: map[[2]uint32]*botState{},
 		slots: map[[2]uint32]int{}, assigned: map[string]int{}, gameTokens: map[[2]uint32]uint32{},
-		indexSeq: map[[2]uint32]int{}, replays: map[[2]uint32]*Replay{}, lowestBot: map[uint32]int{}}
+		indexSeq: map[[2]uint32]int{}, answered: map[[4]uint32]int{}, opened: map[[3]uint32]bool{}, replays: map[[2]uint32]*Replay{}, lowestBot: map[uint32]int{}}
 }
 
 func (h *Handler) log(who, f string, a ...any) { logx.Log(who, f, a...) }
@@ -256,6 +258,43 @@ func (h *Handler) ordered(field string, m map[string]any) []string {
 	return keys
 }
 
+// replySeq numbers the reply to a record of the game's index stream. The game repeats a record until it sees the answer,
+// which takes a while on a slow PC or network: the repeated one gets the same number, or it counts as another answer and
+// the game never starts the match.
+func (h *Handler) replySeq(key [2]uint32, game uint32, asked int) int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	k := [4]uint32{key[0], key[1], game, uint32(asked)}
+	n, ok := h.answered[k]
+	if !ok {
+		h.indexSeq[key]++
+		n = h.indexSeq[key]
+		h.answered[k] = n
+	}
+	return n
+}
+
+// tooEarly tells whether an empty packet of the game came before the bot's first data packet, which the script sends as
+// number 1. An answer now would be number 2, and the game drops a number 1 that comes after it: the bot would never join.
+// It happens when the game is slow.
+func (h *Handler) tooEarly(c *Ctx, body []byte, script map[string]any) bool {
+	if !wire.IsHeartbeat(body) {
+		return false
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.opened[[3]uint32{c.PlayerNonce, c.BotNonce, c.Game}] {
+		return false
+	}
+	rules, _ := script["index_replies"].(map[string]any)
+	for _, r := range rules {
+		if m, ok := r.(map[string]any); ok && m["data"] != nil {
+			return true
+		}
+	}
+	return false
+}
+
 func (h *Handler) indexStream(c *Ctx, body []byte, script map[string]any) ([][]byte, string) {
 	key := [2]uint32{c.PlayerNonce, c.BotNonce}
 	type rec struct {
@@ -296,6 +335,7 @@ func (h *Handler) indexStream(c *Ctx, body []byte, script map[string]any) ([][]b
 		"{gt}", fmt.Sprintf("%08x", c.Game), " ", "")
 	rules, _ := script["index_replies"].(map[string]any)
 	var replies, extra [][]byte
+	var asked []int // the record of the game each reply is for
 	for _, r := range recs {
 		rh := hex.EncodeToString(r.data)
 		for _, pre := range h.ordered("index_replies", rules) {
@@ -306,12 +346,12 @@ func (h *Handler) indexStream(c *Ctx, body []byte, script map[string]any) ([][]b
 			switch t := tmpl.(type) {
 			case string:
 				if b, err := hex.DecodeString(subs.Replace(t)); err == nil {
-					replies = append(replies, b)
+					replies, asked = append(replies, b), append(asked, r.seq)
 				}
 			case map[string]any:
 				if s, ok := t["index"].(string); ok && s != "" {
 					if b, err := hex.DecodeString(subs.Replace(s)); err == nil {
-						replies = append(replies, b)
+						replies, asked = append(replies, b), append(asked, r.seq)
 					}
 				}
 				data, _ := t["data"].([]any)
@@ -328,6 +368,11 @@ func (h *Handler) indexStream(c *Ctx, body []byte, script map[string]any) ([][]b
 			break
 		}
 	}
+	if len(extra) > 0 {
+		h.mu.Lock()
+		h.opened[[3]uint32{key[0], key[1], c.Game}] = true
+		h.mu.Unlock()
+	}
 	hdr := append([]byte{3, 1}, be32(c.BotNonce)...)
 	hdr = append(hdr, be32(c.Game)...)
 	hdr = binary.BigEndian.AppendUint16(hdr, uint16(last))
@@ -340,11 +385,8 @@ func (h *Handler) indexStream(c *Ctx, body []byte, script map[string]any) ([][]b
 	}
 	if len(replies) > 0 {
 		recsOut := hdr
-		for _, r := range replies {
-			h.mu.Lock()
-			h.indexSeq[key]++
-			n := h.indexSeq[key]
-			h.mu.Unlock()
+		for i, r := range replies {
+			n := h.replySeq(key, c.Game, asked[i])
 			recsOut = binary.BigEndian.AppendUint16(recsOut, uint16(n))
 			recsOut = binary.BigEndian.AppendUint16(recsOut, uint16(len(r)))
 			recsOut = append(recsOut, r...)

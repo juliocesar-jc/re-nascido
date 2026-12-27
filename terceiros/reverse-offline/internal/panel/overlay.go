@@ -3,8 +3,10 @@ package panel
 import (
 	"bytes"
 	"encoding/json"
+	"strings"
 	"time"
 
+	"reverse-offline/internal/door"
 	"reverse-offline/internal/lobby"
 	"reverse-offline/internal/overlay"
 	"reverse-offline/internal/tracker"
@@ -25,16 +27,22 @@ func (p *Panel) room() lobby.Room {
 
 func (p *Panel) overlayState() overlay.State {
 	s, room := p.load(), p.room()
-	st := overlay.State{Server: p.running(), Online: p.onlineIP() != "", Game: tracker.GameRunning(), Recorded: s.Mode == "joiner",
+	st := overlay.State{Lang: p.Language(), Server: p.running(), Online: p.onlineIP() != "", Game: tracker.GameRunning(), Recorded: s.Mode == "joiner",
 		Room: room.Code, RoomPlayers: room.Players, Key: s.OverlayKey, Quiet: s.OverlayQuiet,
 		Match: overlay.Match{Bots: s.Bots, Stage: s.Stage, Minutes: s.MatchMin}}
-	_, st.IP = radminAdapter()
 	if st.Online {
 		for _, g := range p.guests() {
 			name, _ := g["name"].(string)
 			state, _ := g["state"].(string)
 			st.Guests = append(st.Guests, overlay.Guest{Name: name, State: state})
 		}
+		for _, a := range p.requests() {
+			st.Requests = append(st.Requests, overlay.Request{ID: a.ID, Name: a.Name})
+		}
+	}
+	if j := p.joined(); j["state"] == door.Open {
+		st.Host, _ = j["name"].(string)
+		st.Room, _ = j["room"].(string)
 	}
 	return st
 }
@@ -42,7 +50,11 @@ func (p *Panel) overlayState() overlay.State {
 // overlayDo runs an action the way the launcher does: same checks, one at a time.
 func (p *Panel) overlayDo(action string, m overlay.Match) string {
 	body := map[string]any{}
+	if what, id, ok := strings.Cut(action, " "); ok && (what == "accept" || what == "refuse") {
+		action, body = "reply", map[string]any{"id": id, "yes": what == "accept"}
+	}
 	switch action {
+	case "reply":
 	case "panel":
 		if p.Front != nil {
 			p.Front()
@@ -57,7 +69,7 @@ func (p *Panel) overlayDo(action string, m overlay.Match) string {
 	r := p.Do(action, body)
 	msg, _ := r["msg"].(string)
 	bad, _ := r["error"].(string)
-	return msg + bad
+	return p.say(msg + bad)
 }
 
 // needsRestart: something the running server uses was changed. The overlay's own settings, the language and
@@ -65,6 +77,7 @@ func (p *Panel) overlayDo(action string, m overlay.Match) string {
 func needsRestart(used, now Settings) bool {
 	for _, s := range []*Settings{&used, &now} {
 		s.OverlayKey, s.OverlayQuiet, s.Source, s.GameExe, s.Lang = "", false, "", "", ""
+		s.Friends, s.Prepared = nil, false
 	}
 	a, _ := json.Marshal(used)
 	b, _ := json.Marshal(now)
@@ -74,22 +87,41 @@ func needsRestart(used, now Settings) bool {
 // launchWait is how long the game gets to open before the panel says something is wrong.
 const launchWait = 90 * time.Second
 
+// A game that closes this soon after opening did not close because the player wanted to. crashSure is how long it
+// has to be gone, in case it only opened itself again.
+const (
+	crashSoon = 30 * time.Second
+	crashSure = 5 * time.Second
+)
+
 // follow notes whether the game really opened after it was asked to.
 func (p *Panel) follow() {
 	p.mu.Lock()
-	p.launched = time.Now()
+	p.launched, p.up, p.upLast = time.Now(), time.Time{}, time.Time{}
 	p.mu.Unlock()
 }
 
-// launching is "" (nothing to say), "opening" or "failed", for the launcher.
+// launching is "" (nothing to say), "opening", "failed" or "closed" (it opened and closed at once), for the launcher.
 func (p *Panel) launching(game bool, now time.Time) string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	switch {
 	case p.launched.IsZero():
 		return ""
-	case game || now.Sub(p.launched) > 10*time.Minute:
+	case now.Sub(p.launched) > 10*time.Minute:
 		p.launched = time.Time{}
+		return ""
+	case game:
+		if p.up.IsZero() {
+			p.up = now
+		}
+		if p.upLast = now; now.Sub(p.up) >= crashSoon {
+			p.launched = time.Time{}
+		}
+		return ""
+	case !p.up.IsZero() && now.Sub(p.upLast) >= crashSure:
+		return "closed"
+	case !p.up.IsZero():
 		return ""
 	case now.Sub(p.launched) < launchWait:
 		return "opening"

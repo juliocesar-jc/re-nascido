@@ -49,8 +49,18 @@ func TestLaunching(t *testing.T) {
 	if got := p.launching(false, now.Add(launchWait+time.Second)); got != "failed" {
 		t.Error(got)
 	}
-	if p.launching(true, now) != "" || p.launching(false, now.Add(launchWait+time.Second)) != "" {
+	if p.launching(true, now) != "" || p.launching(true, now.Add(crashSoon)) != "" || p.launching(false, now.Add(launchWait+time.Second)) != "" {
 		t.Error("the game opened, and closing it later is not a failure")
+	}
+	p.follow()
+	if p.launching(true, now) != "" || p.launching(false, now.Add(time.Second)) != "" {
+		t.Error("too soon to say it closed")
+	}
+	if got := p.launching(false, now.Add(crashSure)); got != "closed" {
+		t.Error("closed at once:", got)
+	}
+	if p.follow(); p.launching(false, now.Add(crashSure)) != "opening" {
+		t.Error("another try still remembers the last one")
 	}
 }
 

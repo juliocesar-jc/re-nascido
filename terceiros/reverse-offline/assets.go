@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 //go:embed config/templates
@@ -19,14 +20,19 @@ var files embed.FS
 
 // Extract writes every embedded file that is missing under root and returns how many it wrote.
 // Files that exist are never overwritten (they may hold the player's settings or learned characters).
-func Extract(root string) (int, error) {
+func Extract(root string) (int, error) { return write(root, false) }
+
+// Refresh is Extract for a new version of the program: the templates, which are part of it, are written again.
+func Refresh(root string) (int, error) { return write(root, true) }
+
+func write(root string, refresh bool) (int, error) {
 	n := 0
 	err := fs.WalkDir(files, ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
 		}
 		dst := filepath.Join(root, filepath.FromSlash(p))
-		if _, err := os.Stat(dst); err == nil {
+		if _, err := os.Stat(dst); err == nil && !(refresh && strings.HasPrefix(p, "config/templates/")) {
 			return nil
 		}
 		b, err := files.ReadFile(p)

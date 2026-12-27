@@ -18,62 +18,63 @@ var (
 	gdi32    = syscall.NewLazyDLL("gdi32.dll")
 	kernel32 = syscall.NewLazyDLL("kernel32.dll")
 
-	pRegisterClass   = user32.NewProc("RegisterClassExW")
-	pCreateWindow    = user32.NewProc("CreateWindowExW")
-	pDefWindowProc   = user32.NewProc("DefWindowProcW")
-	pGetMessage      = user32.NewProc("GetMessageW")
-	pTranslate       = user32.NewProc("TranslateMessage")
-	pDispatch        = user32.NewProc("DispatchMessageW")
-	pPostMessage     = user32.NewProc("PostMessageW")
-	pSetTimer        = user32.NewProc("SetTimer")
-	pKillTimer       = user32.NewProc("KillTimer")
-	pShowWindow      = user32.NewProc("ShowWindow")
-	pSetWindowPos    = user32.NewProc("SetWindowPos")
-	pInvalidate      = user32.NewProc("InvalidateRect")
-	pBeginPaint      = user32.NewProc("BeginPaint")
-	pEndPaint        = user32.NewProc("EndPaint")
-	pLayered         = user32.NewProc("SetLayeredWindowAttributes")
-	pRegisterHotKey  = user32.NewProc("RegisterHotKey")
-	pUnregister      = user32.NewProc("UnregisterHotKey")
-	pSetWindowsHookEx   = user32.NewProc("SetWindowsHookExW")
+	pRegisterClass       = user32.NewProc("RegisterClassExW")
+	pCreateWindow        = user32.NewProc("CreateWindowExW")
+	pDefWindowProc       = user32.NewProc("DefWindowProcW")
+	pGetMessage          = user32.NewProc("GetMessageW")
+	pTranslate           = user32.NewProc("TranslateMessage")
+	pDispatch            = user32.NewProc("DispatchMessageW")
+	pPostMessage         = user32.NewProc("PostMessageW")
+	pSetTimer            = user32.NewProc("SetTimer")
+	pKillTimer           = user32.NewProc("KillTimer")
+	pShowWindow          = user32.NewProc("ShowWindow")
+	pSetWindowPos        = user32.NewProc("SetWindowPos")
+	pInvalidate          = user32.NewProc("InvalidateRect")
+	pBeginPaint          = user32.NewProc("BeginPaint")
+	pEndPaint            = user32.NewProc("EndPaint")
+	pLayered             = user32.NewProc("SetLayeredWindowAttributes")
+	pRegisterHotKey      = user32.NewProc("RegisterHotKey")
+	pUnregister          = user32.NewProc("UnregisterHotKey")
+	pSetWindowsHookEx    = user32.NewProc("SetWindowsHookExW")
 	pUnhookWindowsHookEx = user32.NewProc("UnhookWindowsHookEx")
-	pCallNextHookEx     = user32.NewProc("CallNextHookEx")
-	pGetCurrentThreadId = kernel32.NewProc("GetCurrentThreadId")
-	pGetForeground   = user32.NewProc("GetForegroundWindow")
-	pSetForeground   = user32.NewProc("SetForegroundWindow")
-	pIsWindow        = user32.NewProc("IsWindow")
-	pMonitorFrom     = user32.NewProc("MonitorFromWindow")
-	pMonitorInfo     = user32.NewProc("GetMonitorInfoW")
-	pDpiForWindow    = user32.NewProc("GetDpiForWindow")
-	pThreadDpi       = user32.NewProc("SetThreadDpiAwarenessContext")
-	pLoadCursor      = user32.NewProc("LoadCursorW")
-	pClipCursor      = user32.NewProc("ClipCursor")
-	pFillRect        = user32.NewProc("FillRect")
-	pDrawText        = user32.NewProc("DrawTextW")
-	pOpenClipboard   = user32.NewProc("OpenClipboard")
-	pEmptyClipboard  = user32.NewProc("EmptyClipboard")
-	pSetClipboard    = user32.NewProc("SetClipboardData")
-	pCloseClipboard  = user32.NewProc("CloseClipboard")
-	pCreateDC        = gdi32.NewProc("CreateCompatibleDC")
-	pCreateBitmap    = gdi32.NewProc("CreateCompatibleBitmap")
-	pSelect          = gdi32.NewProc("SelectObject")
-	pDeleteObject    = gdi32.NewProc("DeleteObject")
-	pDeleteDC        = gdi32.NewProc("DeleteDC")
-	pBitBlt          = gdi32.NewProc("BitBlt")
-	pBrush           = gdi32.NewProc("CreateSolidBrush")
-	pFont            = gdi32.NewProc("CreateFontW")
-	pTextColor       = gdi32.NewProc("SetTextColor")
-	pBkMode          = gdi32.NewProc("SetBkMode")
-	pSetDIBits       = gdi32.NewProc("SetDIBitsToDevice")
-	pGetModuleHandle = kernel32.NewProc("GetModuleHandleW")
-	pGlobalAlloc     = kernel32.NewProc("GlobalAlloc")
-	pGlobalLock      = kernel32.NewProc("GlobalLock")
-	pGlobalUnlock    = kernel32.NewProc("GlobalUnlock")
-	pGlobalFree      = kernel32.NewProc("GlobalFree")
-	pMoveMemory      = kernel32.NewProc("RtlMoveMemory")
-	pEnumWindows     = user32.NewProc("EnumWindows")
-	pGetWindowThread = user32.NewProc("GetWindowThreadProcessId")
-	pIsWindowVisible = user32.NewProc("IsWindowVisible")
+	pCallNextHookEx      = user32.NewProc("CallNextHookEx")
+	pGetCurrentThreadId  = kernel32.NewProc("GetCurrentThreadId")
+	pGetForeground       = user32.NewProc("GetForegroundWindow")
+	pSetForeground       = user32.NewProc("SetForegroundWindow")
+	pIsWindow            = user32.NewProc("IsWindow")
+	pMonitorFrom         = user32.NewProc("MonitorFromWindow")
+	pMonitorInfo         = user32.NewProc("GetMonitorInfoW")
+	pDpiForWindow        = user32.NewProc("GetDpiForWindow")
+	pThreadDpi           = user32.NewProc("SetThreadDpiAwarenessContext")
+	pLoadCursor          = user32.NewProc("LoadCursorW")
+	pClipCursor          = user32.NewProc("ClipCursor")
+	pFillRect            = user32.NewProc("FillRect")
+	pDrawText            = user32.NewProc("DrawTextW")
+	pOpenClipboard       = user32.NewProc("OpenClipboard")
+	pEmptyClipboard      = user32.NewProc("EmptyClipboard")
+	pSetClipboard        = user32.NewProc("SetClipboardData")
+	pCloseClipboard      = user32.NewProc("CloseClipboard")
+	pCreateDC            = gdi32.NewProc("CreateCompatibleDC")
+	pCreateBitmap        = gdi32.NewProc("CreateCompatibleBitmap")
+	pSelect              = gdi32.NewProc("SelectObject")
+	pDeleteObject        = gdi32.NewProc("DeleteObject")
+	pDeleteDC            = gdi32.NewProc("DeleteDC")
+	pBitBlt              = gdi32.NewProc("BitBlt")
+	pBrush               = gdi32.NewProc("CreateSolidBrush")
+	pFont                = gdi32.NewProc("CreateFontW")
+	pTextColor           = gdi32.NewProc("SetTextColor")
+	pBkMode              = gdi32.NewProc("SetBkMode")
+	pSetDIBits           = gdi32.NewProc("SetDIBitsToDevice")
+	pGetModuleHandle     = kernel32.NewProc("GetModuleHandleW")
+	pGlobalAlloc         = kernel32.NewProc("GlobalAlloc")
+	pGlobalLock          = kernel32.NewProc("GlobalLock")
+	pGlobalUnlock        = kernel32.NewProc("GlobalUnlock")
+	pGlobalFree          = kernel32.NewProc("GlobalFree")
+	pMoveMemory          = kernel32.NewProc("RtlMoveMemory")
+	pEnumWindows         = user32.NewProc("EnumWindows")
+	pIsIconic            = user32.NewProc("IsIconic")
+	pGetWindowThread     = user32.NewProc("GetWindowThreadProcessId")
+	pIsWindowVisible     = user32.NewProc("IsWindowVisible")
 )
 
 const (
@@ -89,8 +90,8 @@ const (
 	wmState       = 0x8001 // the state was looked at again
 	wmShow        = 0x8002 // the panel asked to show the overlay
 
-	hotKeyID    = 1
-	noticeTimer = 1
+	hotKeyID     = 1
+	noticeTimer  = 1
 	whKeyboardLL = 13 // WH_KEYBOARD_LL
 	wmKeyDownLL  = 0x0100
 	wmSysKeyDown = 0x0104
@@ -265,7 +266,7 @@ func (o *Overlay) run() {
 		c.Size = uint32(unsafe.Sizeof(c))
 		pRegisterClass.Call(uintptr(unsafe.Pointer(&c)))
 		const popup = 0x80000000
-		h, _, _ := pCreateWindow.Call(ex, uintptr(unsafe.Pointer(c.ClassName)), uintptr(unsafe.Pointer(utf16("RE:Nascido"))), popup,
+		h, _, _ := pCreateWindow.Call(ex, uintptr(unsafe.Pointer(c.ClassName)), uintptr(unsafe.Pointer(utf16("RE:NASCIDO"))), popup,
 			0, 0, 10, 10, 0, 0, inst, 0)
 		if h != 0 {
 			pLayered.Call(h, 0, alpha, 2)
@@ -291,6 +292,11 @@ func (o *Overlay) run() {
 	}
 }
 
+// keyboardHook is llKeyboardProc as Windows calls it: only one, however many times the key changes.
+var keyboardHook = sync.OnceValue(func() uintptr {
+	return syscall.NewCallback(func(code int32, wParam, lParam uintptr) uintptr { return llKeyboardProc(code, wParam, lParam) })
+})
+
 // llKeyboardProc is the low-level keyboard hook callback. It runs on the overlay's thread and catches
 // key presses before the game's DirectInput can swallow them.
 func llKeyboardProc(code int32, wParam, lParam uintptr) uintptr {
@@ -301,15 +307,30 @@ func llKeyboardProc(code int32, wParam, lParam uintptr) uintptr {
 		pMoveMemory.Call(uintptr(unsafe.Pointer(&vk)), lParam, 4)
 		if uintptr(vk) == o.keyVK {
 			fg, _, _ := pGetForeground.Call()
-			gameWnd := o.findGameWindow()
+			gameWnd := findGameWindow()
 			if fg == gameWnd || (o.shown && fg == o.main) {
 				pPostMessage.Call(o.main, wmHotKey, 0, 0)
+				return 1
+			}
+		} else if o.shown && panelKey(vk) {
+			// Windows may refuse to give us the keyboard while the game is loading: take these keys from here
+			if fg, _, _ := pGetForeground.Call(); fg != o.main && fg == findGameWindow() {
+				pPostMessage.Call(o.main, wmKeyDown, uintptr(vk), 0)
 				return 1
 			}
 		}
 	}
 	r, _, _ := pCallNextHookEx.Call(0, uintptr(code), wParam, lParam)
 	return r
+}
+
+// panelKey tells whether keyDown does something with this key.
+func panelKey(vk uint32) bool {
+	switch vk {
+	case 0x09, 0x0D, 0x1B, 0x20, 0x25, 0x26, 0x27, 0x28:
+		return true
+	}
+	return false
 }
 
 func mainProc(h, msg, w, l uintptr) uintptr {
@@ -326,7 +347,7 @@ func mainProc(h, msg, w, l uintptr) uintptr {
 		} else {
 			// Only open if game is in foreground
 			fg, _, _ := pGetForeground.Call()
-			gw := o.findGameWindow()
+			gw := findGameWindow()
 			if gw != 0 && fg == gw {
 				o.show()
 			}
@@ -437,10 +458,7 @@ func (o *Overlay) refresh() {
 			vk := uintptr(Keys[want])
 			o.keyVK = vk
 			// Install low-level keyboard hook to catch keys even when game has DirectInput focus
-			cb := syscall.NewCallback(func(code int32, wParam, lParam uintptr) uintptr {
-				return llKeyboardProc(code, wParam, lParam)
-			})
-			hook, _, _ := pSetWindowsHookEx.Call(whKeyboardLL, cb, 0, 0)
+			hook, _, _ := pSetWindowsHookEx.Call(whKeyboardLL, keyboardHook(), 0, 0)
 			if hook != 0 {
 				o.hook = hook
 				o.key = want
@@ -452,10 +470,10 @@ func (o *Overlay) refresh() {
 					o.problem.Store("")
 				} else {
 					o.keyVK = 0
-					o.problem.Store("A tecla " + want + " já está em uso por outro programa. Escolha outra em Ajustes.")
+					o.problem.Store("A tecla " + want + " já está em uso por outro programa. Escolha outra em Opções, Sistema.")
 					kept := fresh[:0:0]
 					for _, n := range fresh {
-						if n != want+" abre o RE:Nascido por cima do jogo" {
+						if n != opens(o.last.Lang, want) {
 							kept = append(kept, n)
 						}
 					}
@@ -510,47 +528,73 @@ const (
 
 var topmostPos = ^uintptr(0) // HWND_TOPMOST
 
-// findGameWindow finds the game's main window by looking for a visible window whose process name
-// matches the game executable. This is more reliable than GetForegroundWindow on multi-monitor setups.
-func (o *Overlay) findGameWindow() uintptr {
-	var found uintptr
-	cb := syscall.NewCallback(func(hwnd, _ uintptr) uintptr {
-		vis, _, _ := pIsWindowVisible.Call(hwnd)
-		if vis == 0 {
-			return 1
-		}
+// gameWindow is the search of findGameWindow. Windows calls it back once per window, and Go never frees a callback (about
+// 2000 fit in a program, then it crashes), so there is a single one for every search.
+var gameWindow struct {
+	mu    sync.Mutex
+	pids  map[uint32]bool
+	found uintptr
+}
+
+var eachWindow = sync.OnceValue(func() uintptr {
+	return syscall.NewCallback(func(hwnd, _ uintptr) uintptr {
 		var pid uint32
 		pGetWindowThread.Call(hwnd, uintptr(unsafe.Pointer(&pid)))
-		if pid == 0 {
+		if vis, _, _ := pIsWindowVisible.Call(hwnd); vis == 0 || !gameWindow.pids[pid] {
 			return 1
 		}
-		snap, err := syscall.CreateToolhelp32Snapshot(0x00000002, 0)
-		if err != nil {
-			return 1
-		}
-		defer syscall.CloseHandle(snap)
-		var e syscall.ProcessEntry32
-		e.Size = uint32(unsafe.Sizeof(e))
-		for err = syscall.Process32First(snap, &e); err == nil; err = syscall.Process32Next(snap, &e) {
-			if e.ProcessID == pid {
-				name := syscall.UTF16ToString(e.ExeFile[:])
-				if strings.EqualFold(name, "ReNascido.exe") || strings.EqualFold(name, "Reverse.exe") {
-					found = hwnd
-					return 0
-				}
-				break
-			}
-		}
-		return 1
+		gameWindow.found = hwnd
+		return 0
 	})
-	pEnumWindows.Call(cb, 0)
-	return found
+})
+
+// findGameWindow finds the game's main window: a visible one, of a program named as the game. This is more reliable
+// than GetForegroundWindow on multi-monitor setups. It runs inside the keyboard hook, so it has to be quick: with no game
+// open, no window is looked at.
+func findGameWindow() uintptr {
+	gameWindow.mu.Lock()
+	defer gameWindow.mu.Unlock()
+	gameWindow.pids, gameWindow.found = gamePIDs(), 0
+	if len(gameWindow.pids) > 0 {
+		pEnumWindows.Call(eachWindow(), 0)
+	}
+	return gameWindow.found
+}
+
+func gamePIDs() map[uint32]bool {
+	r := map[uint32]bool{}
+	snap, err := syscall.CreateToolhelp32Snapshot(0x00000002, 0)
+	if err != nil {
+		return r
+	}
+	defer syscall.CloseHandle(snap)
+	var e syscall.ProcessEntry32
+	e.Size = uint32(unsafe.Sizeof(e))
+	for err = syscall.Process32First(snap, &e); err == nil; err = syscall.Process32Next(snap, &e) {
+		name := syscall.UTF16ToString(e.ExeFile[:])
+		if strings.EqualFold(name, "ReNascido.exe") || strings.EqualFold(name, "Reverse.exe") {
+			r[e.ProcessID] = true
+		}
+	}
+	return r
+}
+
+// ShowGame brings the open game to the front, for the player who asks to play with it already open.
+func ShowGame() {
+	h := findGameWindow()
+	if h == 0 {
+		return
+	}
+	if small, _, _ := pIsIconic.Call(h); small != 0 {
+		pShowWindow.Call(h, 9) // SW_RESTORE
+	}
+	pSetForeground.Call(h)
 }
 
 func (o *Overlay) show() {
 	o.prev, _, _ = pGetForeground.Call()
 	// Find the game window for correct monitor placement
-	if gw := o.findGameWindow(); gw != 0 {
+	if gw := findGameWindow(); gw != 0 {
 		o.prev = gw
 	}
 	s, _, _ := o.state()
@@ -608,7 +652,7 @@ func (o *Overlay) nextNotice() {
 	if front == 0 {
 		front, _, _ = pGetForeground.Call()
 	}
-	if gw := o.findGameWindow(); gw != 0 {
+	if gw := findGameWindow(); gw != 0 {
 		front = gw
 	}
 	at := o.screen(front)
@@ -675,9 +719,9 @@ func (o *Overlay) press() {
 		o.hide(true)
 		return
 	case r.id == "copy":
-		m := "Não deu para copiar. Tente de novo."
+		m := tr(s.Lang, "Não deu para copiar. Tente de novo.")
 		if o.copyText(invite(s)) {
-			m = "Copiado. Cole no chat do pessoal."
+			m = tr(s.Lang, "Copiado. Cole no chat do pessoal.")
 		}
 		o.mu.Lock()
 		o.msg = m
@@ -688,7 +732,7 @@ func (o *Overlay) press() {
 		o.hide(false)
 	}
 	o.mu.Lock()
-	o.busy, o.msg = true, "Um momento…"
+	o.busy, o.msg = true, tr(o.last.Lang, "Um momento…")
 	o.mu.Unlock()
 	pick := o.pick
 	go func() {
@@ -835,10 +879,10 @@ func (o *Overlay) drawMain(dc uintptr, w, h int32) {
 		key = "Esc"
 	}
 	right := o.px(panelWidth - margin)
-	text(dc, key+" fecha", rect{o.px(260), o.px(24), right, o.px(24) + o.px(50)}, fontText, 13*k, cMute, alignRight)
+	text(dc, tr(s.Lang, "%s fecha", key), rect{o.px(260), o.px(24), right, o.px(24) + o.px(50)}, fontText, 13*k, cMute, alignRight)
 	title, sub := headline(s)
 	color := uintptr(cInk)
-	if s.Server {
+	if s.Server || s.Host != "" {
 		color = cGood
 	}
 	text(dc, title, rect{o.px(margin), o.px(90), right, o.px(130)}, fontCond, 34*k, color, alignLeft)
@@ -847,14 +891,14 @@ func (o *Overlay) drawMain(dc uintptr, w, h int32) {
 	for _, g := range s.Guests {
 		c := uintptr(cMute)
 		switch g.State {
-		case "menu", "room", "match":
+		case "menu", "queue", "room", "match":
 			c = cGood
 		case "silent", "dropped":
 			c = cAlert
 		}
 		r := rect{o.px(margin), o.px(y), right, o.px(y + guestH)}
 		text(dc, short(g.Name, 16), r, fontText, 15*k, cInk, alignLeft)
-		text(dc, where[g.State], r, fontText, 14*k, c, alignRight)
+		text(dc, tr(s.Lang, where[g.State]), r, fontText, 14*k, c, alignRight)
 		y += guestH
 	}
 	for i, r := range o.rows {
@@ -878,7 +922,7 @@ func (o *Overlay) drawMain(dc uintptr, w, h int32) {
 		}
 	}
 	if msg == "" {
-		msg = "Setas e Enter, ou o mouse. O jogo não pausa."
+		msg = tr(s.Lang, "Setas e Enter, ou o mouse. O jogo não pausa.")
 	}
 	text(dc, msg, rect{o.px(margin), h - o.px(50), right, h - o.px(18)}, fontText, 13*k, cMute, alignLeft)
 }

@@ -22,11 +22,11 @@ type Options struct {
 	Root     string
 	Ports    []int
 	Bots     int
-	Players  int             // public match size
-	FillWait int             // seconds before bots fill a match
-	TU       string          // see httpapi.TUVer
-	Listen   string          // this PC's address opened for friends; "" = this PC only
-	Friends  map[string]bool // the only other addresses accepted
+	Players  int               // public match size
+	FillWait int               // seconds before bots fill a match
+	TU       string            // see httpapi.TUVer
+	Listen   string            // this PC's address opened for friends; "" = this PC only
+	Allow    func(net.IP) bool // the only other addresses accepted; asked again for every connection
 }
 
 // Server is a running server.
@@ -38,6 +38,12 @@ type Server struct {
 	once sync.Once
 }
 
+// answers says who the HTTP side talks to besides loopback: the friends, and this PC through its own Radmin
+// address, which is how "Testar tudo" checks that the server is open.
+func (o Options) answers(ip net.IP) bool {
+	return o.Allow != nil && o.Allow(ip) || o.Listen != "" && ip.String() == o.Listen
+}
+
 // Start opens the server; nothing is left running if it fails. One server at a time.
 func Start(o Options) (*Server, error) {
 	root := paths.Root(o.Root)
@@ -45,7 +51,6 @@ func Start(o Options) (*Server, error) {
 	logx.Open(root.Logs())
 	httpapi.TUVer = o.TU
 	brain.Reset()
-	allow := func(ip net.IP) bool { return o.Friends[ip.String()] }
 	s := &Server{lb: lobby.New(o.Root, o.Players, o.FillWait, o.Bots)}
 	if o.Listen != "" {
 		s.lb.PresenceFile = root.Presence()
@@ -55,8 +60,10 @@ func Start(o Options) (*Server, error) {
 	}
 	s.tr = tracker.Start(o.Root)
 	handler := bots.NewHandler(o.Root, s.lb.Nickname, s.tr.Latest)
-	s.lb.Guests, handler.Friends = len(o.Friends), len(o.Friends) > 0
-	dir, err := signaling.Start(o.Root, o.Listen, allow, 5070, s.lb.HostFor, handler)
+	if handler.Friends = o.Listen != ""; handler.Friends {
+		s.Guests(0)
+	}
+	dir, err := signaling.Start(o.Root, o.Listen, o.Allow, 5070, s.lb.HostFor, handler)
 	if err != nil {
 		logx.Log("signaling", "DISABLED: cannot bind UDP port (%v)", err)
 	} else {
@@ -66,7 +73,7 @@ func Start(o Options) (*Server, error) {
 	if o.Listen != "" {
 		addrs = append(addrs, o.Listen)
 	}
-	s.http = &httpapi.Server{Root: o.Root, Lobby: s.lb, Address: o.Listen, Allow: allow}
+	s.http = &httpapi.Server{Root: o.Root, Lobby: s.lb, Address: o.Listen, Allow: o.answers}
 	if _, err := s.http.Listen(addrs, o.Ports); err != nil {
 		logx.Log("main", "%v", err)
 		s.Stop()
@@ -77,6 +84,13 @@ func Start(o Options) (*Server, error) {
 
 // Room is the private lobby open right now, with its code.
 func (s *Server) Room() lobby.Room { return s.lb.Room() }
+
+// Guests says how many people from other PCs are in now. While the server is open to them there is always a place
+// for one, so bots never fill the room before the first friend arrives.
+func (s *Server) Guests(n int) { s.lb.SetGuests(max(n, 1)) }
+
+// Drop ends the connections of an address that may no longer be here.
+func (s *Server) Drop(ip string) { s.http.Drop(ip) }
 
 // Stop closes every port and connection. When it returns the ports are free.
 func (s *Server) Stop() {
