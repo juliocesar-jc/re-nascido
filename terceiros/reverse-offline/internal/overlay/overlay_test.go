@@ -30,7 +30,7 @@ func TestLines(t *testing.T) {
 		{State{Server: true, Recorded: true, Match: m}, Match{Bots: 4}, "back stop panel"},
 		{State{Server: true, Online: true, Match: m}, m, "back stop panel"},
 		{State{Server: true, Online: true, Match: m, Requests: []Request{{"a1", "Ana"}}}, m, "accept a1 refuse a1 back stop panel"},
-		{State{Server: true, Online: true, Room: "0042", Match: m}, m, "back copy stop panel"},
+		{State{Server: true, Online: true, Room: "0042", Match: m}, m, "back type copy stop panel"},
 	} {
 		if got := ids(lines(c.s, c.m)); got != c.want {
 			t.Errorf("%+v: %s, want %s", c.s, got, c.want)
@@ -83,8 +83,8 @@ func TestNews(t *testing.T) {
 		}
 	}
 	room := g("menu")
-	room.Room = "0042"
-	if got := say(g("menu"), room); got != "Senha da sala: 0042. F8 para copiar" || say(room, room) != "" {
+	room.Room = "0042F"
+	if got := say(g("menu"), room); got != "Senha da sala: 0042F" || say(room, room) != "" {
 		t.Error(got)
 	}
 	asks := g("menu")
@@ -98,12 +98,6 @@ func TestNews(t *testing.T) {
 	off := g("menu")
 	off.Server, off.Guests = false, nil
 	if got := say(g("menu"), off); got != "O servidor foi desligado" {
-		t.Error(got)
-	}
-}
-
-func TestInvite(t *testing.T) {
-	if got := invite(State{Room: "0042"}); !strings.Contains(got, "0042") {
 		t.Error(got)
 	}
 }
@@ -125,7 +119,7 @@ func TestLanguages(t *testing.T) {
 	}
 	used := regexp.MustCompile(`(?:\bt\(|\btr\([\w.]+, |\bkey\(.*, )"([^"]+)"`)
 	n := 0
-	for _, f := range []string{"overlay.go", "overlay_windows.go"} {
+	for _, f := range []string{"overlay.go", "overlay_windows.go", "won_windows.go"} {
 		b, err := os.ReadFile(f)
 		if err != nil {
 			t.Fatal(err)

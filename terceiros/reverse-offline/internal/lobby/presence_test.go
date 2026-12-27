@@ -8,7 +8,7 @@ import (
 func TestPresence(t *testing.T) {
 	const me, friend = "player-127-0-0-1", "player-26-1-2-3"
 	l := &Lobby{Root: t.TempDir(), conns: map[string]map[*Conn]bool{}, sessions: map[string]*Session{}, tickets: map[string]*Ticket{},
-		queueChanged: map[string]float64{}, heard: map[string]time.Time{}, dropped: map[string]bool{}, presence: map[string]Presence{}}
+		queueChanged: map[string]float64{}, heard: map[string]time.Time{}, came: map[string]float64{}, dropped: map[string]bool{}, presence: map[string]Presence{}}
 	want := func(state string, at time.Time) {
 		t.Helper()
 		l.updatePresence(at)

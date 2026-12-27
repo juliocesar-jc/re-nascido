@@ -20,6 +20,7 @@ import (
 
 	assets "reverse-offline"
 
+	"reverse-offline/internal/achievements"
 	"reverse-offline/internal/httpapi"
 	"reverse-offline/internal/launcher"
 	"reverse-offline/internal/panel"
@@ -121,6 +122,9 @@ func main() {
 	}
 	if len(args) > 0 && args[0] == "firewall" { // started by the panel, as administrator
 		os.Exit(panel.FirewallHelper(args[1:]))
+	}
+	if len(args) > 1 && args[0] == achievements.Argument { // started by the panel, to talk to Steam
+		os.Exit(achievements.Helper(args[1:], os.Stdout))
 	}
 	if len(args) == 3 && args[0] == "finish-remove" { // started by leave
 		os.Exit(finishRemove(args[1], args[2]))

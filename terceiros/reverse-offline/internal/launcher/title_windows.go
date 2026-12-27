@@ -17,7 +17,8 @@ func (u *ui) items() []item {
 	dim := u.known && u.st.Setup.Game == ""
 	l := []item{{"btn_play_bots", "ds_bots", dim, func() { u.enter("bots", "play") }},
 		{"mn_host", "ds_host", dim, func() { u.enter("host", "open") }},
-		{"mn_join", "ds_join", dim, func() { u.enter("join", "") }}}
+		{"mn_join", "ds_join", dim, func() { u.enter("join", "") }},
+		{"mn_friends", "ds_friends", false, func() { u.openFriends("") }}}
 	if u.st.Server && !u.st.Online {
 		l = append(l, item{"btn_stop", "ds_stop", false, u.stopServer})
 	}
