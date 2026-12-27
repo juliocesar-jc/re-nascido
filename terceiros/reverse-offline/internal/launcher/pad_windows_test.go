@@ -85,7 +85,7 @@ func TestOwnLevel(t *testing.T) {
 	}
 	rows(1, 1)
 	pick(3)
-	rows(3, 13)
+	rows(3, 17)
 	miss := u.levelRows()[1]
 	miss.set(20)
 	if u.set.Bot.Miss != 1 {
@@ -97,11 +97,11 @@ func TestOwnLevel(t *testing.T) {
 		t.Error(u.set.Bot.level())
 	}
 	pick(3)
-	if rows(3, 13); u.set.Bot.Miss != 1 {
+	if rows(3, 17); u.set.Bot.Miss != 1 {
 		t.Error("the player's own difficulty was lost")
 	}
 	u.set.OwnLevel = false // chosen in an older version
-	rows(3, 13)
+	rows(3, 17)
 }
 
 func TestSeen(t *testing.T) {

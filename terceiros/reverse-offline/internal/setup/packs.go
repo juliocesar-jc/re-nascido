@@ -59,20 +59,33 @@ func addPacks(scn []byte, names []string) ([]byte, error) {
 	if len(scn) < head || string(scn[:4]) != "SCN\x00" {
 		return nil, errPacks
 	}
-	objects, folders := int(le.Uint32(scn[4:])), int(le.Uint32(scn[0xc:]))
-	at := int(le.Uint64(scn[0x38:]))
+	objects64, folders64 := uint64(le.Uint32(scn[4:])), uint64(le.Uint32(scn[0xc:]))
+	if objects64 > 100 || folders64 > 100 || le.Uint32(scn[8:])|le.Uint32(scn[0x10:])|le.Uint32(scn[0x14:]) != 0 {
+		return nil, errPacks
+	}
+	objects, folders := int(objects64), int(folders64)
 	tables := head + object*objects + folder*folders
-	if objects > 100 || folders > 100 || le.Uint32(scn[8:])|le.Uint32(scn[0x10:])|le.Uint32(scn[0x14:]) != 0 ||
-		at < tables || at > len(scn)-blockHead || string(scn[at:at+4]) != "RSZ\x00" || le.Uint32(scn[at+4:]) != 16 {
+	at64 := le.Uint64(scn[0x38:])
+	if at64 < uint64(tables) || at64 > uint64(len(scn)-blockHead) {
+		return nil, errPacks
+	}
+	at := int(at64)
+	if string(scn[at:at+4]) != "RSZ\x00" || le.Uint32(scn[at+4:]) != 16 {
 		return nil, errPacks // not the scene we know: it uses other files, which would have to move too
 	}
 	block := scn[at:]
-	listed, kinds := int(le.Uint32(block[8:])), int(le.Uint32(block[12:]))
-	kindsAt, body := int(le.Uint64(block[0x18:])), int(le.Uint64(block[0x20:]))
-	if listed > 1000 || kinds > 1000 || le.Uint32(block[16:]) != 0 || kindsAt < blockHead+4*listed ||
-		body < kindsAt+8*kinds || body > len(block) || body%16 != 0 {
+	listed64, kinds64 := uint64(le.Uint32(block[8:])), uint64(le.Uint32(block[12:]))
+	kindsAt64, body64 := le.Uint64(block[0x18:]), le.Uint64(block[0x20:])
+	if listed64 > 1000 || kinds64 > 1000 || le.Uint32(block[16:]) != 0 || kindsAt64 < uint64(blockHead+4*listed64) ||
+		kindsAt64 > uint64(len(block)) || kinds64 > uint64(len(block)) ||
+		uint64(blockHead) > uint64(len(block)) || body64 > uint64(len(block)) || body64%16 != 0 {
 		return nil, errPacks
 	}
+	if kindsAt64 > body64 || kinds64 > (uint64(len(block))-kindsAt64)/8 || body64 < kindsAt64+8*kinds64 {
+		return nil, errPacks
+	}
+	listed, kinds := int(listed64), int(kinds64)
+	kindsAt, body := int(kindsAt64), int(body64)
 	if bytes.Contains(block[kindsAt:kindsAt+8*kinds], le.AppendUint64(nil, kindPack)) {
 		return nil, errPacks // already there
 	}

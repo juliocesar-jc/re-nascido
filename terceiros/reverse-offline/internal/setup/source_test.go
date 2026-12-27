@@ -64,7 +64,9 @@ func TestSource(t *testing.T) {
 		t.Error("the program is not there")
 	}
 	os.WriteFile(exe, []byte("x"), 0o644)
-	os.WriteFile(filepath.Join(dir, visualMarker), nil, 0o644)
+	if err := AddVisual(dir); err != nil {
+		t.Fatal(err)
+	}
 	if d, err := s.Dir(); err != nil || d != dir || s.ExeName() != "Jogo.exe" || (Source{}).ExeName() != gameExe {
 		t.Error(d, err, s.ExeName())
 	}

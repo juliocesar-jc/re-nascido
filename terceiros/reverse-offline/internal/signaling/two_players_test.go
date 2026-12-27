@@ -8,6 +8,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"net"
+	"sync"
 	"testing"
 	"time"
 
@@ -212,6 +213,126 @@ func TestBotKnowsTheHost(t *testing.T) {
 	defer dir.mu.Unlock()
 	if seen[me] != 22 || seen[friend] != 22 {
 		t.Errorf("the host is %v", seen)
+	}
+}
+
+// botLeaving is a bot handler that only records who left and replies with nothing.
+type botLeaving struct {
+	mu   sync.Mutex
+	gone []uint32
+}
+
+func (b *botLeaving) Warm() {}
+func (b *botLeaving) Replies(*BotContext) ([][]byte, string) {
+	return nil, "test"
+}
+func (b *botLeaving) BotGone(n uint32) {
+	b.mu.Lock()
+	b.gone = append(b.gone, n)
+	b.mu.Unlock()
+}
+func (b *botLeaving) has(n uint32) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for _, x := range b.gone {
+		if x == n {
+			return true
+		}
+	}
+	return false
+}
+
+// A bot that leaves is dropped from the readiness list right away, the handler is told its slot is free, and a
+// person who later takes the seat is announced as a normal peer.
+func TestBotLeavingAnnounced(t *testing.T) {
+	const port, me, friend = 15073, "player-127-0-0-1", "player-127-0-0-3"
+	hb := &botLeaving{}
+	dir, err := Start(t.TempDir(), "", nil, port, func(string) string { return "127.0.0.1" }, hb)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer dir.Close()
+	sid, end := "0123456789abcdef", time.Now().Add(time.Minute)
+	host := lobby.Member{Account: me, Nonce: 11}
+	bot1 := lobby.Member{Account: "bot-1", Nonce: 33}
+	bot2 := lobby.Member{Account: "bot-2", Nonce: 44}
+	ana := lobby.Member{Account: friend, Nonce: 22}
+	if !dir.Allocate(sid, me, []lobby.Member{host, bot1, bot2}, end) {
+		t.Fatal("not allocated")
+	}
+	a := join(t, "127.0.0.1", "127.0.0.1", port, dir.Descriptor(sid, me))
+	a.wait(3, 7, 0x10)
+	if !dir.Replace(sid, me, []lobby.Member{host, bot1}, end) {
+		t.Fatal("the bot did not leave")
+	}
+	without := false
+	for i := 0; i < 12; i++ {
+		body := a.wait(3, 7, 0x10)
+		if bytes.Contains(body, []byte("bot-1")) && !bytes.Contains(body, []byte("bot-2")) {
+			without = true
+			break
+		}
+	}
+	if !without {
+		t.Fatal("no readiness update without the bot that left")
+	}
+	if !hb.has(bot2.Nonce) {
+		t.Fatal("bot handler was not told its bot left")
+	}
+	if !dir.Replace(sid, me, []lobby.Member{host, bot1, ana}, end) {
+		t.Fatal("the person did not come in")
+	}
+	b := join(t, "127.0.0.3", "127.0.0.1", port, dir.Descriptor(sid, friend))
+	with := false
+	for i := 0; i < 16; i++ {
+		body := a.wait(3, 7, 0x10)
+		if bytes.Contains(body, []byte(friend)) {
+			with = true
+			break
+		}
+	}
+	if !with {
+		t.Fatal("no readiness update with the person who took the seat")
+	}
+	// the host reaches the person who took the bot's seat
+	sendTo := func(from *player, dest byte, sn, dn uint32, body string) {
+		from.w.SendApp(4, 1, 0x10, append([]byte{0, 1, 0, dest}, bytes16(MakeBlock(sn, dn, []byte(body)))...), 0x42)
+	}
+	sendTo(a, 3, 11, 22, "ola")
+	r := &reader{d: b.wait(4, 1, 0x10)}
+	r.bytes16()
+	r.u16()
+	if got := string(BlockBody(r.bytes16())); got != "ola" {
+		t.Fatalf("person got %q", got)
+	}
+	dir.Remove(sid)
+	if !hb.has(bot1.Nonce) {
+		t.Fatal("ending the match did not tell the handler its bot left")
+	}
+}
+
+// Replace must adopt the fresh deadline it receives: a line-up change revives an allocation whose original
+// handshake countdown already ran out.
+func TestReplaceRenewsDeadline(t *testing.T) {
+	const port, me = 15074, "player-127-0-0-1"
+	dir, err := Start(t.TempDir(), "", nil, port, func(string) string { return "127.0.0.1" }, hostSeen{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer dir.Close()
+	sid := "0123456789abcdef"
+	host, bot := lobby.Member{Account: me, Nonce: 11}, lobby.Member{Account: "bot-1", Nonce: 33}
+	if !dir.Allocate(sid, me, []lobby.Member{host, bot}, time.Now().Add(-time.Second)) {
+		t.Fatal("not allocated")
+	}
+	if dir.IsAlive(sid) || dir.Descriptor(sid, me) != nil {
+		t.Fatal("an allocation with an expired countdown should not be usable yet")
+	}
+	if !dir.Replace(sid, me, []lobby.Member{host, bot}, time.Now().Add(time.Minute)) {
+		t.Fatal("Replace did not adopt the fresh deadline")
+	}
+	if !dir.IsAlive(sid) || dir.Descriptor(sid, me) == nil {
+		t.Fatal("allocation not alive after Replace renewed the deadline")
 	}
 }
 

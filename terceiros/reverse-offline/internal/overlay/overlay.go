@@ -26,6 +26,12 @@ const (
 // ValidKey reports whether k can be saved as the overlay key.
 func ValidKey(k string) bool { _, ok := Keys[k]; return ok || k == Off }
 
+// isGameExe tells whether a process name is the game: the usual names or the configured external game executable.
+func isGameExe(name, configured string) bool {
+	return strings.EqualFold(name, "ReNascido.exe") || strings.EqualFold(name, "Reverse.exe") ||
+		(configured != "" && strings.EqualFold(name, configured))
+}
+
 // Guest is an invited player and where they are (see lobby.Presence).
 type Guest struct{ Name, State string }
 

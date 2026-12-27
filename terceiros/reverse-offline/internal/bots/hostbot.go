@@ -80,7 +80,14 @@ type botState struct {
 	bowWin        []usercmd.BowCmd
 	bowAtkUntil   float64 // creature attack: button held until / next press at (stream seconds)
 	bowAtkNext    float64
+	bowAtkBits    uint16 // action bits of the attack being held (normal, special or ultimate)
 	bowAtkCount   int
+	bowNextSkill  float64 // next time a special skill may be used (stream seconds)
+	bowNextUlt    float64 // next time the ultimate may be used
+	skillUntil    float64 // survivor: one-off skill order held until (stream seconds)
+	skillNext     float64 // survivor: next time a skill may be tried
+	skillBit      uint16  // survivor: precede bit currently being held
+	skillTurn     int     // survivor: rotates through the four skill orders
 	bowGait       int     // creature movement phase as a real client reports it: gaitIdle..gaitStop
 	bowGaitT0     float64 // when the phase began (stream seconds)
 	bowFace       *float64
@@ -439,16 +446,24 @@ func (h *Handler) hostMode(c *Ctx, body []byte, script map[string]any) ([][]byte
 	if !ok {
 		slot = (c.BotNumber - 1) & 0xff
 	}
+	var oldBrain func()
 	if st == nil || st.ao.Game != c.Game {
+		if st != nil && st.brain != nil {
+			oldBrain = st.brain.Close
+		}
 		st = newBotState(c.BotNonce, c.Game, slot)
+		st.slot = slot
 		st.foe = -1
 		h.states[key] = st
 		h.mu.Unlock()
+		if oldBrain != nil {
+			oldBrain()
+		}
 		h.log("hostbot", "bot %d joined as slot %d", c.BotNumber, slot)
 	} else {
+		st.slot = slot
 		h.mu.Unlock()
 	}
-	st.slot = slot
 	st.ao.QuietUntil = st.quietUntil
 	hb := st.ao.OnHostData(body)
 	var out [][]byte
@@ -516,26 +531,8 @@ func (h *Handler) handleMsg(c *Ctx, st *botState, plain []byte, script map[strin
 		}
 		st.accepted[oid] = true
 		if ch, ok := netid.CharOf(binary.BigEndian.Uint32([]byte(oid))); ok {
-			if ch.Slot == st.slot && (st.char == nil || ch.N >= st.char.N) {
-				// bodies alternate survivor -> creature -> survivor; the name's middle digits count lives
-				if st.char == nil {
-					st.kind = "creature"
-					if ch.Life == 1 {
-						st.kind = "survivor"
-					}
-				} else if st.char.Name != ch.Name {
-					if st.kind == "survivor" {
-						st.kind = "creature"
-					} else {
-						st.kind = "survivor"
-					}
-				}
-				cc := ch
-				st.char, st.charID = &cc, []byte(oid)
+			if noteBody(st, []byte(oid), ch) && ch.Slot == st.slot {
 				h.log("hostbot", "bot %d body: %s (%s)", c.BotNumber, ch.Name, st.kind)
-			} else if ch.Slot == 0 && (st.hostChar == nil || ch.N >= st.hostChar.N) {
-				cc := ch
-				st.hostChar, st.hostCharID = &cc, []byte(oid)
 			}
 		}
 		o := []byte(oid)
@@ -637,23 +634,61 @@ func splitRule(s string) (byte, string) {
 
 // ---- input stream
 
-// others is everyone in the match but the bot in slot me. host is the game that gave out the slots.
-func (h *Handler) others(p *Positions, host uint32, me int) []brain.Body {
-	bots := map[int]bool{}
-	h.mu.Lock()
-	for k, slot := range h.slots {
-		if k[0] == host {
-			bots[slot] = true
-		}
+func randBetween(a, b float64) float64 { return a + rand.Float64()*(b-a) }
+
+// shouldReload says whether a survivor should start a reload now: the magazine is low (but not empty) and it is a
+// lull—nobody to shoot, the target is out of sight, or it is out of range. Empty magazines are still reloaded by the
+// shot that empties them; a reload in progress is never restarted.
+func shouldReload(ammo, threshold int, creature, shootOn, infiniteAmmo, reloading, hasTarget, los bool, dist, shootRange float64) bool {
+	if creature || !shootOn || infiniteAmmo || reloading || ammo <= 0 || ammo >= 50 || ammo > threshold || threshold <= 0 {
+		return false
 	}
-	h.mu.Unlock()
-	var r []brain.Body
-	for slot, s := range p.Slots {
-		if slot != me {
-			r = append(r, brain.Body{Host: brain.Host{X: s.X, Y: s.Y, Z: s.Z, Yaw: s.Yaw, HasYaw: s.HasYaw}, Slot: slot, Name: s.Name, Bot: bots[slot]})
-		}
+	return !hasTarget || !los || dist > shootRange
+}
+
+// clampCreatureFollow keeps the distance where a creature stops to attack below its attack reach, even when a
+// script sets a very short creature_attack_range.
+func clampCreatureFollow(follow, attackRange float64) float64 {
+	if follow < 0.6 {
+		follow = 0.6
 	}
-	return r
+	if attackRange > 0 && follow > attackRange*0.8 {
+		follow = attackRange * 0.8
+	}
+	return follow
+}
+
+// noteBody applies an ownership claim to the bot's own or host's body and returns true when that body changed.
+// Round and match restarts start with life 1 (or a reset spawn counter), but a late claim for an old body must
+// not move the bot backwards: lower spawn counters are only accepted for the life-1 body of a new match.
+func noteBody(st *botState, oid []byte, ch netid.Char) bool {
+	if ch.Slot == st.slot && (st.char == nil || ch.N >= st.char.N || ch.Life == 1) {
+		// bodies alternate survivor -> creature -> survivor; the name's middle digits count lives
+		if st.char == nil {
+			st.kind = "creature"
+			if ch.Life == 1 {
+				st.kind = "survivor"
+			}
+		} else if st.char.Name != ch.Name {
+			switch {
+			case ch.Life == 1 || ch.N < st.char.N: // a new match: everyone starts as a survivor
+				st.kind = "survivor"
+			case st.kind == "survivor":
+				st.kind = "creature"
+			default:
+				st.kind = "survivor"
+			}
+		}
+		cc := ch
+		st.char, st.charID = &cc, append([]byte(nil), oid...)
+		return true
+	}
+	if ch.Slot == 0 && (st.hostChar == nil || ch.N >= st.hostChar.N || ch.Life == 1) {
+		cc := ch
+		st.hostChar, st.hostCharID = &cc, append([]byte(nil), oid...)
+		return true
+	}
+	return false
 }
 
 func wrapAngle(a float64) float64 {
@@ -702,7 +737,8 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 		creatureOn = v
 	}
 	// creature attack: actionBits are EExecuteActionType flags (usercmd.BowAct*); every creature's control table
-	// has NORMAL_ATTACK on R2. "creature_attack_bits": 0 switches the attack off without a rebuild.
+	// has NORMAL_ATTACK on R2, SPECIAL_SKILL on R1 and ULTIMATE_SKILL on L1.
+	// "creature_attack_bits": 0 switches the attack off without a rebuild.
 	bowAtk, bowRange := uint16(usercmd.BowActNormalAttack), 1.9
 	if v, ok := syn["creature_attack_bits"].(float64); ok && v >= 0 && v < 65536 {
 		bowAtk = uint16(v)
@@ -710,8 +746,15 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 	if v, ok := syn["creature_attack_range"].(float64); ok && v > 0 {
 		bowRange = v
 	}
-	// between attacks the creature trails its target at bowFollow m; every bowPause seconds it closes in for one hit
-	bowSpeed, bowFollow, bowPause := 3.0, 4.5, [2]float64{3.5, 6}
+	bowSpecial, bowUlt := uint16(usercmd.BowActSpecialSkill), uint16(usercmd.BowActUltimate)
+	if v, ok := syn["creature_skill_bits"].(float64); ok && v >= 0 && v < 65536 {
+		bowSpecial = uint16(v)
+	}
+	if v, ok := syn["creature_ultimate_bits"].(float64); ok && v >= 0 && v < 65536 {
+		bowUlt = uint16(v)
+	}
+	// creatures always close in to striking distance; between hits they stay on the target
+	bowSpeed, bowFollow, bowPause := 4.2, 1.3, [2]float64{0.8, 1.5}
 	if v, ok := syn["creature_speed"].(float64); ok && v > 0 {
 		bowSpeed = v
 	}
@@ -725,12 +768,26 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 			bowPause = [2]float64{lo, hi}
 		}
 	}
+	bowFollow = clampCreatureFollow(bowFollow, bowRange)
+	skillChance := math.Max(0, math.Min(1, cfg.SkillChance))
+	survivorSkills := true
+	if v, ok := syn["survivor_skills"].(bool); ok {
+		survivorSkills = v
+	}
+	reloadAt := 12 // start a reload in a lull when the magazine is this low (0 turns it off)
+	if v, ok := syn["reload_threshold"].(float64); ok && v >= 0 && v <= 50 {
+		reloadAt = int(v)
+	}
 	t0 := time.Now().Add(300 * time.Millisecond)
 	h.log("hostbot", "bot %d input stream %.0f Hz (brain: roam)", c.BotNumber, hz)
+	key := [2]uint32{c.PlayerNonce, c.BotNonce}
 	var tick func(k int) func() []byte
 	tick = func(k int) func() []byte {
 		return func() []byte {
-			if float64(k) >= dur*hz {
+			h.mu.Lock()
+			live := h.states[key] == st
+			h.mu.Unlock()
+			if !live || float64(k) >= dur*hz {
 				return nil
 			}
 			next := t0.Add(time.Duration(float64(k+1) / hz * float64(time.Second)))
@@ -744,8 +801,13 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 			if target != st.winTarget {
 				st.win, st.bowWin, st.winTarget = nil, nil, target
 				st.bowGait, st.bowFace = gaitIdle, nil
+				st.bowAtkUntil, st.bowAtkNext, st.bowAtkBits, st.bowAtkCount = 0, 0, 0, 0
+				st.bowNextSkill, st.bowNextUlt = 0, 0
+				st.skillUntil, st.skillBit = 0, 0
+				st.skillNext = randBetween(1.5, 4) // first skill after a short moment in the new body
 				if st.brain != nil {
 					st.brain.Reset()
+					st.brain.Reloading = false // a new body arrives with a full magazine
 				}
 				st.combat.ammo, st.combat.reloadT0, st.combat.spread = 50, -1, 8000
 				h.log("hostbot", "bot %d now driving %s", c.BotNumber, name)
@@ -756,14 +818,11 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 			me, have := hp.Slots[st.slot]
 			creature := st.kind == "creature"
 			st.brain.Shooting = shootOn && !creature
-			st.brain.Melee, st.brain.MeleeSpeed = creature && creatureOn && bowAtk != 0, bowSpeed
+			st.brain.Melee, st.brain.MeleeSpeed = creature && creatureOn, bowSpeed
 			if creature && st.bowGait != gaitLoop {
 				st.brain.MeleeSpeed = bowStartSpeed // the start motion covers ground slowly
 			}
-			st.brain.MeleeStop = bowFollow // trailing
-			if float64(k)/hz >= st.bowAtkNext {
-				st.brain.MeleeStop = bowRange * 0.5 // time for a hit: close in
-			}
+			st.brain.MeleeStop = bowFollow
 			var resolved *nav.Vec
 			if have && me.Name == name {
 				resolved = &nav.Vec{me.X, me.Y, me.Z}
@@ -773,19 +832,37 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 			if !have {
 				from = nav.Vec{hp.X, hp.Y, hp.Z}
 			}
-			foe, someone := st.brain.Choose(t, from, h.others(hp, c.PlayerNonce, st.slot))
-			if !someone {
-				return nil
+			foe, someone := st.brain.Choose(t, from, h.others(hp, c.PlayerNonce, c.Game, st.slot))
+			cs := &st.combat
+			distFoe := 0.0
+			if someone {
+				distFoe = math.Hypot(foe.X-from[0], foe.Z-from[2])
 			}
-			if foe.Slot != st.foe {
-				st.foe = foe.Slot
-				h.log("hostbot", "bot %d goes after slot %d", c.BotNumber, foe.Slot)
+			var act brain.Action
+			if someone {
+				if foe.Slot != st.foe {
+					st.foe = foe.Slot
+					h.log("hostbot", "bot %d goes after slot %d", c.BotNumber, foe.Slot)
+				}
+				act = st.brain.Step(t, 1/hz, foe.Host, resolved)
+			} else {
+				if st.foe != -1 {
+					st.foe = -1
+					h.log("hostbot", "bot %d has no target", c.BotNumber)
+				}
+				act = st.brain.Roam(t, 1/hz, resolved)
 			}
-			act := st.brain.Step(t, 1/hz, foe.Host, resolved)
 			if act.Pos == nil {
 				return nil
 			}
-			cs := &st.combat
+			// Reload during a lull, using this tick's fresh line of sight (Choose/retarget clears it). Starting it
+			// here, before the input is encoded, also keeps this tick's shot and gun-up state off.
+			if !act.Rolling && shouldReload(cs.ammo, reloadAt, creature, shootOn, infiniteAmmo, st.brain.Reloading,
+				someone, st.brain.LOS, distFoe, cfg.ShootRange) {
+				cs.reloadT0, cs.reloadOff = t+0.1, false
+				st.brain.Reloading = true
+				act.Aim, act.Firing, act.Shot = nil, false, false
+			}
 			if k%int(2*hz) == 0 && have {
 				p := *act.Pos
 				reload := "n"
@@ -796,9 +873,9 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 				if st.brain.LOS {
 					los = "y"
 				}
-				h.log("hostbot", "bot %d cmd=(%.1f,%.1f,%.1f) body=(%.1f,%.1f,%.1f) d_xz=%.2f dy=%.2f state=%s ammo=%d shots=%d reload=%s los=%s kind=%s moving=%v",
+				h.log("hostbot", "bot %d cmd=(%.1f,%.1f,%.1f) body=(%.1f,%.1f,%.1f) d_xz=%.2f dy=%.2f state=%s ammo=%d shots=%d reload=%s los=%s kind=%s foe=%d moving=%v",
 					c.BotNumber, p[0], p[1], p[2], me.X, me.Y, me.Z, math.Hypot(p[0]-me.X, p[2]-me.Z), p[1]-me.Y,
-					st.brain.State, cs.ammo, cs.shots, reload, los, st.kind, act.Moving)
+					st.brain.State, cs.ammo, cs.shots, reload, los, st.kind, st.foe, act.Moving)
 			}
 			ts := uint64(float64(k)*1000/hz) + 20
 			var A, B []byte
@@ -817,19 +894,33 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 					p = *resolved
 				}
 				dx, dz := foe.X-p[0], foe.Z-p[2]
-				if bowAtk != 0 && math.Hypot(dx, dz) <= bowRange && math.Abs(foe.Y-p[1]) < 2 {
+				if someone && bowAtk != 0 && math.Hypot(dx, dz) <= bowRange && math.Abs(foe.Y-p[1]) < 2 {
 					body = math.Atan2(dx, dz)
 					look = body
 					*st.bowFace = body
 					if t >= st.bowAtkNext {
-						st.bowAtkUntil, st.bowAtkNext = t+0.25, t+bowPause[0]+rand.Float64()*(bowPause[1]-bowPause[0])
+						atk := bowAtk
+						switch {
+						case bowUlt != 0 && st.bowAtkCount > 2 && t >= st.bowNextUlt && rand.Float64() < skillChance:
+							atk = bowUlt
+							st.bowNextUlt = t + randBetween(14, 22)
+						case bowSpecial != 0 && st.bowAtkCount > 0 && t >= st.bowNextSkill && rand.Float64() < skillChance:
+							atk = bowSpecial
+							st.bowNextSkill = t + randBetween(5, 9)
+						default:
+							st.bowAtkNext = t + randBetween(bowPause[0], bowPause[1])
+						}
+						if atk != bowAtk {
+							st.bowAtkNext = t + 0.6
+						}
+						st.bowAtkBits, st.bowAtkUntil = atk, t+0.25
 						if st.bowAtkCount++; st.bowAtkCount%10 == 1 {
-							h.log("hostbot", "bot %d creature attack #%d (bits %#x, %.1f m)", c.BotNumber, st.bowAtkCount, bowAtk, math.Hypot(dx, dz))
+							h.log("hostbot", "bot %d creature attack #%d (bits %#x, %.1f m)", c.BotNumber, st.bowAtkCount, atk, math.Hypot(dx, dz))
 						}
 					}
 				}
 				if t < st.bowAtkUntil {
-					bits, power, wheel = bowAtk|(bits&0xff00), 0, 0
+					bits, power, wheel = st.bowAtkBits|(bits&0xff00), 0, 0
 				}
 				cmd := usercmd.BowCmd{TS: ts, Pos: usercmd.Vec3(*act.Pos), RotY: wrapAngle(body),
 					Power: power, Wheel: wheel, MoveAngle: wrapAngle(moveYaw) * 180 / math.Pi,
@@ -841,6 +932,26 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 				A, B = usercmd.EncodeBowWindow(st.bowWin)
 				first = st.bowWin[0].TS
 			} else {
+				// character skill: a one-off precede order, like the real client sends when the skill button is pressed.
+				// The four orders cover both skills in their full-body and upper-body forms; the host only accepts the
+				// one its action orderer currently allows, so cycling through them triggers whichever skill is ready.
+				skill := uint16(0)
+				if survivorSkills && skillChance > 0 && someone && act.Aim != nil && st.brain.State == "fight" && !st.brain.Reloading &&
+					!act.Rolling && !act.RollEdge && t >= st.skillNext && t >= st.skillUntil {
+					orders := [...]uint16{usercmd.PrecedeSkill01Upper, usercmd.PrecedeSkill01Fullbody,
+						usercmd.PrecedeSkill02Upper, usercmd.PrecedeSkill02Fullbody}
+					st.skillBit = orders[st.skillTurn%len(orders)]
+					st.skillTurn++
+					st.skillUntil = t + 0.2
+					st.skillNext = t + randBetween(3.5, 8.5)/math.Max(0.25, skillChance)
+					cs.seq++
+					if st.skillTurn%4 == 1 {
+						h.log("hostbot", "bot %d survivor skill (bits %#x)", c.BotNumber, st.skillBit)
+					}
+				}
+				if t < st.skillUntil {
+					skill = st.skillBit
+				}
 				// weapon state as the real client reports it (docs/protocol.md)
 				if cs.reloadT0 >= 0 {
 					el := t - cs.reloadT0
@@ -853,7 +964,7 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 						st.brain.Reloading = false
 					}
 				}
-				if act.Shot && cs.reloadT0 < 0 && cs.ammo > 0 {
+				if act.Shot && skill == 0 && cs.reloadT0 < 0 && cs.ammo > 0 {
 					cs.seq++
 					cs.ammo--
 					if infiniteAmmo && cs.ammo <= 1 {
@@ -900,6 +1011,8 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 					st88 = usercmd.PrecedeHoldDodge
 				case reloadFlag:
 					st88 = usercmd.PrecedeReload
+				case skill != 0:
+					st88 = skill
 				case act.Firing:
 					st88 = usercmd.PrecedeAttack
 				}

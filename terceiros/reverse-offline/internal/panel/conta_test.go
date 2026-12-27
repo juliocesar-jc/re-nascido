@@ -114,3 +114,62 @@ func TestContaExterno(t *testing.T) {
 		t.Fatal("the original save did not come back", err)
 	}
 }
+
+// Restoring kept progress must still work when the current save was erased or corrupted.
+func TestContaRestoreMissing(t *testing.T) {
+	src := os.Getenv("RENASCIDO_SAVE")
+	if src == "" || tracker.GameRunning() {
+		t.Skip()
+	}
+	real, err := os.ReadFile(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := save.Decode(real)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := saveFile
+	defer func() { saveFile = old }()
+	// Steam: known account, file deleted after maxOn.
+	steamPath := filepath.Join(t.TempDir(), "data00-1.bin")
+	os.WriteFile(steamPath, real, 0o644)
+	saveFile = func() (string, uint32, error) { return steamPath, s.Account, nil }
+	p := &Panel{Root: t.TempDir()}
+	if _, err := p.maxOn(); err != nil {
+		t.Fatal(err)
+	}
+	os.Remove(steamPath)
+	if !p.maxed() {
+		t.Fatal("kept original no longer seen with the save missing")
+	}
+	if _, err := p.maxOff(); err != nil {
+		t.Fatalf("restore with missing save: %v", err)
+	}
+	if got, _ := os.ReadFile(steamPath); !bytes.Equal(got, real) {
+		t.Fatal("missing save was not restored")
+	}
+	// External: corrupt save and missing save.
+	saveFile = func() (string, uint32, error) { t.Error("looked at the Steam save"); return "", 0, os.ErrNotExist }
+	dir := t.TempDir()
+	f := filepath.Join(dir, "Profile", "X", "Saves", "win64_save", "data00-1.bin")
+	os.MkdirAll(filepath.Dir(f), 0o755)
+	os.WriteFile(f, real, 0o644)
+	exe := filepath.Join(dir, "Jogo.exe")
+	os.WriteFile(exe, nil, 0o644)
+	p2 := &Panel{Root: t.TempDir()}
+	p2.useSource(Settings{Source: "external", GameExe: exe})
+	if _, err := p2.maxOn(); err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(f, []byte("corrupted"), 0o644)
+	if !p2.maxed() {
+		t.Fatal("kept original no longer seen with a corrupt save")
+	}
+	if _, err := p2.maxOff(); err != nil {
+		t.Fatalf("restore with corrupt save: %v", err)
+	}
+	if got, _ := os.ReadFile(f); !bytes.Equal(got, real) {
+		t.Fatal("corrupt save was not restored")
+	}
+}

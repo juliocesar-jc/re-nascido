@@ -14,7 +14,7 @@ join messages, loading answers, ownership acceptances and an input stream.
 3. **Spawn**: after the host confirms the bot's puppet and survivor body, the bot sends the survivor messages
    and `SurvivorReady`, then starts its input stream.
 4. **Playing**: an 80 Hz tick reads the tracker's latest positions, asks the brain what to do, builds a
-   5-command input window and sends it.
+   5-command input window and sends it. Logs include `foe=<slot>` when a target is chosen; with no target a bot roams.
 5. **Death and respawn**: when the host claims a new body for the bot, the stream switches to it. Bodies
    alternate survivor → creature → survivor; a new survivor body gets a full magazine.
 
@@ -29,31 +29,52 @@ simulated games, not yet with two real ones.
 
 ## Brain (internal/brain)
 
-States: **hold** (stand at a spot, shoot in bursts), **relocate** (walk to a new spot every 2.5-6 s),
-**catchup** (you are further than `catchup` m), plus short **strafe**/**roll** dodges.
+The brain always has a useful action: **approach** (target beyond `far`), **fight** (inside `near`..`far`,
+strafing and holding a spot), **flank** (relocate to another spot in the band), **retreat** (target closer than
+`near * 0.65`), **push** (no line of sight: walk to where the target was last seen), **reload** (fall back while
+the magazine refills), **dodge** (roll or strafe), **search** (no target: walk reachable spots and look around)
+and, for creatures, **chase**.
 
-- **Targets** (`target.go`): every 1-2 s a bot picks who to go after among everyone in the match, people and bots:
-  the closest one, with a bonus for the one it is already fighting and for those in sight, and a cost for each other
-  bot already on them. Someone who just came back is left alone for 5 s. Below, "you" is that target.
+- **Targets** (`target.go`): every 1-2 s a bot picks who to go after among everyone in the match, people and bots.
+  Bodies carry their kind (`Survivor` or `Creature`, tracked in `internal/bots/kinds.go` from body spawn changes and
+  from the bot's own state). Survivor bots score targets as before (closest, bonus for the current target and those
+  in sight, cost for each other bot on them; someone who just came back is left alone for 5 s). Creature bots only
+  target survivors and ignore other creatures; if the current target turns into a creature they switch at once.
+  A survivor also gives a creature within ~6 m priority over a distant survivor, and a far target beyond `catchup`
+  makes the bot sprint toward the fight with the gun down. Below, "you" is that target.
 - **Navigation**: paths come from the map's walkability grid (`internal/nav`): A* over 0.5 m cells, straightened.
   When the game holds the bot back (its commanded position and the position your game resolved drift apart for
-  0.4 s), the bot snaps to the real position, blocks that cell for 25 s and re-plans. Maps without a grid fall
-  back to a graph of places you have walked.
-- **Picking spots**: reachable cells `near`..`far` m from you with line of sight to you, scored so that each
-  bot keeps its own side of you (120° apart), stays `spacing` m away from other bots and their destinations,
-  and doesn't cross the map. With `roam_chance` a bot instead wanders 18-35 m away for 12-25 s.
+  0.4 s), the bot snaps to the real position, blocks that cell for 20 s and re-plans. Maps without a grid fall
+  back to a bounded graph of places you have walked.
+- **Picking spots**: reachable cells `near`..`far` m from the target with line of sight to it, scored so that each
+  bot keeps its own side of the target (120° apart), stays `spacing` m away from other bots and their destinations,
+  and doesn't cross the map. With `roam_chance` a survivor instead occasionally relocates 18-35 m away from a
+  visible target for 12-25 s. With no target at all, both survivors and creatures visit reachable spots (or trail
+  nodes) and look around instead of standing still.
+- **Creatures**: a creature always chases its survivor target at `creature_speed` (the start phase of the gait
+  covers 1.4 m/s) and stops at `creature_follow` m to strike. It cycles normal, special and ultimate attacks
+  (`creature_attack_bits`, `creature_skill_bits`, `creature_ultimate_bits`) according to `skill_chance`, with
+  cooldowns, instead of only walking or only attacking when a timer allows it.
 - **Shooting**: only with line of sight on the grid, within `shoot_range`, after a `reaction` delay and outside
-  a 5 s grace period after you respawn. With `move_shoot` (default) a bot keeps walking its path while the gun is
-  up, at `aim_speed` instead of `speed`, and runs again when it lowers the gun between bursts; it never shoots
-  during a dodge (roll or strafe). Without `move_shoot` it stands still to shoot. One aim offset per burst (`miss_chance` of
-  them clear misses 1.2-2.2 m beside you, otherwise within `spread`), eased toward at `aim_track` and led `lead` s
-  ahead of where you are moving. After losing sight of you a bot stays alert for `memory` s, so peeking back out
-  draws fire at once. Bursts of
-  `burst` shots at `fire_rate`, then `burst_pause`. The gun is lowered between bursts.
-- **Reload**: handled in hostbot exactly like a real client (see protocol.md); the brain doesn't fire while
-  reloading.
-- **Dodging**: when you aim at a bot (your facing within `aim_cone_deg`), it rolls (`roll_chance`) or strafes
-  sideways onto walkable floor, at most every `dodge_cooldown` s.
+  a 5 s grace period after the target respawns. With `move_shoot` (default) a bot keeps walking its path while the gun
+  is up, at `aim_speed` instead of `speed`; without `move_shoot` it stands still to shoot and does not strafe in
+  the band. One aim offset per burst (`miss_chance` of them clear misses 1.2-2.2 m beside the
+  target, otherwise within `spread`), eased toward at `aim_track` and led `lead` s ahead of where the target is
+  moving. The aim stays on the target between bursts; after losing sight a bot stays alert for `memory` s, so
+  peeking back out draws fire at once. Bursts of `burst` shots at `fire_rate`, then `burst_pause`.
+- **Reload**: handled in hostbot exactly like a real client (see protocol.md); the brain stops firing while
+  reloading, seeks a reachable spot that breaks line of sight to the target (`Map.Spots` + `Map.LOS`) and holds
+  cover while the magazine refills; without a grid or cover it backs away to a safe direction. When the magazine
+  drops to `reload_threshold` or less with nobody to shoot, the target out of sight or out of range, it starts the
+  reload during that lull instead of waiting to empty the gun in the open.
+- **Dodging**: when a human aims at a bot (facing within `aim_cone_deg`; the cone narrows with distance, from full
+  at 15 m to 3° at 40 m), it rolls (`roll_chance`) or strafes sideways onto walkable floor, at most every
+  `dodge_cooldown` s. A failed side-step does not consume the cooldown. In a fight, bots also strafe sideways in
+  the band.
+- **Skills**: with `skill_chance` a survivor pulses one of the four character skill orders (`Precede` bits
+  0x1000..0x8000) while standing in a fight (not while approaching, reloading, rolling or already pulsing a
+  skill); the host rejects the ones not currently executable, so the bot cycles through them (`survivor_skills`,
+  default true). Creatures prefer their special/ultimate attack when allowed and the cooldown has passed.
 - **Height**: from the position your game resolved, otherwise from the grid's floor.
 
 ## Characters
@@ -75,11 +96,16 @@ different learned characters; the panel can pin one per bot (`bot_characters` in
 | `aim_speed` | 1.8 | walk speed with the gun up, m/s |
 | `hold_walk_bits` | 320 (0x0140) | `petientBits` sent while walking with the gun up (protocol.md); 272 (0x0110) is the standing-aim value |
 | `creature` | true | control the creature body after death |
-| `creature_attack_bits` | 4 | creature attack input (4 = normal attack, 0 = never attack, keep shooting distance) |
-| `creature_attack_range` | 1.9 | m: press the attack when you are this close to where your game has the creature |
-| `creature_speed` | 3 | m/s of the creature's walk loop (its start phase covers 1.4 m/s); it re-plans to your position 3 times a second |
-| `creature_follow` | 4.5 | m: between attacks the creature trails you at this distance |
-| `creature_attack_pause` | [3.5, 6] | s between attacks; when it is over the creature closes in for one hit, then drops back |
+| `creature_attack_bits` | 4 | creature normal attack input (4 = normal attack, 0 = never attack) |
+| `creature_skill_bits` | 16 (0x0010) | creature special skill input bit |
+| `creature_ultimate_bits` | 32 (0x0020) | creature ultimate input bit |
+| `creature_attack_range` | 1.9 | m: press the attack when this close to the target |
+| `creature_speed` | 4.2 | m/s of the creature's walk loop (its start phase covers 1.4 m/s) |
+| `creature_follow` | 1.3 | m: distance at which the creature stops and strikes |
+| `creature_attack_pause` | [0.8, 1.5] | s between normal attacks |
+| `survivor_skills` | true | survivor bots try their character skills in combat |
+| `skill_chance` | 0.85 | chance/weight for using special attacks and skills |
+| `reload_threshold` | 12 | start a reload during a lull when the magazine is this low (0 = off) |
 | `fire_rate` | 8 | shots per second within a burst |
 | `burst` | [5, 10] | shots per burst (min, max) |
 | `burst_pause` | [0.4, 1.0] | seconds between bursts |
@@ -87,12 +113,12 @@ different learned characters; the panel can pin one per bot (`bot_characters` in
 | `spread` | 0.25 | m, aim offset of other bursts |
 | `shoot_range` | 28 | m |
 | `reaction` | [0.3, 0.7] | s before opening fire after seeing you |
-| `memory` | 2 | s a bot stays alert after losing sight of you: if you reappear within this it fires without a new reaction delay |
-| `lead` | 0.2 | s of your movement the bot aims ahead of you |
-| `aim_track` | 14 | how fast the aim follows its target, 1/s (higher snaps faster) |
+| `memory` | 3 | s a bot stays alert after losing sight of a target: if it reappears within this it fires without a new reaction delay |
+| `lead` | 0.22 | s of the target's movement the bot aims ahead of it |
+| `aim_track` | 24 | how fast the aim follows its target, 1/s (higher snaps faster) |
 | `speed` | 3.9 | run speed, m/s |
 | `near`, `far` | 7, 14 | preferred distance from you, m |
-| `catchup` | 24 | m; further than this the bot runs back toward you |
+| `catchup` | 24 | m; further than this a survivor sprints toward the target with the gun down and does not shoot |
 | `warp` | 150 | m; further than this the bot is placed near you |
 | `spacing` | 9 | m between bots |
 | `roam_chance` | 0.3 | chance a relocation is a wander away from you |
@@ -113,6 +139,6 @@ until your game sends the same message. You get a full match with timer, but the
 ## Status lines
 Every 2 s per bot in `logs/server_stdout.log`:
 ```
-[hostbot] bot 2 cmd=(x,y,z) host=(x,y,z) d_xz=0.32 dy=0.00 state=hold ammo=34 shots=16 reload=n los=y
+[hostbot] bot 2 cmd=(x,y,z) host=(x,y,z) d_xz=0.32 dy=0.00 state=fight ammo=34 shots=16 reload=n los=y foe=0
 ```
 `cmd` is where the bot wants to be, `host` where your game has it. A large `d_xz` means it is blocked.

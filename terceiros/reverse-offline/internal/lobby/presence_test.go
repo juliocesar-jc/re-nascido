@@ -40,7 +40,7 @@ func TestPresence(t *testing.T) {
 	c = join()
 	want("menu", time.Now())
 	room()
-	c.Goodbye = true
+	c.Goodbye.Store(true)
 	l.HubDisconnect(c)
 	want("left", time.Now())
 	if l.updatePresence(time.Now()) {

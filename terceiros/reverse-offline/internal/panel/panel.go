@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net"
 	"net/http"
 	"os"
@@ -101,7 +102,8 @@ func defaults() Settings {
 		Bot: map[string]any{"shoot": true, "fire_rate": 8.0, "burst": []any{5.0, 10.0}, "burst_pause": []any{0.4, 1.0},
 			"miss_chance": 0.05, "spread": 0.25, "shoot_range": 28.0, "reaction": []any{0.3, 0.7}, "speed": 3.9,
 			"near": 7.0, "far": 14.0, "roll_chance": 0.7, "dodge_cooldown": 1.8, "aim_cone_deg": 12.0, "creature": true,
-			"move_shoot": true, "aim_speed": 1.8, "infinite_ammo": false}}
+			"move_shoot": true, "aim_speed": 1.8, "infinite_ammo": false,
+			"aim_track": 24.0, "lead": 0.22, "memory": 3.0, "skill_chance": 0.85, "reload_threshold": 12.0}}
 }
 
 // Panel serves the UI and runs the server.
@@ -123,6 +125,8 @@ type Panel struct {
 	mu       sync.Mutex
 	proc     sync.Mutex     // one start/stop at a time
 	names    sync.Mutex     // players.json
+	settings sync.RWMutex   // panel_settings.json
+	files    sync.Mutex     // game save, achievement lists and kept copies
 	srv      *server.Server // nil = off; it runs inside this program
 	logf     *os.File
 	since    time.Time
@@ -147,10 +151,13 @@ func (p *Panel) path(n string) string { return filepath.Join(p.Root, n) }
 func (p *Panel) r() paths.Root { return paths.Root(p.Root) }
 
 func (p *Panel) load() Settings {
+	p.settings.RLock()
+	defer p.settings.RUnlock()
 	s := defaults()
 	if b, err := os.ReadFile(p.r().PanelSettings()); err == nil {
 		saved := Settings{TU: s.TU, People: 1, OverlayKey: s.OverlayKey, OverlayPad: s.OverlayPad} // settings saved before the setting existed get the default
 		if json.Unmarshal(b, &saved) == nil {
+			migrateBotSettings(saved.Bot)
 			bot := s.Bot
 			for k, v := range saved.Bot {
 				bot[k] = v
@@ -287,6 +294,11 @@ func (p *Panel) clean(in map[string]any) Settings {
 	setf("roll_chance", 0, 1)
 	setf("dodge_cooldown", 0.5, 10)
 	setf("aim_cone_deg", 2, 45)
+	setf("aim_track", 1, 60)
+	setf("lead", 0, 1)
+	setf("memory", 0, 10)
+	setf("skill_chance", 0, 1)
+	setf("reload_threshold", 0, 50)
 	if n, _ := num(s.Bot["near"]); true {
 		if f, _ := num(s.Bot["far"]); f < n+1 {
 			s.Bot["far"] = n + 1
@@ -332,11 +344,129 @@ func contains(l []string, v string) bool {
 	return false
 }
 
+// writeAtomic replaces a small text file in one step, so a reader never sees half of it.
+func writeAtomic(path string, b []byte, perm os.FileMode) error {
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	f, err := os.CreateTemp(dir, "."+filepath.Base(path)+".novo-*")
+	if err != nil {
+		return err
+	}
+	tmp := f.Name()
+	fail := func(err error) error {
+		f.Close()
+		os.Remove(tmp)
+		return err
+	}
+	if _, err = f.Write(b); err != nil {
+		return fail(err)
+	}
+	if err = f.Chmod(perm); err != nil {
+		return fail(err)
+	}
+	if err = f.Close(); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	if err = os.Rename(tmp, path); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	return nil
+}
+
+// migrateBotSettings fills the bot tuning fields added after the first release. A saved difficulty from before them
+// keeps the matching level's new values instead of silently mixing the hard defaults (see internal/launcher/host.go).
+func migrateBotSettings(bot map[string]any) {
+	if bot == nil {
+		return
+	}
+	legacy := false
+	for _, k := range []string{"miss_chance", "spread", "fire_rate", "burst", "burst_pause", "reaction", "roll_chance"} {
+		if _, ok := bot[k]; ok {
+			legacy = true
+			break
+		}
+	}
+	if !legacy {
+		return
+	}
+	missing := false
+	for _, k := range []string{"aim_track", "lead", "memory", "skill_chance"} {
+		if _, ok := bot[k]; !ok {
+			missing = true
+		}
+	}
+	if !missing {
+		return
+	}
+	type preset struct {
+		miss, spread, fire, burst, pause, react, roll, shootRange, speed, aimSpeed, near, far float64
+	}
+	old := []preset{
+		{.55, .9, 4, 4, 1.5, .9, .3, 28, 3.9, 1.8, 7, 14},  // easy
+		{.3, .5, 6, 7, .8, .5, .5, 28, 3.9, 1.8, 7, 14},    // medium
+		{.05, .25, 8, 10, .4, .3, .7, 28, 3.9, 1.8, 7, 14}, // hard
+	}
+	fresh := [][4]float64{{8, .08, 1.2, .25}, {14, .16, 2, .5}, {24, .22, 3, .85}}
+	num := func(v any) (float64, bool) { f, ok := v.(float64); return f, ok }
+	array := func(k string, i int) (float64, bool) {
+		a, ok := bot[k].([]any)
+		if !ok || len(a) <= i {
+			return 0, false
+		}
+		return num(a[i])
+	}
+	eq := func(v float64, ok bool, want float64) bool { return ok && math.Abs(v-want) < .001 }
+	match := -1
+	for i, p := range old {
+		ok := true
+		check := func(k string, want float64) {
+			v, exists := num(bot[k])
+			ok = ok && eq(v, exists, want)
+		}
+		check("miss_chance", p.miss)
+		check("spread", p.spread)
+		check("fire_rate", p.fire)
+		check("roll_chance", p.roll)
+		check("shoot_range", p.shootRange)
+		check("speed", p.speed)
+		check("aim_speed", p.aimSpeed)
+		check("near", p.near)
+		check("far", p.far)
+		for _, q := range []struct {
+			k string
+			i int
+			w float64
+		}{{"burst", 1, p.burst}, {"burst_pause", 0, p.pause}, {"reaction", 0, p.react}} {
+			v, exists := array(q.k, q.i)
+			ok = ok && eq(v, exists, q.w)
+		}
+		if ok {
+			match = i
+			break
+		}
+	}
+	vals := [4]float64{14, .2, 2, .55} // custom difficulty from before these settings used the old brain defaults
+	if match >= 0 {
+		vals = fresh[match]
+	}
+	for i, k := range []string{"aim_track", "lead", "memory", "skill_chance"} {
+		if _, ok := bot[k]; !ok {
+			bot[k] = vals[i]
+		}
+	}
+}
+
 func (p *Panel) apply(s Settings) error {
+	p.settings.Lock()
+	defer p.settings.Unlock()
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	b, _ := json.MarshalIndent(s, "", " ")
-	if err := os.WriteFile(p.r().PanelSettings(), b, 0o644); err != nil {
+	if err := writeAtomic(p.r().PanelSettings(), b, 0o644); err != nil {
 		return err
 	}
 	p.writePlayers(s)
@@ -487,10 +617,14 @@ func (p *Panel) source() setup.Source {
 	return p.src
 }
 
+// UseSavedSource puts the saved game source in use without preparing the panel (for remove from Windows).
+func (p *Panel) UseSavedSource() { p.useSource(p.load()) }
+
 // useSource puts the saved choice in use.
 func (p *Panel) useSource(s Settings) {
 	src := setup.Choose(s.Source, s.GameExe)
 	tracker.SetGameExe(src.ExeName())
+	overlay.SetGameExe(src.ExeName())
 	p.mu.Lock()
 	p.src = src
 	p.mu.Unlock()
@@ -669,12 +803,28 @@ func RemotePlay(port int) (msg string, ok bool) {
 // ---- status
 
 func (p *Panel) events(n int) []string {
-	b, err := os.ReadFile(p.r().Logs("server_stdout.log"))
+	f, err := os.Open(p.r().Logs("server_stdout.log"))
 	if err != nil {
 		return []string{}
 	}
-	if len(b) > 400000 {
-		b = b[len(b)-400000:]
+	defer f.Close()
+	const tail = 400000
+	st, err := f.Stat()
+	if err != nil {
+		return []string{}
+	}
+	at := int64(0)
+	if st.Size() > tail {
+		at = st.Size() - tail
+	}
+	b := make([]byte, st.Size()-at)
+	if _, err := f.ReadAt(b, at); err != nil {
+		return []string{}
+	}
+	if at > 0 { // start on a whole line
+		if i := strings.IndexByte(string(b), '\n'); i >= 0 {
+			b = b[i+1:]
+		}
 	}
 	var keep []string
 	for _, l := range strings.Split(string(b), "\n") {
@@ -732,7 +882,10 @@ func (p *Panel) status() map[string]any {
 		if p.onlineIP() != "" {
 			st["guests"] = p.guests()
 		}
-		st["since"] = float64(p.since.Unix())
+		p.mu.Lock()
+		since := p.since
+		p.mu.Unlock()
+		st["since"] = float64(since.Unix())
 		var used Settings
 		if b, err := os.ReadFile(p.r().Logs("panel_started.json")); err == nil && json.Unmarshal(b, &used) == nil {
 			st["restart_needed"] = needsRestart(used, s)
@@ -764,7 +917,7 @@ func (p *Panel) Do(act string, body map[string]any) map[string]any {
 		return p.status()
 	case "firewall":
 		return map[string]any{"rules": firewallRules(), "wide": wideRules(p.Exe)}
-	case "start", "stop", "restart", "play", "online", "clearfw", "setup", "uninstall", "check", "maxon", "maxoff", "achievements", "achieve", "source", "prepare", "visual", "knock", "update", "remove":
+	case "start", "stop", "restart", "play", "online", "clearfw", "setup", "uninstall", "shortcuts", "check", "maxon", "maxoff", "achievements", "achieve", "source", "prepare", "visual", "knock", "update", "remove":
 		if !p.proc.TryLock() {
 			return map[string]any{"error": "Outra ação ainda está em andamento. Tente de novo em instantes."}
 		}
@@ -930,6 +1083,15 @@ func (p *Panel) Do(act string, body map[string]any) map[string]any {
 			return map[string]any{"error": msg + err.Error()}
 		}
 		return map[string]any{"msg": msg}
+	case "shortcuts":
+		on, _ := body["on"].(bool)
+		var err error
+		if on {
+			err = setup.CreateShortcuts(p.Exe, p.KeepIn)
+		} else {
+			err = setup.RemoveShortcuts()
+		}
+		return answer(map[string]any{"msg": ""}, err)
 	case "uninstall":
 		msg, err := p.uninstall()
 		if err != nil {

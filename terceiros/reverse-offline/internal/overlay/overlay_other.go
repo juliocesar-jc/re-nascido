@@ -13,3 +13,6 @@ func (*Overlay) ShowWon(Won) bool { return false }
 func Start(Source) *Overlay      { return &Overlay{} }
 func (*Overlay) Show() bool      { return false }
 func (*Overlay) Problem() string { return "" }
+
+// SetGameExe has no effect without the Windows overlay.
+func SetGameExe(string) {}

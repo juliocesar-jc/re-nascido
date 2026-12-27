@@ -131,7 +131,8 @@ func main() {
 	}
 	if len(args) > 0 && args[0] == "remove" { // the button in Windows' own list of programs
 		exe, _ := os.Executable()
-		removeFromWindows(5090, &panel.Panel{Root: findRoot(), Exe: exe, Lang: launcher.Language, Say: launcher.Translate})
+		p := &panel.Panel{Root: findRoot(), Exe: exe, Lang: launcher.Language, Say: launcher.Translate}
+		removeFromWindows(5090, p)
 		return
 	}
 	if len(args) > 0 && args[0] == "tools" {
@@ -162,10 +163,16 @@ func main() {
 			usage()
 		}
 	}
-	launcher.LetFront()
 	root := findRoot()
 	if window && runtime.GOOS == "windows" && root == dataDir() { // the file that was downloaded
+		if !installLock() {
+			return
+		}
 		installSelf(port)
+	}
+	launcher.LetFront()
+	if !singleInstance(port, autoPlay) {
+		return
 	}
 	if autoPlay {
 		if msg, ok := panel.RemotePlay(port); ok {
@@ -184,7 +191,7 @@ func main() {
 	}
 	unpack(root)
 	p := &panel.Panel{Root: root, Exe: exe, KeepIn: keepIn(root), AutoPlay: autoPlay, Lang: launcher.Language, Say: launcher.Translate}
-	os.Remove(remover()) // of an earlier removal, which cannot delete itself
+	cleanRemovers() // of an earlier removal, which cannot delete itself
 	if !window {
 		p.Prepare()
 		fmt.Fprintln(os.Stderr, p.Serve(port))
@@ -220,6 +227,7 @@ func install(undo bool, args []string) int {
 		}
 	}
 	root := findRoot()
+	setTrackerGame(game)
 	if undo {
 		lines, err := setup.Uninstall(game, tracker.GameRunning())
 		for _, l := range lines {

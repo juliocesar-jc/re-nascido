@@ -31,7 +31,7 @@ import (
 
 const (
 	Port  = 5071
-	Proto = 1 // changes when two versions cannot understand each other
+	Proto = 2 // changes when two versions cannot understand each other
 	app   = "RE-NASCIDO"
 
 	maxText = 2048 // no message here is longer
@@ -61,6 +61,7 @@ type Answer struct {
 	State   string `json:"state"`
 	Room    string `json:"room,omitempty"`
 	Players int    `json:"players,omitempty"`
+	Sig     []byte `json:"sig,omitempty"` // signature by the host's key over the challenge and answer
 }
 
 // Host is what the door needs from who hosts.
@@ -74,6 +75,7 @@ type Host struct {
 type Door struct {
 	host   Host
 	ip     net.IP
+	port   int
 	secret []byte
 	udp    *net.UDPConn
 	http   *http.Server
@@ -81,7 +83,7 @@ type Door struct {
 
 // Start opens the door at one address of this PC.
 func Start(ip string, port int, h Host) (*Door, error) {
-	d := &Door{host: h, ip: net.ParseIP(ip).To4(), secret: make([]byte, 32)}
+	d := &Door{host: h, ip: net.ParseIP(ip).To4(), port: port, secret: make([]byte, 32)}
 	if d.ip == nil || d.ip.IsUnspecified() {
 		return nil, errors.New("the door needs one address")
 	}
@@ -179,12 +181,19 @@ type helloReply struct {
 	Sig       []byte `json:"sig"`
 }
 
-func helloText(nonce, challenge, id string) []byte {
-	return []byte("RE-NASCIDO hello\n" + nonce + "\n" + challenge + "\n" + id)
+// helloText is what a host signs about itself. It covers the address and door port the client is connected to and
+// every card field, so a real host's answer cannot be relayed from another address to point the game at an attacker.
+func helloText(nonce, challenge, ip string, doorPort int, c Card) []byte {
+	return []byte(fmt.Sprintf("RE-NASCIDO hello v2\n%q\n%q\n%q\n%d\n%q\n%d\n%q\n%q\n%d\n%d\n%t",
+		nonce, challenge, ip, doorPort, c.App, c.Proto, c.ID, c.Name, c.Port, c.Players, c.Room))
 }
 
 func knockText(host, challenge string) []byte {
 	return []byte("RE-NASCIDO knock\n" + host + "\n" + challenge)
+}
+
+func answerText(challenge string, a Answer) []byte {
+	return []byte(fmt.Sprintf("RE-NASCIDO answer v2\n%q\n%q\n%q\n%d", challenge, a.State, a.Room, a.Players))
 }
 
 func (d *Door) hello(w http.ResponseWriter, r *http.Request) {
@@ -194,7 +203,7 @@ func (d *Door) hello(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c := helloReply{Card: d.card(), Challenge: d.challenge(from(r), 0)}
-	c.Sig = d.host.Key.sign(helloText(nonce, c.Challenge, c.ID))
+	c.Sig = d.host.Key.sign(helloText(nonce, c.Challenge, d.ip.String(), d.port, c.Card))
 	write(w, c)
 }
 
@@ -218,7 +227,9 @@ func (d *Door) knock(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "not signed", http.StatusForbidden)
 		return
 	}
-	write(w, d.host.Knock(k.ID, CleanName(k.Name), ip))
+	a := d.host.Knock(k.ID, CleanName(k.Name), ip)
+	a.Sig = d.host.Key.sign(answerText(k.Challenge, a))
+	write(w, a)
 }
 
 func write(w http.ResponseWriter, v any) {
