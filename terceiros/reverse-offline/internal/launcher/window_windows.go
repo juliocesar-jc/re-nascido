@@ -66,6 +66,10 @@ var (
 	pMemSize       = kernel32.NewProc("GlobalSize")
 	pMove          = kernel32.NewProc("RtlMoveMemory")
 	pExtractIcon   = shell32.NewProc("ExtractIconExW")
+	pLoadImage     = user32.NewProc("LoadImageW")
+	pMetrics       = user32.NewProc("GetSystemMetrics")
+	pSend          = user32.NewProc("SendMessageW")
+	pNamedMessage  = user32.NewProc("RegisterWindowMessageW")
 	pDwmAttribute  = dwmapi.NewProc("DwmSetWindowAttribute")
 	pDwmFrame      = dwmapi.NewProc("DwmExtendFrameIntoClientArea")
 	pNoIme         = imm32.NewProc("ImmAssociateContext")
@@ -94,6 +98,7 @@ const (
 	wmEnterMove   = 0x0231
 	wmExitMove    = 0x0232
 	wmDpi         = 0x02E0
+	wmSetIcon     = 0x0080
 	wmWake        = 0x8001
 	wmFront       = 0x8002
 	wmLeave       = 0x8003
@@ -143,6 +148,8 @@ type window struct {
 	c          *canvas
 	arrow      uintptr
 	hand, beam uintptr
+	icons      [2]uintptr // small and large
+	onTaskbar  uintptr    // what Windows sends when the button on the taskbar is made
 	tracking   bool
 	full       bool // full screen
 	before     rect // where it was
@@ -205,9 +212,9 @@ func Run(h Host) error {
 	w.beam, _, _ = pCursor.Call(0, 32513)
 	cls := wndClass{Style: 0x8, Proc: syscall.NewCallback(w.proc), Instance: inst, Name: wide("RENascidoLauncher")}
 	cls.Size = uint32(unsafe.Sizeof(cls))
-	if exe, err := os.Executable(); err == nil {
-		pExtractIcon.Call(uintptr(unsafe.Pointer(wide(exe))), 0, uintptr(unsafe.Pointer(&cls.Icon)), uintptr(unsafe.Pointer(&cls.SmallIcon)), 1)
-	}
+	w.loadIcons(inst, 1)
+	cls.SmallIcon, cls.Icon = w.icons[0], w.icons[1]
+	w.onTaskbar, _, _ = pNamedMessage.Call(uintptr(unsafe.Pointer(wide("TaskbarButtonCreated"))))
 	pRegister.Call(uintptr(unsafe.Pointer(&cls)))
 	const anywhere = 0x80000000
 	w.hwnd, _, _ = pCreate.Call(0, uintptr(unsafe.Pointer(cls.Name)), uintptr(unsafe.Pointer(wide("RE:NASCIDO"))), styleWindow, anywhere, anywhere, 1280, 720, 0, 0, inst, 0)
@@ -220,6 +227,8 @@ func Run(h Host) error {
 		return err
 	}
 	pNoIme.Call(w.hwnd, 0)
+	w.loadIcons(inst, w.dpi())
+	w.showIcons()
 	dark := uint32(1)
 	pDwmAttribute.Call(w.hwnd, 20, uintptr(unsafe.Pointer(&dark)), 4)
 	shadow := [4]int32{0, 0, 1, 0}
@@ -243,6 +252,43 @@ func Run(h Host) error {
 	}
 	pDestroy.Call(w.hwnd)
 	return nil
+}
+
+// loadIcons takes the icon from this program as it is in memory. The file is only a second try: right after an update
+// or a download the antivirus may be holding it, and the taskbar would show an empty square until the launcher closed.
+func (w *window) loadIcons(inst uintptr, scale float64) {
+	const image, iconID = 1, 1
+	for i, metric := range []uintptr{49, 11} { // SM_CXSMICON, SM_CXICON: what the main screen uses
+		side, _, _ := pMetrics.Call(metric)
+		side = max(side, uintptr(float64([]int{16, 32}[i])*scale))
+		if h, _, _ := pLoadImage.Call(inst, iconID, image, side, side, 0); h != 0 {
+			w.icons[i] = h
+		}
+	}
+	if w.icons[0] != 0 && w.icons[1] != 0 {
+		return
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return
+	}
+	var small, large uintptr
+	pExtractIcon.Call(uintptr(unsafe.Pointer(wide(exe))), 0, uintptr(unsafe.Pointer(&large)), uintptr(unsafe.Pointer(&small)), 1)
+	for i, h := range []uintptr{small, large} {
+		if w.icons[i] == 0 {
+			w.icons[i] = h
+		}
+	}
+}
+
+// showIcons gives the icons to the window. It is done again every time the taskbar makes a button for it, which also
+// happens when Explorer starts over.
+func (w *window) showIcons() {
+	for i, h := range w.icons {
+		if h != 0 {
+			pSend.Call(w.hwnd, wmSetIcon, uintptr(i), h)
+		}
+	}
 }
 
 // pump handles what arrived and draws: at the screen's pace while the player is here, slower when they are not.
@@ -359,6 +405,10 @@ func (w *window) proc(h, msg, wp, lp uintptr) uintptr {
 		r, _, _ := pDefault.Call(h, msg, wp, lp)
 		return r
 	}
+	if msg == w.onTaskbar && msg != 0 {
+		w.showIcons()
+		return 0
+	}
 	mouse := func() (float64, float64) { x, y := low(lp); return x / w.c.scale, y / w.c.scale }
 	switch msg {
 	case wmNcCalc:
@@ -457,6 +507,7 @@ func (w *window) proc(h, msg, wp, lp uintptr) uintptr {
 		w.ui.mouseUp()
 		return 0
 	case wmRightUp:
+		w.ui.usingPad = false
 		w.ui.key(keyBack)
 		return 0
 	case wmWheel:

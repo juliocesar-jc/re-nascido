@@ -232,11 +232,15 @@ func (l *Lobby) joinSession(r *request) (map[string]any, error) {
 		return nil, err
 	}
 	if !s.reservedHas(account) {
-		if len(s.Players) >= s.Capacity {
+		full := len(s.Players) >= s.Capacity
+		if full && (!s.private() || s.spareBot() == "") {
 			return nil, apiErr(409, "That match is closed or full.")
 		}
 		if !s.private() || r.keyword != s.Keyword {
 			return nil, apiErr(403, "You weren't invited to this match.")
+		}
+		if full && !s.JoinDisabled {
+			l.leaveSession(s, s.spareBot(), "")
 		}
 	}
 	if p := s.Players[account]; p != nil {
@@ -282,6 +286,9 @@ func (l *Lobby) updateMember(r *request) (map[string]any, error) {
 		reason := r.query["reason"]
 		if r.host && s.private() && target != s.Representative && reason == "" {
 			reason = "kicked"
+			if IsBot(target) {
+				s.refused++
+			}
 		}
 		l.leaveSession(s, target, reason)
 		return empty()

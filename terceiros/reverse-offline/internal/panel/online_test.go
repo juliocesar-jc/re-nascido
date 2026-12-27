@@ -48,7 +48,7 @@ func TestKnocked(t *testing.T) {
 	}
 	again := &Panel{Root: p.Root}
 	again.roster.open(again.r().Friends(), nil)
-	if f := again.roster.friends(); len(f) != 1 || f[0] != (Friend{ana, "26.1.2.3", "Ana B"}) {
+	if f := again.roster.friends(); len(f) != 1 || f[0].ID != ana || f[0].IP != "26.1.2.3" || f[0].Name != "Ana B" || f[0].Seen == 0 {
 		t.Error(f)
 	}
 	if err := p.forget(ana, "Ana B"); err != nil || p.isIn(ip) {
@@ -132,5 +132,66 @@ func TestFirewallArgs(t *testing.T) {
 		if _, err := firewallArgs(bad); err == nil {
 			t.Errorf("%v accepted", bad)
 		}
+	}
+}
+
+// What the player chose for each person on the list.
+func TestFriendAccess(t *testing.T) {
+	p, ip := opened(t), net.IPv4(26, 1, 2, 3)
+	ana := door.NewKey().ID()
+	set := func(access string) {
+		t.Helper()
+		if err := p.setFriend(ana, "", nil, &access); err != nil {
+			t.Fatal(err)
+		}
+	}
+	knock := func(want string) {
+		t.Helper()
+		if a := p.knocked(ana, "Ana", ip); a.State != want || p.isIn(ip) != (want == door.Open) {
+			t.Errorf("%v, in: %v, want %s", a, p.isIn(ip), want)
+		}
+	}
+	p.roster.addHost(Friend{ID: ana, IP: "26.1.2.3", Name: "Ana"}) // her server let this player in
+	if f := p.roster.friends(); len(f) != 1 || f[0].Access != accessAsk || !p.roster.knowsHost(ana) {
+		t.Fatal(f)
+	}
+	knock(door.Waiting)
+	p.reply(ana, true)
+	knock(door.Open) // for as long as the server is open
+	p.setOnline("26.9.9.9")
+	knock(door.Waiting)
+	set(accessFree)
+	knock(door.Open)
+	if err := p.kick(ana); err != nil {
+		t.Fatal(err)
+	}
+	knock(door.Refused)
+	p.friends.refused[ana] = time.Now().Add(-refusedFor)
+	knock(door.Open)
+	set(accessBlock)
+	if p.isIn(ip) {
+		t.Error("still in after being blocked")
+	}
+	knock(door.Refused)
+	if len(p.requests()) != 0 {
+		t.Error("a blocked person asks")
+	}
+	nick := "  Aninha "
+	p.setFriend(ana, "", &nick, nil)
+	if n := p.roster.shown(ana, "Ana"); n != "Aninha" {
+		t.Error(n)
+	}
+	p.roster.addHost(Friend{ID: ana, IP: "26.1.2.3", Name: "Ana 2"}) // what was chosen stays
+	if f := p.roster.friends()[0]; f.Access != accessBlock || f.Nick != "Aninha" || f.Name != "Ana 2" {
+		t.Error(f)
+	}
+	for range maxFriends + 5 {
+		p.roster.add(Friend{ID: door.NewKey().ID(), Name: "x"})
+	}
+	if f := p.roster.friends(); len(f) != maxFriends || p.roster.shown(ana, "") != "Aninha" {
+		t.Error(len(f), "people; a blocked one left the list")
+	}
+	if p.setFriend("nobody", "", &nick, nil) == nil || p.kick("nobody") == nil {
+		t.Error("changed someone who is not there")
 	}
 }

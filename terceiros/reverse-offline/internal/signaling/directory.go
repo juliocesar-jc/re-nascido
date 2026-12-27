@@ -51,6 +51,7 @@ type Allocation struct {
 	Deadline, HardDeadline  time.Time
 	Active, Failed, Pending bool
 	Retired                 map[int]bool
+	Gone                    map[uint32]bool // nonces of who left: the others still send to them for a moment
 	Peers                   []*Peer
 }
 
@@ -147,7 +148,7 @@ func (d *Directory) Allocate(sid, rep string, members []lobby.Member, deadline t
 		return false
 	}
 	a := &Allocation{Session: sid, Representative: rep, Deadline: deadline, HardDeadline: time.Now().Add(maxSession),
-		Retired: map[int]bool{}}
+		Retired: map[int]bool{}, Gone: map[uint32]bool{}}
 	botsFirst, _ := Script(d.Root)["bots_host"].(bool)
 	ms := append([]lobby.Member(nil), members...)
 	sort.SliceStable(ms, func(i, j int) bool {
@@ -197,7 +198,7 @@ func (d *Directory) Replace(sid, rep string, members []lobby.Member, deadline ti
 		if _, ok := req[p.Account]; ok {
 			keep = append(keep, p)
 		} else {
-			a.Retired[p.Number] = true
+			a.Retired[p.Number], a.Gone[p.Nonce] = true, true
 			delete(d.identities, p.Identity)
 		}
 	}
@@ -223,6 +224,7 @@ func (d *Directory) Replace(sid, rep string, members []lobby.Member, deadline ti
 		}
 		used[num] = true
 		delete(a.Retired, num)
+		delete(a.Gone, m.Nonce)
 		p := newPeer(a, m.Account, m.Nonce, num)
 		a.Peers = append(a.Peers, p)
 		d.identities[p.Identity] = p

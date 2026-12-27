@@ -61,6 +61,24 @@ func emulatorSave(roaming string) (string, error) {
 	return f, nil
 }
 
+// Emulator tells where the emulator of a game folder keeps its settings and what the player won in this game. Both are
+// "" for a folder without one, or when the emulator keeps things in a place that is not known yet.
+func Emulator(dir string) (settings, achievements string) {
+	settings = filepath.Join(dir, "steam_settings")
+	if fi, err := os.Stat(settings); err != nil || !fi.IsDir() {
+		return "", ""
+	}
+	if roaming := os.Getenv("APPDATA"); roaming != "" && keepsOutside(dir) {
+		return settings, filepath.Join(roaming, "GSE Saves", AppID, "achievements.json")
+	}
+	if f, err := ExternalSave(dir); err == nil { // <its place>/remote/win64_save/data00-1.bin
+		if remote := filepath.Dir(filepath.Dir(f)); strings.EqualFold(filepath.Base(remote), "remote") {
+			return settings, filepath.Join(filepath.Dir(remote), "achievements.json")
+		}
+	}
+	return "", ""
+}
+
 func findSave(dir string) (string, error) {
 	var saves []string
 	filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {

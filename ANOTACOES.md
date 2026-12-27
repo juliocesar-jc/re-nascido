@@ -156,7 +156,7 @@ O `servidor.js` (nosso primeiro servidor, só login, não é mais usado pelo ata
 - O progresso fica no save do jogador, não no servidor: `Steam\userdata\<conta>\1236300\remote\win64_save\data00-1.bin` (Steam Cloud). Vale só para a conta deste PC.
 - Formato: cabeçalho DSSS, conta da Steam dentro (conferida, nunca alterada), Blowfish CBC, murmur3 no fim. PR e BPP têm as metades de 16 bits trocadas. Código em `internal/save`.
 - Botão "Colocar no máximo" (Ajustes): PR 999.999 (limite do jogo) e 208.170 BPP (nível 120). Guarda o save em `conta-guardada\<conta>\original.bin`; enquanto ele existe, a opção está ligada e o painel completa os pontos ao abrir o jogo. "Voltar ao meu progresso" devolve o arquivo idêntico.
-- De fora: Passe Premium e os 8 pacotes de visuais (`DLC_00_Pass`, `DLC_01..08_Skin`). `isPremiumBattlePassUnlocked` chama `ExtraContentsManager.isAvailable`, que confere a posse na Steam. Combinado: não simular posse. Por isso não há botão para a parte paga.
+- De fora: Passe Premium e os 8 pacotes de visuais (`DLC_00_Pass`, `DLC_01..08_Skin`). `isPremiumBattlePassUnlocked` chama `ExtraContentsManager.isAvailable`, que confere a posse na Steam. Combinado na época: não simular posse. Mudou na RC3, veja abaixo.
 - Conquistas que podem sair: "Desafiante em Ascensão" (nível 10 do passe) e "Hehehe, Obrigado!" (gastar 10.000 PR).
 - Testado em cópias do save; falta a equipe confirmar dentro do jogo. O programa anterior é `RE-Nascido.antes-da-conta.exe`.
 
@@ -207,7 +207,7 @@ O `servidor.js` (nosso primeiro servidor, só login, não é mais usado pelo ata
 - Opção na aba Jogar, desligada por padrão e salva em `panel_settings.json` (`friend_bots`). Desligada, nada muda: com amigos, só pessoas.
 - Ligada, os bots entram só na sala privada criada por quem hospeda, porque eles andam lendo as posições do jogo deste PC. Sala criada por um amigo e partida pública ficam sem bots.
 - A sala tem 6 lugares e cada pessoa da lista tem o dela guardado, mesmo que não venha. Com 2 amigos na lista, cabem até 3 bots; com 5, nenhum.
-- Os lugares são separados quando a sala é criada. Não trocar um bot por uma pessoa no meio: os dois usariam o mesmo número na conexão e o jogo do host cairia.
+- Os lugares são separados quando a sala é criada. Não trocar um bot por uma pessoa no meio: os dois usariam o mesmo número na conexão e o jogo do host cairia. (Resolvido na RC3, veja abaixo.)
 - Mapa e duração escolhidos no painel não valem com amigos: `internal/bots/handler.go` ignora os dois nesse modo.
 - Testado com jogadores simulados: host, 2 amigos e 3 bots na mesma sala, e a partida pública juntando só as pessoas. Falta ver no jogo como os bots tratam mais de uma pessoa: eles miram e seguem quem hospeda.
 
@@ -227,3 +227,18 @@ O `servidor.js` (nosso primeiro servidor, só login, não é mais usado pelo ata
 - Firewall: a versão anterior tirava as regras sozinha cerca de 40 segundos depois de abrir, porque a consulta de portas usava uma classe da tabela TCP que não traz as portas em espera. Agora as regras são fixas.
 - O primeiro programa instalado pela 1.0.0 RC deixa um auxiliar de firewall aberto por até 1 minuto depois de fechar. A instalação nova espera por ele.
 - Senha da sala: o servidor cria 4 números, e o próprio jogo acrescenta uma letra que confere os números. A conta está em `lobby.Shown`. O jogo nunca manda a letra para o servidor.
+
+## RC3: teste entre Steam e Externo (27/12/2026)
+- Relato: quem entrava caía com "Caiu a conexão com a rede" logo depois de todos entrarem. Não tem relação com Steam ou Externo. Cada jogo conversa com todos os outros da partida, bots incluídos, e pergunta duas vezes por segundo em que lugar o outro está (`01 03`). Os bots só respondiam ao jogo de quem hospeda, e o do convidado desistia da partida em cerca de 9 segundos. A resposta (`01 04 <lugar>`) está em `internal/bots/guest.go`.
+- Alvo dos bots: `internal/brain/target.go`. O mais perto à vista, com preferência por quem ele já está enfrentando e menos vontade de ir em quem já tem outro bot em cima.
+- `friend_bots` passou a vir ligado. Como a RC2 gravava "desligado" sem ninguém escolher, `rev` nos ajustes marca que essa troca já foi feita.
+- Senha: Ctrl+V com o jogo na frente digita a senha pelo teclado (`internal/overlay/type_windows.go`), porque o campo do jogo não cola.
+- Save: os itens ficam em cinco listas (roupas, visuais de arma, enfeites, fundos e poses). Entram todos os que o catálogo do jogo tem: loja, passe grátis e premium de todas as temporadas e pacotes.
+- Passe Premium e pacotes: o jogo só reconhece um pacote se a cena que o registra (`app.village.ExtraContentsRegister`) estiver carregada, e ela vinha no download da Steam. O nosso arquivo na pasta do jogo leva uma `SCN_Contents_Extra.scn` montada na hora, a partir da que está no jogo da pessoa, com os 9 registros (`internal/setup/packs.go`). Uma primeira tentativa, trocando a resposta da Steam, travava o jogo. Conferido em uma cópia separada, sem nenhum pacote comprado: 0 de 9 sem o arquivo, 9 de 9 com ele.
+- Lugares: `internal/lobby/seats.go`. A cada segundo a sala completa com bots o que falta, sem olhar a quantidade escolhida, e um bot sai quando chega alguém. Quem fechou o jogo segurava um lugar vazio para sempre; agora segura por 5 segundos. O lugar de quem está com o jogo aberto, ou ainda vai abrir, fica guardado por 2 minutos (`seatWait`).
+- Trocar um bot por uma pessoa com a sala aberta: os dois usam o mesmo número na conexão, e um pacote atrasado para o bot fazia o servidor desconectar quem hospeda ("destination nonce/route mismatch"). Agora ele é ignorado (`Gone` em `internal/signaling/directory.go`). Falta ver a troca no jogo de verdade.
+- Amigos: `internal/panel/roster.go` guarda apelido, permissão e a última vez. Quem recebeu a pessoa também entra na lista, com "pergunta antes".
+- Conquistas no Externo: `internal/panel/ganhou.go` olha o arquivo da emulação a cada segundo com o jogo aberto, mostra o aviso (`internal/overlay/won_windows.go`) e guarda uma cópia em `config/conquistas.json`. Sem a lista em `steam_settings`, a emulação joga fora o que é ganho.
+- Controle: `internal/gamepad`. O painel abre com View + Menu segurados por meio segundo, porque o jogo continua lendo o controle e ninguém segura os dois juntos jogando. O launcher só voltava a mostrar o teclado com uma tecla ou um clique; agora basta mexer o mouse.
+- Conquistas: os nomes na Steam são "1" a "12". A do nível 10 do Passe só sai quando o nível sobe em uma partida, então a "Conta no máximo" precisa pedir por ela.
+- Ícone vazio na barra: não consegui reproduzir. O ícone vinha do arquivo do exe, que pode estar preso pelo antivírus logo depois de uma atualização. Agora vem da memória do programa, e é entregue de novo quando o Windows cria o botão.

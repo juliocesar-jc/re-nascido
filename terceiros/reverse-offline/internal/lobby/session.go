@@ -23,6 +23,8 @@ type Session struct {
 	sigTimeout     int
 	sigDeadline    float64 // 0 = none
 	Allocated      bool
+	refused        int     // bots the host sent away: they do not come back
+	emptySince     float64 // since when a seat waits for a bot, 0 = none does
 }
 
 func (s *Session) private() bool { return s.Keyword != "" }
@@ -133,7 +135,7 @@ func (l *Lobby) Room() Room {
 	defer l.mu.Unlock()
 	all := l.sessionList()
 	for i := len(all) - 1; i >= 0; i-- {
-		if s := all[i]; s.private() && !s.JoinDisabled && len(s.Players) < s.Capacity {
+		if s := all[i]; s.private() && !s.JoinDisabled && s.people() < s.Capacity { // a bot gives its seat away
 			return Room{Shown(s.Keyword), len(s.Players)}
 		}
 	}

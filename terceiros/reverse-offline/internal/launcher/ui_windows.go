@@ -11,6 +11,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"reverse-offline/internal/achievements"
 	"reverse-offline/internal/art"
 )
 
@@ -74,6 +75,9 @@ type ui struct {
 	saving   bool
 	busy     bool
 	usingPad bool
+	padAt    [2]float64 // where the mouse was when the controller was last used
+	ownLevel *level     // the player's own difficulty, while another one is in use
+	friend   friend     // the one whose page is open
 
 	mx, my  float64
 	moved   bool
@@ -105,10 +109,12 @@ type ui struct {
 	edit    string // the row being written in
 	buf     []rune
 	hostIP  string
-	askAt   int         // of the two answers to a request
-	visual  bool        // put our menu in the game, on the first page
-	looking atomic.Bool // the page with the servers is open
-	offered bool        // the new version was already offered
+	askAt   int                  // of the two answers to a request
+	visual  bool                 // put our menu in the game, on the first page
+	looking atomic.Bool          // the page with the servers is open
+	offered bool                 // the new version was already offered
+	won     []achievements.State // as they are now
+	wish    map[string]bool      // the ones to change, not asked for yet
 
 	fw struct{ Rules, Wide int }
 
@@ -203,7 +209,7 @@ func (u *ui) tick() {
 			more = false
 		}
 	}
-	u.looking.Store(u.page == "join")
+	u.looking.Store(u.page == "join" || u.page == "friends" || u.page == "friend")
 	if u.saveAt > 0 && u.t > u.saveAt && !u.busy && !u.saving {
 		u.save()
 	}
@@ -266,7 +272,7 @@ func (u *ui) answer(r map[string]any) bool {
 		return false
 	}
 	m, _ := r["msg"].(string)
-	if strings.Contains(m, "não ligou") || strings.Contains(m, "não abriu") {
+	if strings.Contains(m, "não ligou") || strings.Contains(m, "não abriu") || strings.Contains(m, "não foram liberados") {
 		u.tell(u.backend(m))
 		return false
 	}
@@ -397,6 +403,19 @@ func (u *ui) mouseMove(x, y float64) {
 	if x == u.mx && y == u.my {
 		return
 	}
+	if x < 0 { // it left the window, or something came between them
+		u.mx, u.my = x, y
+		return
+	}
+	if u.mx < 0 && u.usingPad { // the first word about where it is
+		u.padAt = [2]float64{x, y}
+	}
+	if math.Hypot(x-u.padAt[0], y-u.padAt[1]) > 4 { // more than the shake of a table
+		u.usingPad = false
+	} else if u.usingPad {
+		u.mx, u.my = x, y
+		return
+	}
 	u.mx, u.my, u.moved = x, y, true
 	if u.drag != nil {
 		u.drag(x)
@@ -428,6 +447,7 @@ func (u *ui) mouseDown(x, y float64) {
 func (u *ui) mouseUp() { u.drag = nil }
 
 func (u *ui) wheel(n float64) {
+	u.usingPad = false
 	if u.box == nil && u.page != "" {
 		u.scroll -= n * 68
 		u.reveal = false

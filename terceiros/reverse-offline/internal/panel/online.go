@@ -57,17 +57,24 @@ func (p *Panel) key() door.Key {
 // knocked is asked by the door for each person who wants to come in, every few seconds for as long as they are there.
 func (p *Panel) knocked(id, name string, ip net.IP) door.Answer {
 	addr := ip.String()
-	if p.roster.greet(id, name, addr) {
-		p.letIn(Friend{id, addr, name})
+	p.mu.Lock()
+	t, no := p.friends.refused[id]
+	p.mu.Unlock()
+	if no && time.Since(t) < refusedFor {
+		return door.Answer{State: door.Refused}
+	}
+	access, known := p.roster.greet(id, name, addr)
+	if known && access == accessBlock {
+		return door.Answer{State: door.Refused}
+	}
+	if known && access == accessFree || p.accepted(id) {
+		p.letIn(Friend{ID: id, IP: addr, Name: name})
 		room := p.room()
 		return door.Answer{State: door.Open, Room: room.Code, Players: room.Players}
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	now := time.Now()
-	if t, no := p.friends.refused[id]; no && now.Sub(t) < refusedFor {
-		return door.Answer{State: door.Refused}
-	}
 	delete(p.friends.refused, id)
 	for k, a := range p.friends.asking {
 		if now.Sub(a.last) > askingFor || k != id && a.IP == addr { // one request for each PC
@@ -80,7 +87,7 @@ func (p *Panel) knocked(id, name string, ip net.IP) door.Answer {
 		p.friends.asking[id] = a
 	}
 	if a != nil {
-		a.Friend, a.last = Friend{id, addr, name}, now
+		a.Friend, a.last = Friend{ID: id, IP: addr, Name: name}, now
 	}
 	return door.Answer{State: door.Waiting}
 }
@@ -117,6 +124,18 @@ func (p *Panel) isIn(ip net.IP) bool {
 	defer p.mu.Unlock()
 	_, ok := p.friends.in[ip.String()]
 	return ok
+}
+
+// accepted tells whether someone was let in since the server opened.
+func (p *Panel) accepted(id string) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for _, f := range p.friends.in {
+		if f.ID == id {
+			return true
+		}
+	}
+	return false
 }
 
 // requests is who waits for an answer, the first to ask first.
@@ -161,12 +180,50 @@ func (p *Panel) reply(id string, yes bool) error {
 func (p *Panel) forget(id, name string) error {
 	f, ok := p.roster.forget(id, name)
 	if !ok {
-		return errors.New("Essa pessoa não está mais na lista")
+		return errGone
 	}
+	p.sendOut(f.ID)
+	return nil
+}
+
+var errGone = errors.New("Essa pessoa não está mais na lista")
+
+// kick takes someone out of the server, without changing the list. They may ask again in a while.
+func (p *Panel) kick(id string) error {
+	if !p.accepted(id) {
+		return errors.New("Essa pessoa não está no seu servidor")
+	}
+	p.mu.Lock()
+	p.friends.refused[id] = time.Now()
+	p.mu.Unlock()
+	p.sendOut(id)
+	return nil
+}
+
+// setFriend changes how someone on the list is called and how they come in.
+func (p *Panel) setFriend(id, name string, nick, access *string) error {
+	if access != nil && !slices.Contains([]string{accessFree, accessAsk, accessBlock}, *access) {
+		return errors.New("unknown access")
+	}
+	f, ok := p.roster.change(id, name, nick, access)
+	if !ok {
+		return errGone
+	}
+	if f.Access == accessBlock {
+		p.mu.Lock()
+		delete(p.friends.asking, f.ID)
+		p.mu.Unlock()
+		p.sendOut(f.ID)
+	}
+	return nil
+}
+
+// sendOut ends the connections of someone who may no longer be here.
+func (p *Panel) sendOut(id string) {
 	p.mu.Lock()
 	var gone []string
 	for ip, x := range p.friends.in {
-		if x.ID == f.ID {
+		if x.ID == id {
 			delete(p.friends.in, ip)
 			gone = append(gone, ip)
 		}
@@ -179,7 +236,6 @@ func (p *Panel) forget(id, name string) error {
 			srv.Drop(ip)
 		}
 	}
-	return nil
 }
 
 // openOnline restarts the server open to a network, after the firewall is ready.
@@ -261,7 +317,7 @@ func (p *Panel) guests() []map[string]any {
 	out := []map[string]any{}
 	for _, f := range in {
 		s := seen[lobby.AccountForIP(f.IP)]
-		out = append(out, map[string]any{"id": f.ID, "name": f.Name, "state": s.State, "since": s.Since})
+		out = append(out, map[string]any{"id": f.ID, "name": p.roster.shown(f.ID, f.Name), "state": s.State, "since": s.Since})
 	}
 	return out
 }

@@ -14,9 +14,9 @@ func seatedBots(s *Session) (n int) {
 	return
 }
 
-// Bots and invited friends together: bots join only the host's private room and keep a seat for each friend.
+// Bots and invited friends together: bots fill the private room of any of them and keep a seat for each person.
 func TestFriendBots(t *testing.T) {
-	const friend = "player-26-1-2-3"
+	const friend, away = "player-26-1-2-3", "player-26-1-2-9"
 	for _, c := range []struct {
 		owner              string
 		guests, bots, want int
@@ -27,11 +27,18 @@ func TestFriendBots(t *testing.T) {
 		{HostAccount, 2, 1, 1},
 		{HostAccount, 5, 5, 0},
 		{HostAccount, 3, 0, 0},
-		{friend, 2, 5, 0}, // a room opened by a friend
+		{friend, 2, 5, 3}, // a room opened by a friend
+		{friend, 1, 5, 4},
+		{away, 2, 5, 0}, // the same, with the game closed on this PC
 	} {
 		h := newHarness(t, 1+c.guests, c.bots)
-		h.l.Guests = c.guests
+		if c.guests > 0 {
+			h.l.SetGuests(c.guests)
+		}
 		h.connect(c.owner)
+		if c.owner == friend {
+			h.connect(HostAccount)
+		}
 		res, err := h.l.Handle(c.owner, "POST", "/v1/gameSession", nil, func(string) string { return "" }, map[string]any{"maxPlayers": 6.0,
 			"member": map[string]any{"players": []any{map[string]any{"accountId": c.owner}}}})
 		if err != nil {
@@ -148,4 +155,91 @@ func TestFriendsSearchLasts(t *testing.T) {
 		}
 		h.l.Close()
 	}
+}
+
+// A room changes while people come and go: bots never keep a person out, and never leave a seat empty for someone who
+// is not coming.
+func TestBotsGiveWay(t *testing.T) {
+	const ana, beto = "player-26-1-2-3", "player-26-1-2-4"
+	h := newHarness(t, 2, 5)
+	defer h.l.Close()
+	h.l.SetGuests(1)
+	h.connect(HostAccount)
+	h.connect(ana)
+	res, err := h.l.Handle(HostAccount, "POST", "/v1/gameSession", nil, func(string) string { return "" }, map[string]any{"maxPlayers": 6.0,
+		"member": map[string]any{"players": []any{map[string]any{"accountId": HostAccount}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := sid(res)
+	one := func(k string) string { return map[string]string{"X-Be-Session-Id": id}[k] }
+	if _, err := h.l.Handle(HostAccount, "PATCH", "/v1/gameSession/signaling", nil, one, map[string]any{"signalingTimeoutSeconds": 60.0}); err != nil {
+		t.Fatal(err)
+	}
+	h.l.mu.Lock()
+	s := h.l.sessions[id]
+	h.l.mu.Unlock()
+	enter := func(a string, nonce int) {
+		t.Helper()
+		if _, err := h.l.Handle(a, "POST", "/v1/gameSession/member/players", nil, func(k string) string {
+			return map[string]string{"X-Be-Session-Keyword": s.Keyword}[k]
+		}, joinBody(a, nonce)); err != nil {
+			t.Errorf("%s is left out: %v", a, err)
+		}
+	}
+	seats := func(what string, people, bots int) {
+		t.Helper()
+		h.l.tick()
+		h.l.mu.Lock()
+		if s.emptySince > 0 { // some seconds later
+			s.emptySince -= emptyFor
+		}
+		h.l.mu.Unlock()
+		h.l.tick()
+		h.l.mu.Lock()
+		defer h.l.mu.Unlock()
+		if s.people() != people || seatedBots(s) != bots || !s.allJoined() || !s.Allocated {
+			t.Errorf("%s: %v, want %d people and %d bots", what, s.Reserved, people, bots)
+		}
+	}
+	seats("one friend is coming", 1, 4)
+	later := func() { // than any place is kept for
+		h.l.mu.Lock()
+		s.Created -= seatWait
+		h.l.guestsAt -= seatWait
+		for a := range h.l.came {
+			h.l.came[a] -= seatWait
+		}
+		h.l.mu.Unlock()
+	}
+	later()
+	seats("the friend stays in the menu", 1, 5)
+	enter(ana, 5)
+	seats("and came", 2, 4)
+	h.l.SetGuests(2) // someone else was let in
+	seats("another was let in", 2, 3)
+	h.connect(beto)
+	enter(beto, 6)
+	seats("and came too", 3, 3)
+	h.l.HubDisconnect(h.conns[beto])
+	seats("one closed the game", 2, 4)
+	enter(beto, 7) // back before anyone noticed
+	seats("back", 3, 3)
+	if _, err := h.l.Handle(HostAccount, "DELETE", "/v1/gameSession/members", nil, func(k string) string {
+		return map[string]string{"X-Be-Session-Id": id, "X-Be-Account-Id": "bot-1"}[k]
+	}, nil); err != nil {
+		t.Fatal(err)
+	}
+	h.l.Handle(HostAccount, "DELETE", "/v1/gameSession/members", nil, func(k string) string {
+		return map[string]string{"X-Be-Session-Id": id, "X-Be-Account-Id": "bot-2"}[k]
+	}, nil)
+	h.l.Handle(HostAccount, "DELETE", "/v1/gameSession/members", nil, func(k string) string {
+		return map[string]string{"X-Be-Session-Id": id, "X-Be-Account-Id": "bot-3"}[k]
+	}, nil)
+	seats("the host sent three away", 3, 2)
+	h.l.mu.Lock()
+	s.JoinDisabled = true
+	h.l.mu.Unlock()
+	h.l.HubDisconnect(h.conns[beto])
+	seats("nobody comes in during the match", 2, 2)
 }
