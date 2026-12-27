@@ -15,8 +15,9 @@ import (
 	"reverse-offline/internal/tracker"
 )
 
-// "Conta no máximo": RP and battle pass level in the player's own save. Optional and off by default. The save as
-// it was is kept in conta-guardada/<owner>/original.bin; while that file exists, the option is on.
+// "Conta no máximo": RP, battle pass level and every item, in the player's own save: the ones the shop sold for RP, the
+// free and premium ones of every season's battle pass, and the ones of the packs that were sold on Steam. Optional
+// and off by default. The save as it was is kept in conta-guardada/<owner>/original.bin; while that file exists, the option is on.
 
 var saveFile = setup.SaveFile // the one Steam keeps; replaced by the tests
 
@@ -95,10 +96,14 @@ func (p *Panel) maxOn() (string, error) {
 		return "", err
 	}
 	s.Max()
+	items := " Todos os itens foram liberados, também os do Passe Premium e dos pacotes que eram vendidos à parte."
+	if s.Unlock() < 0 {
+		items = " Os itens da loja não foram liberados, porque o save está em um formato que eu não conheço; compre com os pontos."
+	}
 	if err := save.Write(m.path, s.Encode()); err != nil {
 		return "", err
 	}
-	return "Conta no máximo. O seu progresso de antes está guardado. No jogo, abra o Passe de Batalha para receber as recompensas grátis.", nil
+	return "Conta no máximo. O seu progresso de antes está guardado. No jogo, abra o Passe de Batalha para receber as recompensas." + items + p.giveLevel10(), nil
 }
 
 func (p *Panel) maxOff() (string, error) {
@@ -137,6 +142,7 @@ func (p *Panel) refill() string {
 	m, s, _, err := p.mySave()
 	if err == nil {
 		s.Max()
+		s.Unlock()
 		err = save.Write(m.path, s.Encode())
 	}
 	if err != nil {

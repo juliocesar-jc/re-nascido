@@ -46,13 +46,13 @@ func matchSize(s Settings) int {
 	return int(clampf(float64(s.Bots+max(s.People, 1)), 2, maxBots+1))
 }
 
-// friendBots: how many bots play along with friends. There is always a place for one person, and each one who is in
-// keeps theirs (see lobby.SetGuests); the recorded bot cannot join.
+// friendBots: how many bots may play along with friends: as many as fit, whatever number was picked for the matches
+// against bots, so that the match is always full. A person never loses their place to one (see lobby.balance).
 func friendBots(s Settings) int {
 	if !s.FriendBots || s.Mode == "joiner" {
 		return 0
 	}
-	return max(0, min(s.Bots, maxBots-1))
+	return maxBots
 }
 
 // charNames: the survivors the game lets you pick (CharacterSpawnUserData); Carlos (5) is in the enum only.
@@ -74,13 +74,17 @@ type Settings struct {
 	BotNames   []string       `json:"bot_names"`
 	BotChars   []string       `json:"bot_chars"`
 	Bot        map[string]any `json:"bot"`
-	Friends    []Friend       `json:"friends,omitempty"` // of versions before the roster, which takes them over
-	Network    string         `json:"network,omitempty"` // where the server opens (door.Network.ID); "" = the VPN that is on
-	Prepared   bool           `json:"prepared"`          // the first page was answered
-	FriendBots bool           `json:"friend_bots"`       // bots also join the private room while it is open to friends
+	OwnLevel   bool           `json:"own_level,omitempty"` // the difficulty was chosen as "custom" (only for the launcher)
+	Friends    []Friend       `json:"friends,omitempty"`   // of versions before the roster, which takes them over
+	Network    string         `json:"network,omitempty"`   // where the server opens (door.Network.ID); "" = the VPN that is on
+	Prepared   bool           `json:"prepared"`            // the first page was answered
+	FriendBots bool           `json:"friend_bots"`         // bots also join the match while it is open to friends
+	Rev        int            `json:"rev"`                 // of these settings, to change a default once (see load)
 	// The overlay over the game (internal/overlay): its key, or "off", and whether it also shows short notices.
 	OverlayKey   string `json:"overlay_key"`
 	OverlayQuiet bool   `json:"overlay_quiet"`
+	OverlayPad   string `json:"overlay_pad"`         // one of overlay.Chords, or "off"
+	WonQuiet     bool   `json:"won_quiet,omitempty"` // no notice over the game for an achievement
 	// Where the game comes from (setup.Source): "steam", "external" or "" = as in the installer; GameExe is the
 	// program found in the chosen folder, kept when the player goes back to Steam.
 	Source  string `json:"source,omitempty"`
@@ -88,8 +92,11 @@ type Settings struct {
 	Lang    string `json:"lang,omitempty"` // of the launcher: "pt", "en", "es" or "" = the one Windows is in
 }
 
+// settingsRev 1: bots fill the match with friends. Until then it was off, and that was saved without anyone choosing it.
+const settingsRev = 1
+
 func defaults() Settings {
-	return Settings{Mode: "host", Bots: 3, People: 1, Port: 5080, TU: httpapi.DefaultTU, OverlayKey: overlay.DefaultKey, PlayerName: "Player", BotNames: []string{"Bot 1", "Bot 2", "Bot 3", "Bot 4", "Bot 5"},
+	return Settings{Rev: settingsRev, Mode: "host", Bots: maxBots, FriendBots: true, People: 1, Port: 5080, TU: httpapi.DefaultTU, OverlayKey: overlay.DefaultKey, OverlayPad: overlay.DefaultChord, PlayerName: "Player", BotNames: []string{"Bot 1", "Bot 2", "Bot 3", "Bot 4", "Bot 5"},
 		BotChars: []string{"Random", "Random", "Random", "Random", "Random"},
 		Bot: map[string]any{"shoot": true, "fire_rate": 8.0, "burst": []any{5.0, 10.0}, "burst_pause": []any{0.4, 1.0},
 			"miss_chance": 0.05, "spread": 0.25, "shoot_range": 28.0, "reaction": []any{0.3, 0.7}, "speed": 3.9,
@@ -142,7 +149,7 @@ func (p *Panel) r() paths.Root { return paths.Root(p.Root) }
 func (p *Panel) load() Settings {
 	s := defaults()
 	if b, err := os.ReadFile(p.r().PanelSettings()); err == nil {
-		saved := Settings{TU: s.TU, People: 1, OverlayKey: s.OverlayKey} // settings saved before the setting existed get the default
+		saved := Settings{TU: s.TU, People: 1, OverlayKey: s.OverlayKey, OverlayPad: s.OverlayPad} // settings saved before the setting existed get the default
 		if json.Unmarshal(b, &saved) == nil {
 			bot := s.Bot
 			for k, v := range saved.Bot {
@@ -150,11 +157,18 @@ func (p *Panel) load() Settings {
 			}
 			s = saved
 			s.Bot = bot
+			if s.Rev < 1 {
+				s.FriendBots = true
+			}
+			s.Rev = settingsRev
 			if s.Port == 0 {
 				s.Port = 5080
 			}
 			if !overlay.ValidKey(s.OverlayKey) {
 				s.OverlayKey = overlay.DefaultKey
+			}
+			if !overlay.ValidChord(s.OverlayPad) {
+				s.OverlayPad = overlay.DefaultChord
 			}
 			for len(s.BotNames) < maxBots {
 				s.BotNames = append(s.BotNames, fmt.Sprintf("Bot %d", len(s.BotNames)+1))
@@ -204,8 +218,17 @@ func (p *Panel) clean(in map[string]any) Settings {
 	if k, ok := in["overlay_key"].(string); ok && overlay.ValidKey(k) {
 		s.OverlayKey = k
 	}
+	if c, ok := in["overlay_pad"].(string); ok && overlay.ValidChord(c) {
+		s.OverlayPad = c
+	}
+	if v, ok := in["won_quiet"].(bool); ok {
+		s.WonQuiet = v
+	}
 	if v, ok := in["friend_bots"].(bool); ok {
 		s.FriendBots = v
+	}
+	if v, ok := in["own_level"].(bool); ok {
+		s.OwnLevel = v
 	}
 	if l, ok := in["lang"].(string); ok && (l == "pt" || l == "en" || l == "es") {
 		s.Lang = l
@@ -564,17 +587,32 @@ func (p *Panel) play(s Settings) string {
 	return msg + p.launch(s.Port)
 }
 
+// ready leaves everything in place for the game to open, on this server or on a friend's: the points, the list of
+// achievements, and our file inside the game's folder. The game opens the same without them, so what went wrong is only
+// told.
+func (p *Panel) ready() string {
+	note := p.refill()
+	p.describe()
+	game, err := p.source().Dir()
+	if err == nil {
+		err = refresh(game, true)
+	}
+	if err != nil {
+		note += " O Passe Premium e os pacotes não foram liberados agora: " + strings.TrimSuffix(err.Error(), ".") + "."
+	}
+	return note
+}
+
+var refresh = setup.Refresh // replaced by the tests
+
 // launch opens the game unless it is open, and ends a "server is up" message with what happened.
 func (p *Panel) launch(port int) string {
 	if tracker.GameRunning() {
 		overlay.ShowGame()
 		return ", e o jogo já está aberto."
 	}
-	note := p.refill()
+	note := p.ready()
 	src := p.source()
-	if game, err := src.Dir(); err == nil {
-		setup.RefreshVisual(game) // the game opens the same with the old one
-	}
 	if err := src.Launch(port); err != nil {
 		return ", mas o jogo não abriu: " + err.Error()
 	}
@@ -683,7 +721,7 @@ func (p *Panel) status() map[string]any {
 	finding := p.finding
 	p.mu.Unlock()
 	for _, a := range p.requests() {
-		asking = append(asking, map[string]any{"id": a.ID, "name": a.Name})
+		asking = append(asking, map[string]any{"id": a.ID, "name": p.roster.shown(a.ID, a.Name)})
 	}
 	st := map[string]any{"online": up && p.onlineIP() != "", "server": up, "networks": p.networks(), "requests": asking, "hosts": p.hosts(), "joined": p.joined(),
 		"prepared": s.Prepared, "finding": finding, "version": update.Shown(update.Version), "update": p.newerVersion(), "game": game, "settings": s, "events": p.events(14),
@@ -700,7 +738,7 @@ func (p *Panel) status() map[string]any {
 			st["restart_needed"] = needsRestart(used, s)
 		}
 	}
-	if fi, err := os.Stat(p.r().Logs("host_pos.json")); err == nil && time.Since(fi.ModTime()) < 3*time.Second && game {
+	if game && p.inMatch() {
 		st["in_match"], st["tracker"] = true, true
 		var rec map[string]any
 		if b, err := os.ReadFile(p.r().Logs("host_pos.json")); err == nil && json.Unmarshal(b, &rec) == nil {
@@ -726,7 +764,7 @@ func (p *Panel) Do(act string, body map[string]any) map[string]any {
 		return p.status()
 	case "firewall":
 		return map[string]any{"rules": firewallRules(), "wide": wideRules(p.Exe)}
-	case "start", "stop", "restart", "play", "online", "clearfw", "setup", "uninstall", "check", "maxon", "maxoff", "source", "prepare", "visual", "knock", "update", "remove":
+	case "start", "stop", "restart", "play", "online", "clearfw", "setup", "uninstall", "check", "maxon", "maxoff", "achievements", "achieve", "source", "prepare", "visual", "knock", "update", "remove":
 		if !p.proc.TryLock() {
 			return map[string]any{"error": "Outra ação ainda está em andamento. Tente de novo em instantes."}
 		}
@@ -789,6 +827,20 @@ func (p *Panel) Do(act string, body map[string]any) map[string]any {
 		id, _ := body["id"].(string)
 		name, _ := body["name"].(string)
 		return answer(map[string]any{"msg": "Pronto."}, p.forget(id, name))
+	case "kick":
+		id, _ := body["id"].(string)
+		return answer(map[string]any{"msg": "Pronto."}, p.kick(id))
+	case "friend":
+		id, _ := body["id"].(string)
+		name, _ := body["name"].(string)
+		var nick, access *string
+		if v, ok := body["nick"].(string); ok {
+			nick = &v
+		}
+		if v, ok := body["access"].(string); ok {
+			access = &v
+		}
+		return answer(map[string]any{}, p.setFriend(id, name, nick, access))
 	case "knock":
 		id, _ := body["id"].(string)
 		addr, _ := body["address"].(string)
@@ -812,6 +864,11 @@ func (p *Panel) Do(act string, body map[string]any) map[string]any {
 			return map[string]any{"error": "O Windows não deixou abrir o painel do jogo."}
 		}
 		return map[string]any{"msg": "Aberto no canto da tela. Esc fecha."}
+	case "wonshow":
+		if !p.showWonSample() {
+			return map[string]any{"error": "O Windows não deixou abrir o painel do jogo."}
+		}
+		return map[string]any{"msg": ""}
 	case "clearfw":
 		if p.onlineIP() != "" {
 			return map[string]any{"error": "Feche o servidor para os amigos primeiro."}
@@ -849,6 +906,17 @@ func (p *Panel) Do(act string, body map[string]any) map[string]any {
 			return map[string]any{"error": err.Error() + "."}
 		}
 		return map[string]any{"msg": msg}
+	case "achievements":
+		list, err := p.achievements(nil)
+		return answer(map[string]any{"list": list}, err)
+	case "achieve":
+		want := map[string]bool{}
+		asked, _ := body["want"].(map[string]any)
+		for id, on := range asked {
+			want[id], _ = on.(bool)
+		}
+		list, err := p.achievements(want)
+		return answer(map[string]any{"list": list}, err)
 	case "setup":
 		block, chosen := body["block"].(bool)
 		if !chosen {
@@ -907,6 +975,7 @@ func (p *Panel) Prepare() {
 	go p.look()
 	go p.lookForUpdate()
 	p.over = overlay.Start(overlay.Source{State: p.overlayState, Logo: Logo, Do: p.overlayDo})
+	go p.watchWon()
 	os.MkdirAll(p.r().Logs(), 0o755)
 	if f, err := os.Create(p.r().Logs("falha.log")); err == nil { // the window closes with a crash; its text stays here
 		debug.SetCrashOutput(f, debug.CrashOptions{})

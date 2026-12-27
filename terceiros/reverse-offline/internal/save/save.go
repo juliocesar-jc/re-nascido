@@ -1,6 +1,6 @@
-// Package save reads and changes two numbers in the player's own Re:Verse save (win64_save/data00-1.bin):
-// RP and battle pass points. The file keeps its shape and its owner: the encrypted account id in it is
-// checked, never written. What the save says about store content (DLC, Premium Pass) is not touched.
+// Package save changes the player's own Re:Verse save (win64_save/data00-1.bin): RP, battle pass points and the items
+// the game sells for RP. The file keeps its owner: the encrypted account id in it is checked, never written. What the
+// save says about store content (DLC, Premium Pass) is not touched.
 //
 // Layout: "DSSS", version 2, flags 3, cipher 3; the marker "DSSSDSSS" and the Steam account id, each its own
 // Blowfish block; from byte 32 one Blowfish-CBC stream (little-endian words, IV 0, a tail shorter than a block

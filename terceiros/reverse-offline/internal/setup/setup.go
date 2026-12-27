@@ -270,7 +270,7 @@ var hostOption = regexp.MustCompile(`/Rebe/HjmUriStr:https?://([^\s"\\/]+)`)
 func Look(src Source) View {
 	if src.External {
 		game, err := src.Dir()
-		return View{External: true, Game: game, Visual: err == nil && hasVisual(game)}
+		return View{External: true, Game: game, Visual: err == nil && HasVisual(game)}
 	}
 	return look(steamDir(), steamAccount())
 }
@@ -290,7 +290,7 @@ func look(steam string, account uint32) View {
 		}
 		m := vdfState.FindSubmatch(b)
 		v.Ready = m == nil || string(m[1]) == "4" // 4 = installed, nothing pending
-		v.Visual = hasVisual(v.Game)
+		v.Visual = HasVisual(v.Game)
 		break
 	}
 	// The account signed in now; with Steam closed, the one used last.
