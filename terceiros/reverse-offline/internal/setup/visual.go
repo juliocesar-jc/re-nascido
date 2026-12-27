@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"reverse-offline/internal/pak"
 )
@@ -33,18 +34,13 @@ const (
 // ErrOtherMod: another mod uses the name our file needs. It is left alone.
 var ErrOtherMod = errors.New("Já existe outro mod no lugar do visual do RE:NASCIDO, e eu não mexo nele. Continue sem o visual")
 
-// inside tells what our file in the game folder has. other = the file there is not ours.
+// inside tells what our file in the game folder has. other = the file there is not ours (or is corrupt).
+// A marker alone is never trusted: the pak itself must contain only our files, with no duplicates.
 func inside(game string) (visual, packs, other bool) {
-	if note, err := os.ReadFile(filepath.Join(game, visualMarker)); err == nil {
-		s := string(note)
-		packs = strings.Contains(s, packsNote)
-		return !packs || strings.Contains(s, visualNote), packs, false
-	}
-	path := filepath.Join(game, visualPak)
+	path, note := filepath.Join(game, visualPak), filepath.Join(game, visualMarker)
 	if !exists(path) {
 		return false, false, false
 	}
-	// A folder copied without the note: the file is ours when it has all of our files and nothing else.
 	p, err := pak.Open(path)
 	if err != nil {
 		return false, false, true
@@ -56,9 +52,15 @@ func inside(game string) (visual, packs, other bool) {
 			logo[e.id] = true
 		}
 	}
+	seen := map[uint64]bool{}
 	found := 0
 	for _, e := range p.Entries {
-		switch id := uint64(e.HashUpper)<<32 | uint64(e.HashLower); {
+		id := uint64(e.HashUpper)<<32 | uint64(e.HashLower)
+		if seen[id] {
+			return false, false, true
+		}
+		seen[id] = true
+		switch {
 		case id == packsScene:
 			packs = true
 		case logo[id]:
@@ -68,7 +70,12 @@ func inside(game string) (visual, packs, other bool) {
 		}
 	}
 	visual = found > 0
-	return visual, packs, visual && found != len(logo) || !visual && !packs
+	if !visual && !packs {
+		if _, err := os.Stat(note); err != nil {
+			return false, false, true // an empty foreign patch pak with no note is not ours
+		}
+	}
+	return visual, packs, false
 }
 
 // HasVisual tells whether our look is in the game folder.
@@ -99,6 +106,9 @@ func Refresh(game string, packs bool) error {
 		return nil
 	}
 	visual, _, _ := inside(game)
+	if note, err := os.ReadFile(filepath.Join(game, visualMarker)); err == nil && strings.Contains(string(note), visualNote) {
+		visual = true // our note with the pak missing or empty: rebuild it
+	}
 	return put(game, visual, packs)
 }
 
@@ -129,9 +139,6 @@ func put(game string, visual, packs bool) error {
 	if packs {
 		want += packsNote + packsVersion + ".\r\n"
 	}
-	if b, err := os.ReadFile(note); err == nil && string(b) == want && exists(path) {
-		return nil
-	}
 	var files []file
 	if visual {
 		var err error
@@ -146,15 +153,48 @@ func put(game string, visual, packs bool) error {
 		}
 		files = append(files, file{id: packsScene, data: scn})
 	}
-	err := writePak(path+".novo", files)
-	defer os.Remove(path + ".novo") // not there any more when all went well
-	if err == nil {
-		err = os.WriteFile(note, []byte(want), 0o644)
+	if b, err := os.ReadFile(note); err == nil && string(b) == want && pakMatches(path, files) {
+		return nil
 	}
-	if err == nil {
-		err = os.Rename(path+".novo", path)
+	if err := writePak(path+".novo", files); err != nil {
+		os.Remove(path + ".novo")
+		return inFolder(err)
 	}
+	// Put the pak in place before the marker that describes it: a failed swap must never look installed.
+	if err := os.Rename(path+".novo", path); err != nil {
+		os.Remove(path + ".novo")
+		return inFolder(err)
+	}
+	err := os.WriteFile(note+".novo", []byte(want), 0o644)
+	if err == nil {
+		err = os.Rename(note+".novo", note)
+	}
+	os.Remove(note + ".novo")
 	return inFolder(err)
+}
+
+// pakMatches says whether the archive has exactly these entry ids (our embedded files), no more and no fewer.
+func pakMatches(path string, files []file) bool {
+	p, err := pak.Open(path)
+	if err != nil {
+		return false
+	}
+	defer p.Close()
+	if len(p.Entries) != len(files) {
+		return false
+	}
+	want := map[uint64]int{}
+	for _, f := range files {
+		want[f.id]++
+	}
+	for _, e := range p.Entries {
+		id := uint64(e.HashUpper)<<32 | uint64(e.HashLower)
+		if want[id] == 0 {
+			return false
+		}
+		want[id]--
+	}
+	return true
 }
 
 // file is one file to put in our archive, stored as it is.
@@ -165,8 +205,7 @@ type file struct {
 
 const pakHead, pakEntry = 16, 48 // sizes in a KPKA v4 archive
 
-// logoPak unpacks our look: the archive and the files in it.
-func logoPak() ([]file, error) {
+var logoDecoded = sync.OnceValues(func() ([]file, error) {
 	z, err := gzip.NewReader(bytes.NewReader(visualGz))
 	if err != nil {
 		return nil, err
@@ -183,6 +222,16 @@ func logoPak() ([]file, error) {
 		files = append(files, file{le.Uint64(e), b[from : from+n]})
 	}
 	return files, nil
+})
+
+// logoPak unpacks our look: the archive and the files in it. The shared slice has no spare capacity so callers can
+// append to it without touching the cache.
+func logoPak() ([]file, error) {
+	files, err := logoDecoded()
+	if err != nil {
+		return nil, err
+	}
+	return files[:len(files):len(files)], nil
 }
 
 // writePak writes an archive of the kind the game reads.

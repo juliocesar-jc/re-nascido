@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"net"
+	"slices"
 	"time"
 )
 
@@ -82,6 +83,56 @@ type dtlsConn struct {
 
 const maxHandshake = 4096
 
+// statelessHello answers a ClientHello that has no valid cookie with a HelloVerifyRequest without allocating any
+// connection state. A spoofed source address cannot complete the handshake, so it cannot take a connection slot.
+func statelessHello(sock *net.UDPConn, addr *net.UDPAddr, data []byte) bool {
+	if sock == nil {
+		return false
+	}
+	r := &reader{d: data}
+	if r.u8() != 22 {
+		return false
+	}
+	r.bytes(2)
+	seq := r.bytes(8)
+	frag := r.bytes(r.u16())
+	if r.err != nil || len(frag) < 12 {
+		return false
+	}
+	hr := &reader{d: frag}
+	if hr.u8() != 1 { // ClientHello
+		return false
+	}
+	lb, mseqB := hr.bytes(3), hr.bytes(2)
+	hr.bytes(6)
+	body := hr.bytes(int(lb[0])<<16 | int(lb[1])<<8 | int(lb[2]))
+	if hr.err != nil || len(body) < 34 {
+		return false
+	}
+	br := &reader{d: body}
+	br.bytes(2)
+	random := br.bytes(32)
+	br.bytes(int(br.u8()))
+	cookie := br.bytes(int(br.u8()))
+	if br.err != nil {
+		return false
+	}
+	m := hmac.New(sha256.New, cookieSecret)
+	m.Write([]byte(addr.String()))
+	m.Write(random)
+	want := m.Sum(nil)[:16]
+	if hmac.Equal(cookie, want) {
+		return true
+	}
+	hvr := hsMsg(3, int(binary.BigEndian.Uint16(mseqB)), append(append(append([]byte(nil), v10...), byte(len(want))), want...))
+	rec := append([]byte{22}, v10...)
+	rec = append(rec, seq...) // epoch (2 bytes) + sequence (6 bytes) from the client's record
+	rec = binary.BigEndian.AppendUint16(rec, uint16(len(hvr)))
+	rec = append(rec, hvr...)
+	sock.WriteToUDP(rec, addr)
+	return false
+}
+
 func newDTLS(s *Server, sock *net.UDPConn, addr *net.UDPAddr) *dtlsConn {
 	return &dtlsConn{srv: s, sock: sock, addr: addr, created: time.Now(), last: time.Now(), state: "hello",
 		hs: map[int]*hsBuf{}, nextMseq: -1}
@@ -120,6 +171,7 @@ func (c *dtlsConn) datagram(data []byte) {
 			return
 		}
 		epoch := binary.BigEndian.Uint16(epochSeq[:2])
+		authenticated := false
 		if epoch == 1 {
 			if !c.haveCipher || len(frag) < 8+c.tag {
 				continue
@@ -132,7 +184,7 @@ func (c *dtlsConn) datagram(data []byte) {
 			if err != nil {
 				continue // bad MAC / replay: drop silently
 			}
-			frag = p
+			frag, authenticated = p, true
 		}
 		switch ctype {
 		case 22:
@@ -141,7 +193,7 @@ func (c *dtlsConn) datagram(data []byte) {
 				return
 			}
 		case 21:
-			if len(frag) >= 2 && (frag[0] == 2 || frag[1] == 0) {
+			if authenticated && len(frag) >= 2 && (frag[0] == 2 || frag[1] == 0) {
 				c.close("alert")
 				return
 			}
@@ -367,6 +419,12 @@ func (c *dtlsConn) resend() {
 func (c *dtlsConn) established() {
 	d := c.srv.dir
 	d.mu.Lock()
+	if c.peer == nil || c.peer.Alloc == nil || !slices.Contains(c.peer.Alloc.Peers, c.peer) {
+		d.mu.Unlock()
+		c.state = "closed"
+		c.srv.drop(c.addr)
+		return
+	}
 	if c.peer.Conn != nil {
 		d.mu.Unlock()
 		c.close("duplicate association")
@@ -392,7 +450,7 @@ func (c *dtlsConn) tick() {
 		}
 		return
 	}
-	if c.wire.closed {
+	if c.wire.closed.Load() {
 		r := c.wire.closeReason
 		if r == "" {
 			r = "session removed"

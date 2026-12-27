@@ -136,3 +136,16 @@ func TestRealPacks(t *testing.T) {
 		t.Error("objects:", n)
 	}
 }
+
+func TestAddPacksRejectsOverflowingBlock(t *testing.T) {
+	le := binary.LittleEndian
+	in := packScene(1)
+	at := le.Uint64(in[0x38:])
+	block := in[at:]
+	le.PutUint64(block[0x18:], ^uint64(0)>>1) // kindsAt
+	le.PutUint32(block[12:], 1)               // kinds
+	le.PutUint64(block[0x20:], 0)             // body
+	if _, err := addPacks(in, packNames); err == nil {
+		t.Fatal("accepted overflowing kinds offsets")
+	}
+}

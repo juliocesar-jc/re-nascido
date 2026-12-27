@@ -135,10 +135,13 @@ func parsePacket(data []byte) (cls byte, first, second string, seq uint64, cs []
 	}
 	seq = r.compact()
 	for r.err == nil && r.remaining() > 0 {
+		if len(cs) > 4096 {
+			return 0, "", "", 0, nil, werr("too many packet contents")
+		}
 		t := r.u8()
 		switch {
 		case t == 0:
-			cs = append(cs, content{kind: "pad"})
+			// padding byte: consume it without keeping an entry per byte
 		case t >= 8 && t <= 15:
 			c := content{kind: "frag", t: t, desc: r.compact()}
 			if t&4 != 0 {
@@ -156,6 +159,10 @@ func parsePacket(data []byte) (cls byte, first, second string, seq uint64, cs []
 			extra := r.compact()
 			ln := r.compact()
 			ranges := [][2]uint64{{high - ln, high}}
+			if extra > 256 {
+				r.err = werr("too many ack ranges")
+				break
+			}
 			for k := uint64(0); k < extra && r.err == nil; k++ {
 				gap := r.compact()
 				ln := r.compact()

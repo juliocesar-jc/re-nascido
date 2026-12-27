@@ -109,6 +109,48 @@ func TestRealSave(t *testing.T) {
 	s.Max()
 	n := s.Unlock()
 	t.Log("items given:", n)
+	all, ok := parse(s.body)
+	if !ok {
+		t.Fatal("save does not parse after Unlock")
+	}
+	unlocked, bad := 0, 0
+	seen := map[uint32]bool{}
+	each(all, abilityDataClass, func(o *object) {
+		u := o.get("unlockabilities")
+		if u == nil || len(u.child) == 0 {
+			t.Fatal("unlockabilities empty after Unlock")
+		}
+		for _, p := range u.child {
+			tag, _ := abilityValue(p.get("abilityTag"))
+			lv, _ := p.get("currentLV").int32Value()
+			if tag != 0 {
+				unlocked++
+				seen[tag] = true
+				if int(lv) != abilityMaxByTag[tag] {
+					bad++
+				}
+			}
+		}
+		eq := o.get("allCharacterEquipAbilities")
+		if eq == nil || len(eq.child) == 0 {
+			t.Fatal("allCharacterEquipAbilities empty after Unlock")
+		}
+		for _, c := range eq.child {
+			for _, name := range []string{"equippedAbilities", "equippedAbilities2", "equippedAbilities3"} {
+				for _, p := range c.get(name).child {
+					tag, _ := abilityValue(p.get("abilityTag"))
+					lv, _ := p.get("currentLV").int32Value()
+					if tag != 0 && int(lv) != abilityMaxByTag[tag] {
+						bad++
+					}
+				}
+			}
+		}
+	})
+	if len(seen) != len(abilityTable) || unlocked < len(abilityTable) || bad != 0 {
+		t.Fatalf("RE Coins after Unlock: distinct=%d entries=%d notMax=%d (catalog %d)", len(seen), unlocked, bad, len(abilityTable))
+	}
+	t.Logf("RE Coins: %d distinct tags unlocked and at max level", len(seen))
 	g, err := Decode(s.Encode())
 	if err != nil || n < 0 || g.RP() != MaxRP || g.CP() != MaxCP || g.Account != s.Account || g.Unlock() != 0 {
 		t.Fatal(g, n, err)

@@ -5,6 +5,7 @@ package nav
 import (
 	"container/heap"
 	"encoding/json"
+	"errors"
 	"math"
 	"math/rand/v2"
 	"os"
@@ -54,14 +55,25 @@ func load(path string) (*Map, error) {
 	if err := json.Unmarshal(b, &d); err != nil {
 		return nil, err
 	}
+	if !(d.Cell > 0) || math.IsNaN(d.Cell) || math.IsInf(d.Cell, 0) {
+		return nil, errors.New("nav: invalid cell size")
+	}
 	m := &Map{Name: d.Name, cell: d.Cell, floors: make(map[cellKey][]float64, len(d.Floors)), blocked: map[cellKey]time.Time{}}
 	for k, hs := range d.Floors {
 		x, z, ok := strings.Cut(k, ",")
 		if !ok {
-			continue
+			return nil, errors.New("nav: bad cell key")
 		}
-		xi, _ := strconv.Atoi(x)
-		zi, _ := strconv.Atoi(z)
+		xi, err1 := strconv.Atoi(x)
+		zi, err2 := strconv.Atoi(z)
+		if err1 != nil || err2 != nil || len(hs) == 0 {
+			return nil, errors.New("nav: bad cell key or floors")
+		}
+		for _, h := range hs {
+			if math.IsNaN(h) || math.IsInf(h, 0) {
+				return nil, errors.New("nav: bad floor height")
+			}
+		}
 		m.floors[cellKey{xi, zi}] = hs
 	}
 	return m, nil
@@ -346,6 +358,9 @@ func (m *Map) LOS(a, b Vec) bool {
 
 // Spots returns up to k random reachable standable points rmin..rmax (xz) from center, in near's area.
 func (m *Map) Spots(center Vec, rmin, rmax float64, near *Vec, k int) []Vec {
+	if !(m.cell > 0) || math.IsNaN(m.cell) || math.IsInf(m.cell, 0) || k <= 0 || rmin < 0 || rmax < rmin {
+		return nil
+	}
 	cx, cz := m.cellOf(center[0], center[2])
 	comp := -1
 	if near != nil {
@@ -354,6 +369,15 @@ func (m *Map) Spots(center Vec, rmin, rmax float64, near *Vec, k int) []Vec {
 		}
 	}
 	r := int(rmax/m.cell) + 1
+	if r < 1 {
+		r = 1
+	}
+	if r > 1000 {
+		r = 1000
+	}
+	if k > 100 {
+		k = 100
+	}
 	var out []Vec
 	for try := 0; try < k*6 && len(out) < k; try++ {
 		ix, iz := cx+rand.IntN(2*r+1)-r, cz+rand.IntN(2*r+1)-r

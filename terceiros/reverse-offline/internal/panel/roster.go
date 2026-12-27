@@ -115,13 +115,13 @@ func (r *roster) greet(id, name, ip string) (access string, known bool) {
 		return "", false
 	}
 	was := r.data.Friends[i]
+	if was.Access == accessBlock {
+		return accessBlock, true // a blocked person changes nothing, not even their name or address
+	}
 	now := was
 	now.ID, now.IP, now.Name = id, ip, name
 	if t := time.Now().Unix(); t-was.Seen > int64(seenEach/time.Second) {
 		now.Seen = t
-	}
-	if was.Access == accessBlock {
-		now.IP, now.Seen = was.IP, was.Seen // nobody takes a friend's address by being refused
 	}
 	if was != now {
 		r.put(i, now)

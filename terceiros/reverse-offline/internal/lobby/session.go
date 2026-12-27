@@ -23,8 +23,8 @@ type Session struct {
 	sigTimeout     int
 	sigDeadline    float64 // 0 = none
 	Allocated      bool
-	refused        int     // bots the host sent away: they do not come back
-	emptySince     float64 // since when a seat waits for a bot, 0 = none does
+	refused        map[string]bool // bots the host sent away: they do not come back
+	emptySince     float64         // since when a seat waits for a bot, 0 = none does
 }
 
 func (s *Session) private() bool { return s.Keyword != "" }
@@ -53,6 +53,21 @@ func (s *Session) requestSignaling(timeout int) error {
 	s.sigTimeout = timeout
 	s.sigDeadline = now() + float64(timeout)
 	return nil
+}
+
+func (s *Session) refusedBots() int {
+	n := 0
+	for _, a := range s.Reserved {
+		if IsBot(a) && s.refused[a] {
+			n++
+		}
+	}
+	for a := range s.refused {
+		if s.refused[a] && !s.reservedHas(a) {
+			n++
+		}
+	}
+	return n
 }
 
 func (s *Session) reservedHas(a string) bool {
@@ -241,19 +256,14 @@ func (l *Lobby) endSession(s *Session) {
 	logf("closed session %s", s.ID[:8])
 }
 
-// leaveSession removes account from s. A public match, or a private lobby its host leaves, ends instead.
-// reason "kicked" or "forced" is reported to the others as CLIENT_KILLED.
-func (l *Lobby) leaveSession(s *Session, account, reason string) {
-	if !s.private() || s.Representative == account {
-		l.endSession(s)
-		return
-	}
+// dropSeat takes account out of s and tells the room, without touching signaling. false = it had no joined player.
+func (l *Lobby) dropSeat(s *Session, account, reason string) bool {
 	recipients := append([]string(nil), s.Reserved...)
 	player := s.Players[account]
 	delete(s.Players, account)
 	s.unreserve(account)
 	if player == nil {
-		return
+		return false
 	}
 	s.Sequence++
 	gone := map[string]any{}
@@ -265,6 +275,19 @@ func (l *Lobby) leaveSession(s *Session, account, reason string) {
 	}
 	l.sessionEvent(s, "member:players:deleted", map[string]any{"member": map[string]any{"players": []any{gone}}}, recipients)
 	logf("%s left session %s, players %d/%d", account, s.ID[:8], len(s.Players), s.Capacity)
+	return true
+}
+
+// leaveSession removes account from s. A public match, or a private lobby its host leaves, ends instead.
+// reason "kicked" or "forced" is reported to the others as CLIENT_KILLED.
+func (l *Lobby) leaveSession(s *Session, account, reason string) {
+	if !s.private() || s.Representative == account {
+		l.endSession(s)
+		return
+	}
+	if !l.dropSeat(s, account, reason) {
+		return
+	}
 	if !s.Allocated {
 		return
 	}
@@ -301,7 +324,8 @@ func (l *Lobby) members(s *Session) []Member {
 	var r []Member
 	for _, a := range s.Reserved {
 		if p := s.Players[a]; p != nil {
-			n, _ := ReadNonce(p["customData1"].(string))
+			custom, _ := p["customData1"].(string)
+			n, _ := ReadNonce(custom)
 			r = append(r, Member{a, n})
 		}
 	}
@@ -318,7 +342,12 @@ func (l *Lobby) tryAllocate(s *Session) {
 	if s.Allocated || s.sigDeadline == 0 || !l.readyForSignaling(s) {
 		return
 	}
-	if !l.Sig.Allocate(s.ID, s.Representative, l.members(s), time.Unix(0, int64(s.sigDeadline*1e9))) {
+	deadline := s.sigDeadline
+	if min := now() + 5; deadline < min { // a replacement can happen after the original countdown ran out
+		deadline = min
+		s.sigDeadline = deadline
+	}
+	if !l.Sig.Allocate(s.ID, s.Representative, l.members(s), time.Unix(0, int64(deadline*1e9))) {
 		return
 	}
 	s.Allocated = true
@@ -336,10 +365,13 @@ func (l *Lobby) refreshSignaling(s *Session, credentialAccount string) {
 	if s.sigTimeout == 0 || !l.readyForSignaling(s) {
 		return
 	}
-	if !l.Sig.Replace(s.ID, s.Representative, l.members(s), time.Now().Add(time.Duration(s.sigTimeout)*time.Second)) {
+	deadline := time.Now().Add(time.Duration(s.sigTimeout) * time.Second)
+	if !l.Sig.Replace(s.ID, s.Representative, l.members(s), deadline) {
+		logf("could not update signaling for session %s", s.ID[:8])
 		return
 	}
 	s.Allocated = true
+	s.sigDeadline = float64(deadline.UnixNano()) / 1e9
 	if credentialAccount == "" {
 		return
 	}

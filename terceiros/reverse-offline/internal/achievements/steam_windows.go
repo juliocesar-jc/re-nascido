@@ -9,7 +9,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"syscall"
 	"time"
 	"unsafe"
@@ -31,11 +30,6 @@ type Steam struct {
 	Dir string // the game folder, as Steam says
 }
 
-type reply struct {
-	Error string  `json:"error,omitempty"`
-	List  []State `json:"list,omitempty"`
-}
-
 func (s Steam) run(args ...string) ([]State, error) {
 	cmd := exec.Command(s.Exe, append([]string{Argument, s.Dir}, args...)...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: 0x08000000} // CREATE_NO_WINDOW
@@ -52,7 +46,7 @@ func (s Steam) run(args ...string) ([]State, error) {
 	b, _ := io.ReadAll(io.LimitReader(out, 1<<20))
 	cmd.Wait()
 	var r reply
-	if i := strings.LastIndex(strings.TrimSpace(string(b)), "\n"); json.Unmarshal(b[i+1:], &r) != nil { // the library may write lines of its own
+	if err := parseReply(b, &r); err != nil { // the library may write lines of its own
 		return nil, errors.New("a Steam não respondeu")
 	}
 	if r.Error != "" {

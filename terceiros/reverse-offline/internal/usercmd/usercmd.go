@@ -54,9 +54,13 @@ const (
 // RELOAD, CHANGE_WEAPON, SWITCH_SIGHT, SWITCH_LIGHT, CHANGE_BULLET, STEP_UP, STEP_DOWN, FORCE_EQUIP_KNIFE,
 // HOLD_DODGE, ...).
 const (
-	PrecedeAttack    uint16 = 0x0004
-	PrecedeReload    uint16 = 0x0008
-	PrecedeHoldDodge uint16 = 0x0800
+	PrecedeAttack          uint16 = 0x0004
+	PrecedeReload          uint16 = 0x0008
+	PrecedeHoldDodge       uint16 = 0x0800
+	PrecedeSkill01Fullbody uint16 = 0x1000
+	PrecedeSkill02Fullbody uint16 = 0x2000
+	PrecedeSkill01Upper    uint16 = 0x4000
+	PrecedeSkill02Upper    uint16 = 0x8000
 )
 
 // NewCmd returns a command with the client's default extras.

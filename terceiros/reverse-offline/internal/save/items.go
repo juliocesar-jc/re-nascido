@@ -1,6 +1,9 @@
 package save
 
-import "slices"
+import (
+	"bytes"
+	"slices"
+)
 
 // Everything there is to unlock, by the numbers the save knows it by: what the shop sold for RP and what came with the
 // battle pass, free and premium, of every season. The costumes sold on Steam are not kept in the save: they are there
@@ -142,7 +145,8 @@ func givePoses(f *member) (n int) {
 // Unlock gives everything there is to unlock, and says how many items were missing. A save it does not understand
 // from end to end is left as it is (-1).
 func (s *Save) Unlock() int {
-	all, ok := parse(s.body)
+	body := bytes.Clone(s.body) // validate and build aside: a save we do not understand stays byte for byte as it was
+	all, ok := parse(body)
 	if !ok {
 		return -1
 	}
@@ -162,20 +166,25 @@ func (s *Save) Unlock() int {
 	if lists != 5 {
 		return -1
 	}
+	coins, ok := unlockAbilities(all)
+	if !ok {
+		return -1
+	}
+	n += coins
 	if n == 0 {
 		return 0
 	}
-	body := join(all)
-	again, ok := parse(body)
+	out := join(all)
+	again, ok := parse(out)
 	if !ok || len(again) != len(all) {
 		return -1
 	}
-	rp, err := find(body, 0x9bf974cb, "_RP")
-	cp, err2 := find(body, 0x8b7fb2da, "accumulatedCP")
-	if err != nil || err2 != nil || !same(s.body[s.rp:s.rp+8], body[rp:rp+8]) || !same(s.body[s.cp:s.cp+8], body[cp:cp+8]) {
+	rp, err := find(out, 0x9bf974cb, "_RP")
+	cp, err2 := find(out, 0x8b7fb2da, "accumulatedCP")
+	if err != nil || err2 != nil || !same(s.body[s.rp:s.rp+8], out[rp:rp+8]) || !same(s.body[s.cp:s.cp+8], out[cp:cp+8]) {
 		return -1
 	}
-	s.body, s.rp, s.cp = body, rp, cp
+	s.body, s.rp, s.cp = out, rp, cp
 	return n
 }
 

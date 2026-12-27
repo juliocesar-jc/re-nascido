@@ -48,7 +48,7 @@ O servidor oficial do Resident Evil Re:Verse foi desligado, e sem ele o jogo nã
 | **Conquistas** | Ganhe jogando, com aviso dentro do jogo, ou libere todas ou só as que quiser |
 | **Tudo liberado** | Passe Premium, itens da loja e os pacotes que eram vendidos à parte |
 | **Amigos** | Uma lista de quem você conhece: quem está hospedando, quem entra direto e quem está bloqueado |
-| **Bots do seu jeito** | Três dificuldades prontas, 11 personagens, nomes e 12 ajustes finos |
+| **Bots do seu jeito** | Três dificuldades prontas, 11 personagens, nomes e 16 ajustes finos |
 | **Três idiomas** | Português, inglês e espanhol, trocados na hora |
 | **Steam ou pasta** | Acha o jogo pela Steam ou usa a pasta que você apontar |
 | **Diagnóstico** | Um botão testa tudo e diz, em português claro, o que falta |
@@ -70,7 +70,7 @@ Projeto de fã, sem ligação com a Capcom. **O jogo não vem aqui.**
 
 ### Baixar
 
-**[RE-NASCIDO.exe](https://github.com/juliocesar-jc/re-nascido/releases/download/v1.0.0-rc3/RE-NASCIDO.exe)** (versão 1.0.0 RC3) · [Notas da versão](https://github.com/juliocesar-jc/re-nascido/releases/tag/v1.0.0-rc3) · [Changelog](CHANGELOG.md)
+**[RE-NASCIDO.exe](https://github.com/juliocesar-jc/re-nascido/releases/download/v1.0.0-rc4/RE-NASCIDO.exe)** (versão 1.0.0 RC4) · [Notas da versão](https://github.com/juliocesar-jc/re-nascido/releases/tag/v1.0.0-rc4) · [Changelog](CHANGELOG.md)
 
 É um arquivo só, para quem hospeda e para quem entra. Abra, e ele se instala na sua conta do Windows, sem pedir administrador, e cria o atalho **RE-NASCIDO**. Depois disso, o arquivo baixado pode ser apagado.
 
@@ -150,7 +150,7 @@ Pode trocar entre o controle, o teclado e o mouse a qualquer momento.
 | Item | O que muda |
 |---|---|
 | **Bots** | De 1 a 5 |
-| **Dificuldade** | Fácil, Médio, Difícil ou Personalizada. Na Personalizada, doze ajustes de mira, tiro e movimento aparecem logo abaixo |
+| **Dificuldade** | Fácil, Médio, Difícil ou Personalizada. Na Personalizada, dezesseis ajustes de mira, tiro, movimento e habilidades aparecem logo abaixo |
 | **Mapa** | Aleatório, Delegacia de Raccoon City, Casa dos Baker, Vilarejo, Tutorial ou Área de treino. Escolher o mapa é experimental |
 | **Duração** | De 1 a 30 minutos. O padrão do jogo é 5, e mudar é experimental |
 | **Nomes e personagens** | Abre a aba Bots, em Opções |
@@ -191,8 +191,8 @@ A lista se preenche sozinha, com quem você já aceitou e com quem já recebeu v
 - **Seu nome:** o que seus amigos veem na lista de servidores e dentro do jogo.
 - **Origem do jogo:** **Steam** acha o jogo sozinha. **Externo** usa a pasta que você escolher, e reconhece o programa do jogo mesmo com outro nome.
 - **Visual do RE:NASCIDO:** a logo e o menu dentro do jogo. Dá para tirar e colocar.
-- **Colocar a conta no máximo:** opcional. Leva o Passe de Batalha ao nível 120 e os pontos a 999.999, e libera todos os itens, também os do Passe Premium e dos pacotes que eram vendidos à parte, e a conquista do nível 10 do Passe. O seu progresso de antes fica guardado, e **Voltar ao meu progresso** traz tudo de volta.
-- **Conquistas:** as 12 do jogo, para liberar todas ou só as que você quiser. Na Steam, são as do seu perfil: a Steam precisa estar aberta, e o launcher pergunta antes de mudar. No Externo, as que você ganha jogando aparecem no canto da tela, com um som, e ficam guardadas neste PC. **Ver um exemplo do aviso** mostra como fica.
+- **Colocar a conta no máximo:** opcional. Leva o Passe de Batalha ao nível 120 e os pontos a 999.999, libera todos os itens, também os do Passe Premium e dos pacotes que eram vendidos à parte, todas as moedas RE (de sobreviventes e criaturas) no nível máximo, e a conquista do nível 10 do Passe. O seu progresso de antes fica guardado, e **Voltar ao meu progresso** traz tudo de volta.
+- **Conquistas:** as 12 do jogo, para liberar todas ou só as que você quiser. Na Steam, são as do seu perfil: a Steam precisa estar aberta, e o launcher pergunta antes de mudar. No Externo, as que você ganha jogando aparecem no canto da tela, com um som, e ficam guardadas neste PC; o launcher acompanha o save do jogo e a lista da emulação, então o que o jogo marca como concluído aparece aqui e o que você muda aqui vale no jogo. **Ver um exemplo do aviso** mostra como fica.
 
 O Passe Premium e os pacotes que eram vendidos à parte ficam liberados sempre que o jogo abre pelo launcher, mesmo sem a conta no máximo. Eles saíram da loja e não dá mais para comprar.
 
@@ -230,6 +230,10 @@ A dificuldade, o comportamento, o nome e o personagem de cada bot. Os personagen
 | Distância mínima | 2 a 25 m |
 | Distância máxima | 4 a 35 m |
 | Chance de esquiva | 0 a 100% |
+| Velocidade da mira | 1 a 40 |
+| Antecipação do alvo | 0 a 0,5 s |
+| Memória do alvo | 0 a 8 s |
+| Uso de habilidades | 0 a 100% |
 
 O ajuste fino aparece logo abaixo da dificuldade quando ela está em **Personalizada**. Trocar para outra e voltar mantém os seus ajustes.
 
@@ -246,6 +250,8 @@ O ajuste fino aparece logo abaixo da dificuldade quando ela está em **Personali
 - **Painel no jogo:** a tecla, de F5 a F11 ou desligada (o padrão é **F8**), os botões do controle (**View + Menu**, **L3 + R3** ou desligado), os avisos rápidos por cima do jogo e uma prévia para ver como fica.
 - **Procurar atualização:** o launcher também avisa sozinho quando sai uma versão nova, e atualiza com um clique.
 - **Avançado:** o que quase ninguém precisa mexer.
+- **Relatar um bug:** abre a página de problemas do projeto no GitHub para você contar o que aconteceu.
+- **Sobre:** explica o que é o RE:NASCIDO, de onde veio, o que dá para fazer com ele e os créditos.
 - **Remover o RE:NASCIDO:** tira o programa, o visual, os atalhos e a permissão do firewall. O progresso do jogo fica. Também dá para remover em **Aplicativos instalados**, no Windows.
 
 <details>
@@ -347,7 +353,7 @@ Não libere nem crie exceção. Avise quem te mandou ou abra uma issue.
 - **Origem Steam:** se uma versão antiga deixou um endereço nas opções de inicialização do jogo, ele sai. A Steam só fecha com a sua permissão, e uma cópia do arquivo dela é guardada ao lado, em `localconfig.vdf.antes-do-RE-NASCIDO`.
 - **Só para quem hospeda:** a regra do Firewall do Windows. É o único momento que pede administrador, além de tirar essa regra.
 - **Origem Externo, com a emulação Goldberg:** coloca a lista de conquistas em `steam_settings`, se não houver uma, e desliga só o aviso de conquista da emulação, para não aparecerem dois. O arquivo de antes fica ao lado, e tudo volta quando você remove o programa.
-- **Só se você escolher "Colocar a conta no máximo":** muda os pontos, o nível e os itens no seu progresso, e guarda o de antes em `conta-guardada`.
+-- **Só se você escolher "Colocar a conta no máximo":** muda os pontos, o nível, os itens e as moedas RE no seu progresso, e guarda o de antes em `conta-guardada`.
 
 Quem já usava "Hospedar" e "Instalar Mod" só precisa abrir o arquivo novo: ele aproveita os ajustes, a lista de amigos e o visual, e troca o atalho.
 

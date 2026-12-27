@@ -58,6 +58,17 @@ func (p *Panel) look() {
 			continue
 		}
 		for _, f := range door.Seek(door.Networks(), door.Port, 1500*time.Millisecond) {
+			if p.roster.knowsHost(f.ID) {
+				// A UDP card is unauthenticated: only trust a known host's listing after its signed /hello at the
+				// address that answered agrees with the address and the card.
+				ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+				verified, err := door.Hello(ctx, f.IP, f.Door)
+				cancel()
+				if err != nil {
+					continue
+				}
+				f = verified
+			}
 			p.guest.mu.Lock()
 			p.guest.seen[f.ID] = sighting{f, time.Now()}
 			p.guest.mu.Unlock()

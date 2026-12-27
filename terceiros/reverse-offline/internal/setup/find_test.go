@@ -41,3 +41,14 @@ func TestFindExternal(t *testing.T) {
 		t.Error("went on after the time was over")
 	}
 }
+
+func TestCheckGameDirRequiresPak(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "Reverse.exe"), []byte("x"), 0o644)
+	if _, err := FindExe(dir); err == nil {
+		t.Fatal("FindExe accepted an exe without re_chunk_000.pak")
+	}
+	if err := CheckGameDir(dir); err == nil {
+		t.Fatal("CheckGameDir accepted a folder without re_chunk_000.pak")
+	}
+}

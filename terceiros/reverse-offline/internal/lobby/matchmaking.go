@@ -292,7 +292,13 @@ func (l *Lobby) sweep() {
 			}
 		case l.Sig != nil && s.sigDeadline != 0 && s.allJoined():
 			if s.sigDeadline <= t {
-				l.endSession(s)
+				if s.private() && len(s.Players) < 2 && !s.JoinDisabled {
+					// A private room waiting alone for someone (a bot went away to free the seat) is not a failed
+					// connection: keep it open so the person can still join and start or renew signaling.
+					s.sigDeadline = t + float64(max(s.sigTimeout, 60))
+				} else {
+					l.endSession(s)
+				}
 			} else {
 				l.tryAllocate(s)
 			}

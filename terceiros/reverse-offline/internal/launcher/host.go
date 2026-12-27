@@ -83,6 +83,10 @@ type botPrefs struct {
 	Reaction     [2]float64 `json:"reaction"`
 	Burst        [2]float64 `json:"burst"`
 	BurstPause   [2]float64 `json:"burst_pause"`
+	AimTrack     float64    `json:"aim_track"`    // how fast the aim follows a moving target (1/s)
+	Lead         float64    `json:"lead"`         // seconds of the target's movement aimed ahead
+	Memory       float64    `json:"memory"`       // seconds a bot stays alert after losing sight
+	SkillChance  float64    `json:"skill_chance"` // how often creature abilities are used
 }
 
 // prefs is the part of panel.Settings the player changes here.
@@ -178,12 +182,20 @@ func decode(answer map[string]any, v any) error {
 }
 
 // level is one difficulty: how the bots shoot, dodge and move.
-type level struct{ Miss, Spread, Fire, Burst, Pause, React, Roll, Range, Speed, AimSpeed, Near, Far float64 }
+type level struct {
+	Miss, Spread, Fire, Burst, Pause, React, Roll, Range, Speed, AimSpeed, Near, Far float64
+	AimTrack, Lead, Memory, SkillChance                                              float64
+}
 
-var levels = []level{{.55, .9, 4, 4, 1.5, .9, .3, 28, 3.9, 1.8, 7, 14}, {.3, .5, 6, 7, .8, .5, .5, 28, 3.9, 1.8, 7, 14}, {.05, .25, 8, 10, .4, .3, .7, 28, 3.9, 1.8, 7, 14}}
+var levels = []level{
+	{.55, .9, 4, 4, 1.5, .9, .3, 28, 3.9, 1.8, 7, 14, 8, .08, 1.2, .25},
+	{.3, .5, 6, 7, .8, .5, .5, 28, 3.9, 1.8, 7, 14, 14, .16, 2, .5},
+	{.05, .25, 8, 10, .4, .3, .7, 28, 3.9, 1.8, 7, 14, 24, .22, 3, .85},
+}
 
 func (b botPrefs) level() level {
-	return level{b.Miss, b.Spread, b.FireRate, b.Burst[1], b.BurstPause[0], b.Reaction[0], b.Roll, b.Range, b.Speed, b.AimSpeed, b.Near, b.Far}
+	return level{b.Miss, b.Spread, b.FireRate, b.Burst[1], b.BurstPause[0], b.Reaction[0], b.Roll, b.Range, b.Speed, b.AimSpeed,
+		b.Near, b.Far, b.AimTrack, b.Lead, b.Memory, b.SkillChance}
 }
 
 // near compares two difficulties that went through a file.
@@ -200,6 +212,7 @@ func (l level) near(o level) bool {
 func (b *botPrefs) setLevel(l level) {
 	b.Miss, b.Spread, b.FireRate, b.Roll = l.Miss, l.Spread, l.Fire, l.Roll
 	b.Range, b.Speed, b.AimSpeed, b.Near, b.Far = l.Range, l.Speed, l.AimSpeed, l.Near, l.Far
+	b.AimTrack, b.Lead, b.Memory, b.SkillChance = l.AimTrack, l.Lead, l.Memory, l.SkillChance
 	b.Burst, b.BurstPause, b.Reaction = [2]float64{1, l.Burst}, [2]float64{l.Pause, 0}, [2]float64{l.React, l.React + .4}
 }
 

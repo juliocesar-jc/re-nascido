@@ -74,7 +74,7 @@ func (l *Lobby) balance() {
 		for ; free < 0 && s.spareBot() != ""; free++ {
 			l.leaveSession(s, s.spareBot(), "")
 		}
-		if have := len(s.Reserved) - s.people(); free <= 0 || have+s.refused >= l.Bots {
+		if have := len(s.Reserved) - s.people(); free <= 0 || have+s.refusedBots() >= l.Bots {
 			s.emptySince = 0
 			continue
 		}
@@ -85,7 +85,7 @@ func (l *Lobby) balance() {
 			continue
 		}
 		for _, a := range l.BotAccounts() {
-			if free > 0 && !s.reservedHas(a) && len(s.Reserved)-s.people()+s.refused < l.Bots {
+			if free > 0 && !s.reservedHas(a) && !s.refused[a] && len(s.Reserved)-s.people()+s.refusedBots() < l.Bots {
 				l.seatBot(s, a)
 				free--
 			}
