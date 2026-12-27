@@ -1,5 +1,36 @@
 # Changelog
 
+## 1.0.0 RC3 (27/12/2026)
+
+### Adicionado
+- **Passe Premium e pacotes de visuais** liberados para todo mundo. Eles saíram da loja e não dá mais para comprar. "Colocar a conta no máximo" libera todos os itens de uma vez, com a conquista do nível 10 do Passe de Batalha.
+- **Conquistas**, em Opções > Jogo: mostra as 12 do jogo e libera todas ou só as escolhidas. Na Steam, são as do perfil da pessoa, e o launcher pergunta antes de mudar.
+- No Externo, as conquistas ganhas jogando aparecem no canto da tela, com um som, e ficam guardadas no launcher.
+- **Amigos**, no menu principal: quem está hospedando, quem está no seu servidor e quando cada pessoa apareceu. Dá para pôr apelido, deixar entrar direto, perguntar antes, bloquear, tirar do servidor e tirar da lista.
+- O painel do jogo abre pelo controle: segure View + Menu. Dá para trocar por L3 + R3 ou desligar.
+- Com o jogo na frente e uma sala aberta, Ctrl+V digita a senha da sala. O F8 também tem um botão para isso.
+
+### Alterado
+- A dificuldade ganhou a opção Personalizada, e os doze ajustes aparecem logo abaixo dela em Jogar com bots, Hospedar e Opções > Bots.
+- "Completar com bots" vem ligado e preenche a partida até 6 lugares, qualquer que seja a quantidade escolhida em Jogar com bots.
+- Copiar a senha copia só a senha, sem o texto em volta.
+- Os bots escolhem o alvo entre todos na partida, pessoas e bots. Antes só iam atrás de quem hospeda.
+
+### Corrigido
+- Quem entrava no jogo de um amigo caía com "Caiu a conexão com a rede" poucos segundos depois de todos entrarem, quando havia bots: os bots não respondiam ao jogo dos convidados.
+- Um bot podia ficar com o lugar de uma pessoa na sala com senha. Agora ele sai quando alguém chega.
+- Quem fechava o jogo continuava ocupando um lugar vazio na sala.
+- O lugar guardado para um amigo ficava vazio para sempre se ele não entrasse. Agora é guardado por 2 minutos, e depois um bot completa. Se o amigo chegar mais tarde, o bot sai.
+- Quem hospeda podia ser desconectado quando um bot dava o lugar para uma pessoa.
+- O launcher continuava mostrando os botões do controle quando a pessoa voltava para o mouse.
+- O ícone na barra do Windows às vezes aparecia vazio.
+
+### Ainda não testado
+- Uma partida com bots entre dois PCs de verdade, do começo ao fim, depois destas correções. Os testes automáticos simulam os dois jogos.
+- Os itens do Passe Premium e dos pacotes vistos dentro do jogo. O jogo reconheceu os 9 pacotes em uma cópia separada.
+- Conquistas em um perfil da Steam. A conversa com a Steam foi testada com um emulador.
+- O atalho do controle e o Ctrl+V da senha com o jogo aberto.
+
 ## 1.0.0 RC2 (26/12/2026)
 
 ### Adicionado

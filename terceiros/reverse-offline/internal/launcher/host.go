@@ -4,7 +4,9 @@ package launcher
 
 import (
 	"encoding/json"
+	"math"
 	"net"
+	"reflect"
 	"regexp"
 )
 
@@ -18,6 +20,17 @@ type friend struct {
 	ID   string `json:"id"`
 	IP   string `json:"ip"`
 	Name string `json:"name"`
+	// What the player chose for them, and when they last met.
+	Nick   string `json:"nick"`
+	Access string `json:"access"` // "" = comes in without asking, "ask" or "block"
+	Seen   int64  `json:"seen"`
+}
+
+func (f friend) shown() string {
+	if f.Nick != "" {
+		return f.Nick
+	}
+	return f.Name
 }
 
 // network is one this PC is on: a VPN, or the one of the house (Kind "lan").
@@ -47,6 +60,7 @@ type found struct {
 // joined is the friend's server this player is on, or is waiting for.
 type joined struct {
 	State   string `json:"state"` // "", "waiting", "refused", "open" or "lost"
+	ID      string `json:"id"`
 	Name    string `json:"name"`
 	Room    string `json:"room"`
 	Problem string `json:"problem"` // why the game did not open
@@ -83,9 +97,12 @@ type prefs struct {
 	BotNames     []string `json:"bot_names"`
 	BotChars     []string `json:"bot_chars"`
 	Bot          botPrefs `json:"bot"`
+	OwnLevel     bool     `json:"own_level"` // the difficulty is the player's own, even while it is equal to one of ours
 	Friends      []friend `json:"friends"`
 	OverlayKey   string   `json:"overlay_key"`
 	OverlayQuiet bool     `json:"overlay_quiet"`
+	OverlayPad   string   `json:"overlay_pad"`
+	WonQuiet     bool     `json:"won_quiet"`
 	Lang         string   `json:"lang"`
 	Port         int      `json:"port"`
 	Network      string   `json:"network"` // "" = the VPN that is on
@@ -160,17 +177,29 @@ func decode(answer map[string]any, v any) error {
 	return json.Unmarshal(b, v)
 }
 
-// level is one difficulty: how the bots shoot and dodge.
-type level struct{ Miss, Spread, Fire, Burst, Pause, React, Roll float64 }
+// level is one difficulty: how the bots shoot, dodge and move.
+type level struct{ Miss, Spread, Fire, Burst, Pause, React, Roll, Range, Speed, AimSpeed, Near, Far float64 }
 
-var levels = []level{{.55, .9, 4, 4, 1.5, .9, .3}, {.3, .5, 6, 7, .8, .5, .5}, {.05, .25, 8, 10, .4, .3, .7}}
+var levels = []level{{.55, .9, 4, 4, 1.5, .9, .3, 28, 3.9, 1.8, 7, 14}, {.3, .5, 6, 7, .8, .5, .5, 28, 3.9, 1.8, 7, 14}, {.05, .25, 8, 10, .4, .3, .7, 28, 3.9, 1.8, 7, 14}}
 
 func (b botPrefs) level() level {
-	return level{b.Miss, b.Spread, b.FireRate, b.Burst[1], b.BurstPause[0], b.Reaction[0], b.Roll}
+	return level{b.Miss, b.Spread, b.FireRate, b.Burst[1], b.BurstPause[0], b.Reaction[0], b.Roll, b.Range, b.Speed, b.AimSpeed, b.Near, b.Far}
+}
+
+// near compares two difficulties that went through a file.
+func (l level) near(o level) bool {
+	a, b := reflect.ValueOf(l), reflect.ValueOf(o)
+	for i := range a.NumField() {
+		if math.Abs(a.Field(i).Float()-b.Field(i).Float()) > .001 {
+			return false
+		}
+	}
+	return true
 }
 
 func (b *botPrefs) setLevel(l level) {
 	b.Miss, b.Spread, b.FireRate, b.Roll = l.Miss, l.Spread, l.Fire, l.Roll
+	b.Range, b.Speed, b.AimSpeed, b.Near, b.Far = l.Range, l.Speed, l.AimSpeed, l.Near, l.Far
 	b.Burst, b.BurstPause, b.Reaction = [2]float64{1, l.Burst}, [2]float64{l.Pause, 0}, [2]float64{l.React, l.React + .4}
 }
 

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"reverse-offline/internal/achievements"
 	"reverse-offline/internal/door"
 	"reverse-offline/internal/setup"
 	"reverse-offline/internal/tracker"
@@ -155,9 +156,11 @@ func (p *Panel) remove() error {
 		dirs = append(dirs, filepath.Dir(exe))
 	}
 	for _, d := range dirs {
-		if err := setup.RemoveVisual(d); err != nil {
+		if err := setup.RemoveAdded(d); err != nil {
 			return err
 		}
+		achievements.Undescribe(filepath.Join(d, "steam_settings"))
+		setup.UnquietEmulator(filepath.Join(d, "steam_settings"))
 	}
 	p.mu.Lock()
 	p.removed = true

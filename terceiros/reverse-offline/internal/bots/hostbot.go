@@ -16,7 +16,6 @@ import (
 	"time"
 
 	"reverse-offline/internal/brain"
-	"reverse-offline/internal/lobby"
 	"reverse-offline/internal/msgpack"
 	"reverse-offline/internal/nav"
 	"reverse-offline/internal/netid"
@@ -41,7 +40,7 @@ var (
 var Characters = map[int]string{1: "Leon", 2: "Claire", 3: "Hunk", 4: "Jill", 5: "Carlos", 6: "Ada", 7: "Chris",
 	8: "Umber Eyes", 9: "Canine", 10: "Lobo", 11: "Night Howl", 12: "Tundra"}
 
-// Positions is the tracker snapshot (host + every player body): what logs/host_pos.json holds.
+// Positions is the tracker snapshot (every player body; X, Y, Z are the host's): what logs/host_pos.json holds.
 type Positions struct {
 	X, Y, Z, Yaw float64
 	HasYaw       bool
@@ -50,8 +49,9 @@ type Positions struct {
 
 // SlotPos is one player body's position.
 type SlotPos struct {
-	X, Y, Z float64
-	Name    string
+	X, Y, Z, Yaw float64
+	HasYaw       bool
+	Name         string
 }
 
 type botState struct {
@@ -75,6 +75,7 @@ type botState struct {
 	survReadyFor  string // survivor body the survivor messages were last sent for (respawns need them again)
 	streamStarted bool
 	brain         *brain.Brain
+	foe           int // slot of who it is after
 	win           []usercmd.Cmd
 	bowWin        []usercmd.BowCmd
 	bowAtkUntil   float64 // creature attack: button held until / next press at (stream seconds)
@@ -440,6 +441,7 @@ func (h *Handler) hostMode(c *Ctx, body []byte, script map[string]any) ([][]byte
 	}
 	if st == nil || st.ao.Game != c.Game {
 		st = newBotState(c.BotNonce, c.Game, slot)
+		st.foe = -1
 		h.states[key] = st
 		h.mu.Unlock()
 		h.log("hostbot", "bot %d joined as slot %d", c.BotNumber, slot)
@@ -452,9 +454,6 @@ func (h *Handler) hostMode(c *Ctx, body []byte, script map[string]any) ([][]byte
 	var out [][]byte
 	if hb != nil {
 		out = append(out, c.Wrap(hb))
-	}
-	if h.Friends && c.PlayerAccount != lobby.HostAccount {
-		return out, "data from a friend -> ack only" // the match runs in the host's game; bots join only there
 	}
 	if v, _ := script["organic_join"].(bool); v && !wire.IsHeartbeat(body) && !st.jrStarted {
 		st.jrStarted = true
@@ -638,6 +637,25 @@ func splitRule(s string) (byte, string) {
 
 // ---- input stream
 
+// others is everyone in the match but the bot in slot me. host is the game that gave out the slots.
+func (h *Handler) others(p *Positions, host uint32, me int) []brain.Body {
+	bots := map[int]bool{}
+	h.mu.Lock()
+	for k, slot := range h.slots {
+		if k[0] == host {
+			bots[slot] = true
+		}
+	}
+	h.mu.Unlock()
+	var r []brain.Body
+	for slot, s := range p.Slots {
+		if slot != me {
+			r = append(r, brain.Body{Host: brain.Host{X: s.X, Y: s.Y, Z: s.Z, Yaw: s.Yaw, HasYaw: s.HasYaw}, Slot: slot, Name: s.Name, Bot: bots[slot]})
+		}
+	}
+	return r
+}
+
 func wrapAngle(a float64) float64 {
 	a = math.Mod(a+math.Pi, 2*math.Pi)
 	if a < 0 {
@@ -692,7 +710,7 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 	if v, ok := syn["creature_attack_range"].(float64); ok && v > 0 {
 		bowRange = v
 	}
-	// between attacks the creature trails the host at bowFollow m; every bowPause seconds it closes in for one hit
+	// between attacks the creature trails its target at bowFollow m; every bowPause seconds it closes in for one hit
 	bowSpeed, bowFollow, bowPause := 3.0, 4.5, [2]float64{3.5, 6}
 	if v, ok := syn["creature_speed"].(float64); ok && v > 0 {
 		bowSpeed = v
@@ -751,7 +769,19 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 				resolved = &nav.Vec{me.X, me.Y, me.Z}
 			}
 			t := float64(k) / hz
-			act := st.brain.Step(t, 1/hz, brain.Host{X: hp.X, Y: hp.Y, Z: hp.Z, Yaw: hp.Yaw, HasYaw: hp.HasYaw}, resolved)
+			from := nav.Vec{me.X, me.Y, me.Z}
+			if !have {
+				from = nav.Vec{hp.X, hp.Y, hp.Z}
+			}
+			foe, someone := st.brain.Choose(t, from, h.others(hp, c.PlayerNonce, st.slot))
+			if !someone {
+				return nil
+			}
+			if foe.Slot != st.foe {
+				st.foe = foe.Slot
+				h.log("hostbot", "bot %d goes after slot %d", c.BotNumber, foe.Slot)
+			}
+			act := st.brain.Step(t, 1/hz, foe.Host, resolved)
 			if act.Pos == nil {
 				return nil
 			}
@@ -766,7 +796,7 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 				if st.brain.LOS {
 					los = "y"
 				}
-				h.log("hostbot", "bot %d cmd=(%.1f,%.1f,%.1f) host=(%.1f,%.1f,%.1f) d_xz=%.2f dy=%.2f state=%s ammo=%d shots=%d reload=%s los=%s kind=%s moving=%v",
+				h.log("hostbot", "bot %d cmd=(%.1f,%.1f,%.1f) body=(%.1f,%.1f,%.1f) d_xz=%.2f dy=%.2f state=%s ammo=%d shots=%d reload=%s los=%s kind=%s moving=%v",
 					c.BotNumber, p[0], p[1], p[2], me.X, me.Y, me.Z, math.Hypot(p[0]-me.X, p[2]-me.Z), p[1]-me.Y,
 					st.brain.State, cs.ammo, cs.shots, reload, los, st.kind, act.Moving)
 			}
@@ -779,15 +809,15 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 				}
 				power, bits, wheel, moveYaw, look := st.creatureGait(t, act)
 				body := *st.bowFace
-				// in reach of the host: face it and press the attack (a short press, then a pause)
+				// in reach of the target: face it and press the attack (a short press, then a pause)
 				// measure the reach from where the host has the body (it trails the commanded position while the
 				// walk starts and drifts on through the stop motion)
 				p := *act.Pos
 				if resolved != nil {
 					p = *resolved
 				}
-				dx, dz := hp.X-p[0], hp.Z-p[2]
-				if bowAtk != 0 && math.Hypot(dx, dz) <= bowRange && math.Abs(hp.Y-p[1]) < 2 {
+				dx, dz := foe.X-p[0], foe.Z-p[2]
+				if bowAtk != 0 && math.Hypot(dx, dz) <= bowRange && math.Abs(foe.Y-p[1]) < 2 {
 					body = math.Atan2(dx, dz)
 					look = body
 					*st.bowFace = body

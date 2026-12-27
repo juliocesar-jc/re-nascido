@@ -31,7 +31,7 @@ type Handler struct {
 	Nick      func(account string) string
 	Nav       *nav.Nav
 	Positions func() *Positions
-	Friends   bool // people from other PCs may be in the match: only the host's game gets the bots' join
+	Friends   bool // people from other PCs may be in the match: the round follows their room, not the panel
 
 	timerGen   atomic.Int64 // counts round starts, so a delayed match-length message never hits a later round
 	mu         sync.Mutex
@@ -41,8 +41,9 @@ type Handler struct {
 	hostChar   int
 	gameTokens map[[2]uint32]uint32
 	indexSeq   map[[2]uint32]int
-	answered   map[[4]uint32]int  // the number of the reply already given to each record of the index stream
-	opened     map[[3]uint32]bool // the bot has sent its first data packet to this game
+	answered   map[[4]uint32]int           // the number of the reply already given to each record of the index stream
+	opened     map[[3]uint32]bool          // the bot has sent its first data packet to this game
+	guests     map[[2]uint32]*wire.AckOnly // the data channel towards who is not the host
 	replays    map[[2]uint32]*Replay
 	lowestBot  map[uint32]int
 	scriptMT   int64
@@ -54,7 +55,7 @@ type Handler struct {
 func NewHandler(root string, nick func(string) string, positions func() *Positions) *Handler {
 	return &Handler{Root: root, Nick: nick, Positions: positions, states: map[[2]uint32]*botState{},
 		slots: map[[2]uint32]int{}, assigned: map[string]int{}, gameTokens: map[[2]uint32]uint32{},
-		indexSeq: map[[2]uint32]int{}, answered: map[[4]uint32]int{}, opened: map[[3]uint32]bool{}, replays: map[[2]uint32]*Replay{}, lowestBot: map[uint32]int{}}
+		indexSeq: map[[2]uint32]int{}, answered: map[[4]uint32]int{}, opened: map[[3]uint32]bool{}, replays: map[[2]uint32]*Replay{}, guests: map[[2]uint32]*wire.AckOnly{}, lowestBot: map[uint32]int{}}
 }
 
 func (h *Handler) log(who, f string, a ...any) { logx.Log(who, f, a...) }
@@ -152,6 +153,11 @@ func (h *Handler) Replies(bc *signaling.BotContext) ([][]byte, string) {
 		return nil, fmt.Sprintf("ctl4 %x (pong)", body)
 	}
 	script := h.Script()
+	if haveGT && c.fromGuest(script) {
+		if out, desc, ok := h.guestPeer(c, body); ok {
+			return out, desc
+		}
+	}
 	if bytes.HasPrefix(body, []byte{3, 1}) && len(body) > 12 && truthy(script["reply_op1_with_op2"]) && haveGT {
 		return h.indexStream(c, body, script)
 	}
@@ -179,6 +185,9 @@ func (h *Handler) Replies(bc *signaling.BotContext) ([][]byte, string) {
 	if bytes.HasPrefix(body, []byte{2, 1}) && len(body) == 12 && body[10] == 0 && body[11] == 1 && haveGT {
 		subs := strings.NewReplacer("{bt}", fmt.Sprintf("%08x", bc.BotNonce), "{gt}", fmt.Sprintf("%08x", gt), " ", "")
 		after, _ := script["after_ready"].([]any)
+		if c.fromGuest(script) {
+			after = nil // only the host gives out slots
+		}
 		for _, x := range after {
 			s, _ := x.(string)
 			raw, err := hex.DecodeString(subs.Replace(s))

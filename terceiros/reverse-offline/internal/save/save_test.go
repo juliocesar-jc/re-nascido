@@ -107,8 +107,13 @@ func TestRealSave(t *testing.T) {
 	}
 	t.Log("rp", s.RP(), "cp", s.CP())
 	s.Max()
+	n := s.Unlock()
+	t.Log("items given:", n)
 	g, err := Decode(s.Encode())
-	if err != nil || g.RP() != MaxRP || g.CP() != MaxCP || g.Account != s.Account {
-		t.Fatal(g, err)
+	if err != nil || n < 0 || g.RP() != MaxRP || g.CP() != MaxCP || g.Account != s.Account || g.Unlock() != 0 {
+		t.Fatal(g, n, err)
+	}
+	if out := os.Getenv("RENASCIDO_SAVE_OUT"); out != "" {
+		os.WriteFile(out, g.body, 0o600)
 	}
 }

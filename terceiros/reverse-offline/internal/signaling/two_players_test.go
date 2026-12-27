@@ -166,3 +166,90 @@ func TestTwoPlayers(t *testing.T) {
 		t.Errorf("a stranger got %d bytes", n)
 	}
 }
+
+type hostSeen map[string]uint32
+
+func (h hostSeen) Warm() {}
+func (h hostSeen) Replies(c *BotContext) ([][]byte, string) {
+	h[c.PlayerAccount] = c.HostNonce
+	return [][]byte{MakeBlock(c.BotNonce, c.PlayerNonce, []byte("oi"))}, "ok"
+}
+
+// A bot is told who runs the match, also when it is not the person on this PC.
+func TestBotKnowsTheHost(t *testing.T) {
+	const port, me, friend = 15071, "player-127-0-0-1", "player-127-0-0-3"
+	seen := hostSeen{}
+	dir, err := Start(t.TempDir(), "", nil, port, func(string) string { return "127.0.0.1" }, seen)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer dir.Close()
+	sid := "0123456789abcdef"
+	if !dir.Allocate(sid, friend, []lobby.Member{{Account: me, Nonce: 11}, {Account: friend, Nonce: 22}, {Account: "bot-1", Nonce: 33}}, time.Now().Add(time.Minute)) {
+		t.Fatal("not allocated")
+	}
+	a := join(t, "127.0.0.1", "127.0.0.1", port, dir.Descriptor(sid, me))
+	b := join(t, "127.0.0.3", "127.0.0.1", port, dir.Descriptor(sid, friend))
+	a.wait(3, 7, 0x10)
+	b.wait(3, 7, 0x10)
+	for _, p := range []struct {
+		*player
+		nonce uint32
+	}{{a, 11}, {b, 22}} {
+		p.w.SendApp(4, 1, 0x10, append([]byte{0, 1, 0, 3}, bytes16(MakeBlock(p.nonce, 33, []byte("ola")))...), 0x42)
+		p.wait(4, 1, 0x10)
+	}
+	// A bot that comes in later is announced to both, as a person would be.
+	if !dir.Replace(sid, friend, []lobby.Member{{Account: me, Nonce: 11}, {Account: friend, Nonce: 22}, {Account: "bot-1", Nonce: 33}, {Account: "bot-2", Nonce: 44}},
+		time.Now().Add(time.Minute)) {
+		t.Fatal("not replaced")
+	}
+	for _, p := range []*player{a, b} {
+		for !bytes.Contains(p.wait(3, 7, 0x10), []byte("bot-2")) { // the first one may come again
+		}
+	}
+	dir.mu.Lock()
+	defer dir.mu.Unlock()
+	if seen[me] != 22 || seen[friend] != 22 {
+		t.Errorf("the host is %v", seen)
+	}
+}
+
+// What was on its way to a bot that gave its place is not for whoever came in its place, and is no reason to
+// disconnect the person who sent it.
+func TestLateForWhoLeft(t *testing.T) {
+	const port, me, friend = 15072, "player-127-0-0-1", "player-127-0-0-3"
+	dir, err := Start(t.TempDir(), "", nil, port, func(string) string { return "127.0.0.1" }, hostSeen{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer dir.Close()
+	sid, end := "0123456789abcdef", time.Now().Add(time.Minute)
+	host, bot1, bot2, ana := lobby.Member{Account: me, Nonce: 11}, lobby.Member{Account: "bot-1", Nonce: 33}, lobby.Member{Account: "bot-2", Nonce: 44}, lobby.Member{Account: friend, Nonce: 22}
+	if !dir.Allocate(sid, me, []lobby.Member{host, bot1, bot2}, end) {
+		t.Fatal("not allocated")
+	}
+	a := join(t, "127.0.0.1", "127.0.0.1", port, dir.Descriptor(sid, me))
+	a.wait(3, 7, 0x10)
+	send := func(p *player, dest byte, from, to uint32, body string) {
+		p.w.SendApp(4, 1, 0x10, append([]byte{0, 1, 0, dest}, bytes16(MakeBlock(from, to, []byte(body)))...), 0x42)
+	}
+	if !dir.Replace(sid, me, []lobby.Member{host, bot1}, end) {
+		t.Fatal("the bot did not leave")
+	}
+	send(a, 3, 11, 44, "for bot-2, that left")
+	if !dir.Replace(sid, me, []lobby.Member{host, bot1, ana}, end) {
+		t.Fatal("the person did not come in")
+	}
+	send(a, 3, 11, 44, "for bot-2, with a person there")
+	b := join(t, "127.0.0.3", "127.0.0.1", port, dir.Descriptor(sid, friend))
+	b.wait(3, 7, 0x10)
+	send(a, 3, 11, 44, "for bot-2, much later")
+	send(a, 3, 11, 22, "for ana")
+	r := &reader{d: b.wait(4, 1, 0x10)}
+	r.bytes16()
+	r.u16()
+	if got := string(BlockBody(r.bytes16())); got != "for ana" {
+		t.Errorf("got %q", got)
+	}
+}

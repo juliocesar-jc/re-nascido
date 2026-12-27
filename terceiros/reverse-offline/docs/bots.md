@@ -20,11 +20,21 @@ join messages, loading answers, ownership acceptances and an input stream.
 
 All bots share one process. Bot state is keyed by (your peer, bot peer).
 
+## Guests (internal/bots/guest.go)
+
+In a match with friends, the game of each guest also connects to every bot. The bots play in the host's game; to a
+guest they only answer the handshake, "which slot are you" included (protocol.md). Without that answer the guest's
+game leaves the match about 9 s later. What a guest sees of the bots comes from the host. This was checked with
+simulated games, not yet with two real ones.
+
 ## Brain (internal/brain)
 
 States: **hold** (stand at a spot, shoot in bursts), **relocate** (walk to a new spot every 2.5-6 s),
 **catchup** (you are further than `catchup` m), plus short **strafe**/**roll** dodges.
 
+- **Targets** (`target.go`): every 1-2 s a bot picks who to go after among everyone in the match, people and bots:
+  the closest one, with a bonus for the one it is already fighting and for those in sight, and a cost for each other
+  bot already on them. Someone who just came back is left alone for 5 s. Below, "you" is that target.
 - **Navigation**: paths come from the map's walkability grid (`internal/nav`): A* over 0.5 m cells, straightened.
   When the game holds the bot back (its commanded position and the position your game resolved drift apart for
   0.4 s), the bot snaps to the real position, blocks that cell for 25 s and re-plans. Maps without a grid fall

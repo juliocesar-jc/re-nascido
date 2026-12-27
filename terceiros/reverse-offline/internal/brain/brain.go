@@ -1,4 +1,4 @@
-// Package brain is the bots' behaviour in host mode: positioning around the host player on the map's
+// Package brain is the bots' behaviour in host mode: who to go after (target.go), positioning around them on the map's
 // walkability grid, spreading out, line of sight, burst fire, dodge rolls and catching up.
 // Engine yaw convention: forward = (sin yaw, cos yaw) in (x, z).
 package brain
@@ -98,7 +98,7 @@ func FromMap(m map[string]any) Config {
 	return c
 }
 
-// Host is the host player's state.
+// Host is the state of the player the bot is after. (It was always the host once, hence the names around here.)
 type Host struct {
 	X, Y, Z, Yaw float64
 	HasYaw       bool
@@ -127,6 +127,7 @@ func Reset() {
 	teamMu.Lock()
 	clear(team)
 	clear(goals)
+	clear(aims)
 	teamMu.Unlock()
 }
 
@@ -183,6 +184,12 @@ type Brain struct {
 	nodes  []nav.Vec
 	adj    []map[int]bool
 	banned map[int]float64
+	// who to go after: see target.go
+	target     int
+	nextChoice float64
+	seen       map[int]sighting
+	threats    []Body
+	trailCut   bool // the next trail point does not follow from the last one
 }
 
 // New creates a brain.
@@ -190,7 +197,7 @@ func New(c Config, navs *nav.Nav) *Brain {
 	teamMu.Lock()
 	n := len(team)
 	b := &Brain{c: c, Navs: navs, Shooting: c.Shoot, State: "hold", lastDodge: -99, losT: -1,
-		side: math.Mod(float64(n)*2.1, 2*math.Pi), mapT: -9, banned: map[int]float64{}}
+		side: math.Mod(float64(n)*2.1, 2*math.Pi), mapT: -9, banned: map[int]float64{}, target: noTarget, seen: map[int]sighting{}}
 	team[b] = teamEntry{t: -1e9}
 	teamMu.Unlock()
 	return b
@@ -224,9 +231,10 @@ func (b *Brain) addNode(p nav.Vec) {
 	i := len(b.nodes)
 	b.nodes = append(b.nodes, p)
 	b.adj = append(b.adj, map[int]bool{})
-	if i > 0 {
+	if i > 0 && !b.trailCut {
 		b.adj[i][i-1], b.adj[i-1][i] = true, true
 	}
+	b.trailCut = false
 	for j := max(0, i-400); j < i-1; j++ {
 		q := b.nodes[j]
 		if math.Abs(q[1]-p[1]) < 1 && dist2(q[0], q[2], p[0], p[2]) < link {
@@ -361,7 +369,7 @@ func (b *Brain) pickSpot(hx, hz, hy float64) nav.Vec {
 			teamMu.Lock()
 			var mates [][2]float64
 			for k, e := range team {
-				if k != b && b.now-e.t < 3 {
+				if k != b && together(b.now, e.t) {
 					mates = append(mates, [2]float64{e.x, e.z})
 					if g, ok := goals[k]; ok {
 						mates = append(mates, g)
@@ -568,8 +576,7 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 		b.pos, b.path = &p, nil
 		dist = math.Hypot(hx-b.pos[0], hz-b.pos[2])
 	}
-	aimedAt := h.HasYaw && dist < 40 &&
-		math.Abs(wrap(yawTo(b.pos[0]-hx, b.pos[2]-hz)-h.Yaw)) < b.c.AimConeDeg*math.Pi/180
+	aimedAt := b.aimedAt(h)
 
 	// with the gun up a survivor walks, it doesn't run
 	speed := b.c.Speed
@@ -667,8 +674,8 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 	}
 
 	// fairness: respawn grace (host jumped far), line of sight + reaction before shooting
-	if b.lastHost != nil && dist2(hx, hz, b.lastHost[0], b.lastHost[1]) > 15 {
-		b.graceUntil, b.seenSince = now+5, nil
+	if b.lastHost != nil && dist2(hx, hz, b.lastHost[0], b.lastHost[1]) > respawnJump {
+		b.graceUntil, b.seenSince = now+graceTime, nil
 	}
 	b.lastHost = &[2]float64{hx, hz}
 	b.trackHost(now, hx, hy, hz)
