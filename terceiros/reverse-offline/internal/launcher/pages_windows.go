@@ -15,6 +15,7 @@ import (
 
 const (
 	radminSite = "https://www.radmin-vpn.com"
+	issuesSite = "https://github.com/juliocesar-jc/re-nascido/issues/new"
 	roomSize   = 6
 	searchTime = 8 // seconds without finding anyone before the other ways are offered
 )
@@ -73,7 +74,9 @@ func (u *ui) steady(f func()) {
 	}
 }
 
-func openSite(url string) { exec.Command("rundll32", "url.dll,FileProtocolHandler", url).Start() }
+func openSite(url string) {
+	exec.Command(systemExe("rundll32.exe"), "url.dll,FileProtocolHandler", url).Start()
+}
 
 // ---- the first time
 

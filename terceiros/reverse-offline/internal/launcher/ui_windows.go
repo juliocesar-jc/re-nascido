@@ -65,19 +65,21 @@ type ui struct {
 	inbox chan func()
 	quit  bool
 
-	start    time.Time
-	t, dt    float64
-	lang     string
-	st       status
-	known    bool // the first status came
-	set      prefs
-	saveAt   float64 // when to save what was changed, 0 = nothing to save
-	saving   bool
-	busy     bool
-	usingPad bool
-	padAt    [2]float64 // where the mouse was when the controller was last used
-	ownLevel *level     // the player's own difficulty, while another one is in use
-	friend   friend     // the one whose page is open
+	start          time.Time
+	t, dt          float64
+	lang           string
+	st             status
+	known          bool // the first status came
+	set            prefs
+	saveAt         float64 // when to save what was changed, 0 = nothing to save
+	saving         bool
+	busy           bool
+	usingPad       bool
+	explainPending bool       // a failure explanation is waiting for dialogs/edits/fades to clear
+	quitPending    bool       // the player asked to close while a long action was running
+	padAt          [2]float64 // where the mouse was when the controller was last used
+	ownLevel       *level     // the player's own difficulty, while another one is in use
+	friend         friend     // the one whose page is open
 
 	mx, my  float64
 	moved   bool
@@ -185,8 +187,13 @@ func (u *ui) take(st status) {
 	u.known = true
 	u.follow(was)
 	u.offer()
-	if st.Launching != launching && (st.Launching == "failed" || st.Launching == "closed") {
-		u.explain()
+	u.tryExplain()
+	if st.Launching != launching {
+		if st.Launching == "failed" || st.Launching == "closed" {
+			u.explainPending = true
+		} else if st.Launching == "opening" {
+			u.explainPending = false
+		}
 	}
 	if u.set.Lang != "" {
 		u.lang = u.set.Lang
@@ -218,6 +225,12 @@ func (u *ui) tick() {
 		u.leave, u.after, u.pageAt = 0, nil, u.t
 		f()
 	}
+	if u.quitPending && !u.busy {
+		u.quitPending = false
+		u.askQuit()
+		return
+	}
+	u.tryExplain()
 }
 
 // changed keeps what the player changed, a moment after the last change.
@@ -243,7 +256,7 @@ func (u *ui) do(action string, body map[string]any, wait string, then func(map[s
 	if u.busy {
 		return
 	}
-	u.busy, u.saveAt = true, 0
+	u.busy = true // keep saveAt: a change made just before an action is saved after it finishes
 	if wait == "" {
 		wait = u.tr("wait")
 	}
@@ -309,11 +322,16 @@ func (u *ui) goTo(f func()) {
 	}
 }
 
+func (u *ui) flushSave() {
+	if u.saveAt > 0 { // what was just changed
+		u.saveAt = 0
+		u.h.Do("save", u.set.body())
+	}
+}
+
 func (u *ui) askQuit() {
 	leave := func() {
-		if u.saveAt > 0 { // what was just changed
-			u.h.Do("save", u.set.body())
-		}
+		u.flushSave()
 		if !u.st.Server {
 			u.w.quit = true
 			return
@@ -322,6 +340,8 @@ func (u *ui) askQuit() {
 	}
 	switch {
 	case u.busy:
+		u.quitPending = true
+		u.note(u.tr("wait_quit"))
 	case u.st.Online && anyoneHere(u.st.Guests):
 		u.ask(u.tr("confirm_quit_friends"), leave)
 	case u.st.Server && u.st.Game:

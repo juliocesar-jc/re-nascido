@@ -13,6 +13,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -25,6 +26,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"reverse-offline/internal/lobby"
@@ -345,11 +347,34 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(map[string]any{"app": "RE-NASCIDO", "sala": room.Code, "na_sala": room.Players})
 }
 
+// browserSimplePost tells whether a state-changing lobby request uses a content type a cross-origin form or fetch can
+// send without a CORS preflight. The game itself sends JSON (or no body), so this costs nothing and blocks CSRF.
+func browserSimplePost(r *http.Request) bool {
+	if r.Method == http.MethodGet || r.Method == http.MethodHead || r.Method == http.MethodOptions {
+		return false
+	}
+	if !strings.HasPrefix(r.URL.Path, "/v1/matchmaking") && !strings.HasPrefix(r.URL.Path, "/v1/gameSession") {
+		return false
+	}
+	ct := strings.ToLower(strings.TrimSpace(strings.Split(r.Header.Get("Content-Type"), ";")[0]))
+	return ct == "text/plain" || ct == "application/x-www-form-urlencoded" || ct == "multipart/form-data"
+}
+
 // ServeHTTP logs and answers one request (or upgrades to the notification WebSocket).
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if !s.knownHost(r) {
 		logf("REQUEST for unknown host refused")
 		http.Error(w, "unknown host", http.StatusForbidden)
+		return
+	}
+	if r.Header.Get("Origin") != "" || r.Header.Get("Sec-Fetch-Site") != "" {
+		logf("REQUEST from a web page refused")
+		http.Error(w, "not for web pages", http.StatusForbidden)
+		return
+	}
+	if browserSimplePost(r) {
+		logf("REQUEST with a browser form content type refused: %s", r.URL.Path)
+		http.Error(w, "unsupported content type", http.StatusUnsupportedMediaType)
 		return
 	}
 	// A launch option typed with a "/" at the end makes the game ask for "//systems/...".
@@ -430,8 +455,34 @@ func (s *Server) websocket(w http.ResponseWriter, r *http.Request) {
 	rw.WriteString(resp + "\r\n")
 	rw.Flush()
 	logf("WEBSOCKET upgraded on %s", r.URL.Path)
-	var wmu sync.Mutex
+	// All writes go through one bounded queue: a stalled page or friend must never block the lobby lock while
+	// its notification is being sent.
+	out := make(chan []byte, 512)
+	done := make(chan struct{})
+	failed := atomic.Bool{}
+	go func() {
+		for {
+			select {
+			case buf := <-out:
+				conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
+				if _, err := conn.Write(buf); err != nil {
+					failed.Store(true)
+					conn.Close()
+					return
+				}
+			case <-done:
+				return
+			}
+		}
+	}()
+	defer func() {
+		failed.Store(true)
+		close(done)
+	}()
 	send := func(payload []byte, op byte) error {
+		if failed.Load() {
+			return errors.New("websocket closed")
+		}
 		n := len(payload)
 		head := []byte{0x80 | op}
 		switch {
@@ -442,11 +493,15 @@ func (s *Server) websocket(w http.ResponseWriter, r *http.Request) {
 		default:
 			head = binary.BigEndian.AppendUint64(append(head, 127), uint64(n))
 		}
-		wmu.Lock()
-		defer wmu.Unlock()
-		conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
-		if _, err := conn.Write(append(head, payload...)); err != nil {
-			return err
+		buf := append(head, payload...)
+		select {
+		case out <- buf:
+		case <-done:
+			return errors.New("websocket closed")
+		default:
+			failed.Store(true)
+			conn.Close()
+			return errors.New("websocket send queue full")
 		}
 		if op == 1 {
 			d := mask(string(payload))
@@ -475,7 +530,7 @@ func (s *Server) websocket(w http.ResponseWriter, r *http.Request) {
 		logf("WS <- op=%d len=%d", op, len(data))
 		if hub != nil {
 			s.Lobby.Seen(account)
-			hub.Goodbye = op == 8
+			hub.Goodbye.Store(op == 8)
 		}
 		switch op {
 		case 8:
@@ -557,55 +612,80 @@ type peekConn struct {
 
 func (c *peekConn) Read(b []byte) (int, error) { return c.r.Read(b) }
 
+type acceptResult struct {
+	c   net.Conn
+	err error
+}
+
 type autoListener struct {
 	net.Listener
 	tls  *tls.Config
 	port int
 	gate *gate
 	srv  *Server
+	once sync.Once
+	ch   chan acceptResult
+}
+
+// start accepts connections and triages each one in its own goroutine, so a silent connection never delays the
+// others waiting for the first byte that tells plain HTTP from TLS.
+func (l *autoListener) start() {
+	l.once.Do(func() {
+		l.ch = make(chan acceptResult, 256)
+		go func() {
+			for {
+				c, err := l.Listener.Accept()
+				if err != nil {
+					l.ch <- acceptResult{err: err}
+					return
+				}
+				leave, ok := l.gate.enter(c.RemoteAddr())
+				if !ok {
+					c.Close()
+					continue
+				}
+				gc := &gatedConn{Conn: c, leave: leave, srv: l.srv}
+				if !l.srv.track(gc) {
+					gc.Close()
+					continue
+				}
+				logf("TCP CONNECT from %s on port %d", c.RemoteAddr(), l.port)
+				if l.tls == nil {
+					l.ch <- acceptResult{c: gc}
+					continue
+				}
+				go l.triage(gc)
+			}
+		}()
+	})
+}
+
+func (l *autoListener) triage(gc *gatedConn) {
+	gc.SetReadDeadline(time.Now().Add(10 * time.Second))
+	br := bufio.NewReader(gc)
+	first, err := br.Peek(1)
+	if err != nil {
+		logf("connection from %s closed without sending anything", gc.RemoteAddr())
+		gc.Close()
+		return
+	}
+	gc.SetReadDeadline(time.Time{})
+	pc := &peekConn{gc, br}
+	var out net.Conn = pc
+	if first[0] == 0x16 {
+		out = tls.Server(pc, l.tls)
+	}
+	select {
+	case l.ch <- acceptResult{c: out}:
+	default:
+		out.Close()
+	}
 }
 
 func (l *autoListener) Accept() (net.Conn, error) {
-	for {
-		c, err := l.Listener.Accept()
-		if err != nil {
-			return nil, err
-		}
-		leave, ok := l.gate.enter(c.RemoteAddr())
-		if !ok {
-			c.Close()
-			continue
-		}
-		gc := &gatedConn{Conn: c, leave: leave, srv: l.srv}
-		if !l.srv.track(gc) {
-			gc.Close()
-			continue
-		}
-		c = gc
-		logf("TCP CONNECT from %s on port %d", c.RemoteAddr(), l.port)
-		if l.tls == nil {
-			return c, nil // plain HTTP only: a silent client must not hold up the others in Peek below
-		}
-		c.SetReadDeadline(time.Now().Add(60 * time.Second))
-		br := bufio.NewReader(c)
-		first, err := br.Peek(1)
-		if err != nil {
-			logf("connection from %s closed without sending anything", c.RemoteAddr())
-			c.Close()
-			continue
-		}
-		c.SetReadDeadline(time.Time{})
-		pc := &peekConn{c, br}
-		if first[0] == 0x16 {
-			if l.tls == nil {
-				logf("TLS from %s but no certificate in certs/ - closing", c.RemoteAddr())
-				c.Close()
-				continue
-			}
-			return tls.Server(pc, l.tls), nil
-		}
-		return pc, nil
-	}
+	l.start()
+	r := <-l.ch
+	return r.c, r.err
 }
 
 // Listen serves the API on each address and port (plain HTTP and, if certs/server.crt exists, TLS on the same port).
@@ -631,7 +711,7 @@ func (s *Server) Listen(addrs []string, ports []int) (int, error) {
 			s.srvs = append(s.srvs, srv)
 			s.lns = append(s.lns, ln)
 			s.mu.Unlock()
-			go srv.Serve(&autoListener{ln, tcfg, port, g, s})
+			go srv.Serve(&autoListener{Listener: ln, tls: tcfg, port: port, gate: g, srv: s})
 			logx.Log("main", "[reverse-offline] listening on %s:%d (plain HTTP%s)", addr, port, map[bool]string{true: " + TLS", false: ""}[tcfg != nil])
 		}
 	}

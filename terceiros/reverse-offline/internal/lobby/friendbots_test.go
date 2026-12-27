@@ -2,7 +2,9 @@ package lobby
 
 import (
 	"fmt"
+	"strings"
 	"testing"
+	"time"
 )
 
 func seatedBots(s *Session) (n int) {
@@ -59,6 +61,132 @@ func TestFriendBots(t *testing.T) {
 			}
 		}
 		h.l.Close()
+	}
+}
+
+// A two-seat room filled with a bot: when a person joins after the original signaling countdown, the bot leaves and
+// the person takes the seat in one update; the room and the host's connection are not torn down.
+func TestFullRoomBotSwap(t *testing.T) {
+	const friend = "player-26-1-2-3"
+	h := newHarness(t, 1, 5)
+	defer h.l.Close()
+	h.l.SetGuests(1)
+	h.connect(HostAccount)
+	res, err := h.l.Handle(HostAccount, "POST", "/v1/gameSession", nil, func(string) string { return "" }, map[string]any{
+		"maxPlayers": 2.0, "member": map[string]any{"players": []any{map[string]any{"accountId": HostAccount}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := sid(res)
+	h.l.mu.Lock()
+	s := h.l.sessions[id]
+	s.Created -= seatWait
+	h.l.guestsAt -= seatWait
+	h.l.mu.Unlock()
+	seats := func() {
+		h.l.tick()
+		h.l.mu.Lock()
+		if s.emptySince > 0 {
+			s.emptySince -= emptyFor
+		}
+		h.l.mu.Unlock()
+		h.l.tick()
+	}
+	seats() // after the wait for a friend, the free seat gets a bot
+	h.l.mu.Lock()
+	if s.people() != 1 || seatedBots(s) != 1 {
+		h.l.mu.Unlock()
+		t.Fatalf("room before friend: %v", s.Reserved)
+	}
+	h.l.mu.Unlock()
+	if _, err := h.l.Handle(HostAccount, "PATCH", "/v1/gameSession/signaling", nil, func(k string) string {
+		return map[string]string{"X-Be-Session-Id": id}[k]
+	}, map[string]any{"signalingTimeoutSeconds": 60.0}); err != nil {
+		t.Fatal(err)
+	}
+	h.l.mu.Lock()
+	if !s.Allocated {
+		h.l.mu.Unlock()
+		t.Fatal("not allocated")
+	}
+	s.sigDeadline -= seatWait // the match is long past the first countdown
+	h.l.mu.Unlock()
+	h.sig.mu.Lock()
+	h.sig.calls = nil
+	h.sig.mu.Unlock()
+	if _, err := h.l.Handle(friend, "POST", "/v1/gameSession/member/players", nil, func(k string) string {
+		return map[string]string{"X-Be-Session-Keyword": s.Keyword}[k]
+	}, joinBody(friend, 5)); err != nil {
+		t.Fatal(err)
+	}
+	h.l.mu.Lock()
+	if s.people() != 2 || seatedBots(s) != 0 || !s.Allocated || s.Representative != HostAccount || s.sigDeadline <= now() {
+		t.Fatalf("after swap: people=%d bots=%d allocated=%v rep=%s deadline=%v", s.people(), seatedBots(s), s.Allocated, s.Representative, s.sigDeadline)
+	}
+	h.l.mu.Unlock()
+	h.sig.mu.Lock()
+	calls := append([]string(nil), h.sig.calls...)
+	replaceDeadline := h.sig.replaceDeadline
+	h.sig.mu.Unlock()
+	replaced := false
+	for _, c := range calls {
+		if strings.HasPrefix(c, "remove ") {
+			t.Fatalf("signaling torn down during swap: %v", calls)
+		}
+		if strings.HasPrefix(c, "replace ") {
+			if !strings.Contains(c, friend) || strings.Contains(c, "bot-") {
+				t.Fatalf("wrong line-up in signaling update: %s", c)
+			}
+			replaced = true
+		}
+	}
+	if !replaced || !replaceDeadline.After(time.Now()) {
+		t.Fatalf("no fresh signaling update for the swap: %v (deadline %v)", calls, replaceDeadline)
+	}
+}
+
+// A private room waiting alone after the original countdown keeps waiting for the person; when they join, signaling
+// starts with a fresh deadline instead of the room being swept away.
+func TestAllocateRenewsExpiredDeadline(t *testing.T) {
+	const friend = "player-26-1-2-3"
+	h := newHarness(t, 1, 0)
+	defer h.l.Close()
+	h.connect(HostAccount)
+	res, err := h.l.Handle(HostAccount, "POST", "/v1/gameSession", nil, func(string) string { return "" }, map[string]any{
+		"maxPlayers": 2.0, "member": map[string]any{"players": []any{map[string]any{"accountId": HostAccount}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := sid(res)
+	if _, err := h.l.Handle(HostAccount, "PATCH", "/v1/gameSession/signaling", nil, func(k string) string {
+		return map[string]string{"X-Be-Session-Id": id}[k]
+	}, map[string]any{"signalingTimeoutSeconds": 60.0}); err != nil {
+		t.Fatal(err)
+	}
+	h.l.mu.Lock()
+	s := h.l.sessions[id]
+	s.sigDeadline = now() - 10 // the first countdown ran out while the host waited alone
+	h.l.mu.Unlock()
+	h.l.tick() // the sweep must not close a private room waiting for the person
+	h.l.mu.Lock()
+	alive := h.l.sessions[id] != nil
+	h.l.mu.Unlock()
+	if !alive {
+		t.Fatal("room closed while waiting for the person")
+	}
+	if _, err := h.l.Handle(friend, "POST", "/v1/gameSession/member/players", nil, func(k string) string {
+		return map[string]string{"X-Be-Session-Keyword": s.Keyword}[k]
+	}, joinBody(friend, 7)); err != nil {
+		t.Fatal(err)
+	}
+	h.l.mu.Lock()
+	allocated := s.Allocated
+	h.l.mu.Unlock()
+	h.sig.mu.Lock()
+	deadline := h.sig.deadline
+	h.sig.mu.Unlock()
+	if !allocated || !deadline.After(time.Now()) || !h.sig.IsAlive(id) {
+		t.Fatalf("allocated=%v deadline=%v alive=%v", allocated, deadline, h.sig.IsAlive(id))
 	}
 }
 

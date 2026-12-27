@@ -1,5 +1,53 @@
 # Changelog
 
+## 1.0.0 RC4 (27/12/2026)
+
+### Adicionado
+- **Relatar um bug** e **Sobre**, em Opções > Sistema > Programa: o primeiro abre a página de problemas do projeto no GitHub; o segundo explica o que é o RE:NASCIDO, de onde veio e os créditos.
+- **Moedas RE** no "Colocar a conta no máximo": todas as de sobreviventes e criaturas são desbloqueadas no nível máximo, junto com os itens. Continuam só na conta no máximo, e **Voltar ao meu progresso** desfaz.
+- Quatro ajustes finos novos para os bots na dificuldade Personalizada: velocidade da mira, antecipação do alvo, memória do alvo e uso de habilidades.
+
+### Alterado
+- **IA dos bots repensada** nas três dificuldades: perseguem, se aproximam, recuam, flanqueiam, empurram atrás de quem sumiu da vista, desviam e miram com antecipação e velocidade de mira. Longe do alvo (além de `catchup`) correm com a arma abaixada; em combate recarregam durante as pausas quando a munição está baixa, procuram cobertura sem linha de visão para recarregar, dão prioridade a criatura colada e só usam habilidades quando estão lutando. As dificuldades mudam também a mira, a memória e a chance de usar habilidades.
+- **Bots zumbis/criaturas** perseguem só os sobreviventes, param na distância de ataque, atacam sem parar e usam as habilidades especiais e a definitiva conforme a dificuldade. Quando não há ninguém para perseguir, andam pelo mapa em vez de ficar parados.
+- **Bots sobreviventes** usam as habilidades do personagem em combate e continuam atirando enquanto andam e desviam.
+- **Conquistas no Externo** agora acompanham o registro do próprio jogo no save, além da lista da emulação e da cópia do launcher: o que o jogo marca como concluído aparece no launcher, e o que é marcado no launcher vale no jogo.
+
+### Corrigido
+- Bots criaturas ficavam parados olhando para outros zumbis em vez de perseguir e atacar os sobreviventes.
+- Um bot podia ser tratado como criatura ou sobrevivente errado quando a rodada recomeçava, e ficava parado ou com comportamento trocado.
+- Conquistas ganhas jogando no modo Externo não apareciam no launcher nem no save quando o emulador não registrava.
+- Na troca de um bot por uma pessoa, a pessoa que herdava o lugar não é mais tratada como bot nem como criatura pela IA dos outros bots; a lista de jogadores da conexão é atualizada na hora em que o bot sai; e uma sala de 2 lugares não perde mais a conexão quando o amigo entra no lugar do bot. O sinal de conexão também é renovado se a contagem inicial já tinha vencido.
+- O launcher podia abrir duas janelas independentes se fosse clicado duas vezes na inicialização, e duas cópias do arquivo baixado podiam tentar instalar ao mesmo tempo.
+- Alterações feitas imediatamente antes de uma ação do painel podiam ser descartadas; cliques em fechar durante uma ação longa não respondiam; abrir uma página de leitura dentro de outra perdia o destino do botão Voltar; e o diagnóstico de falha ao abrir o jogo podia ser pulado se um diálogo estivesse aberto.
+- Criar ou remover atalhos nas opções mexia também no bloqueador de conquistas e no firewall; agora mexe só nos atalhos.
+- A remoção não desinstalava o bloqueador de conquistas e podia apagar atalhos antes de detectar que o jogo estava aberto ou que o DLL não podia ser restaurado.
+- Erros do painel/setup/save apareciam sem tradução em inglês e espanhol, e erros antigos de firewall/pastas não eram reconhecidos pelo tradutor.
+- Textos do helper de conquistas da Steam eram lidos com um índice calculado em uma cópia aparada diferente da usada no corte.
+- “Conta no máximo” não permitia voltar ao progresso guardado quando o save atual tinha sido apagado ou corrompido.
+- A conta podia ficar marcada como conquistada no painel sem estar no save do jogo ou na lista da emulação, e a sincronização simultânea podia perder conquistas ou gravar um save parcial.
+- Um visual antigo, quebrado ou de outro mod podia ser aceito só pelo marcador ou sobrescrito; o marcador era gravado antes do pak, deixando o visual parecendo instalado quando a troca falhava.
+- Um pak com contagem de entradas absurda, tamanho declarado gigante ou compressão maior que o declarado podia causar consumo excessivo de memória ou pânico; mapas de navegação com célula inválida podiam quebrar os spots dos bots; offsets do cenário podiam estourar em arquivos modificados.
+- Amenidades do launcher: perda de captura do mouse deixava um arraste preso, o clipboard podia ser usado sem bloqueio válido, e uma falha ao criar o alvo D3D deixava o alvo parcial para o quadro seguinte.
+- A tecla do painel alternava duas vezes quando ficava pressionada, e o painel ficava com escala antiga ao mudar de monitor.
+
+
+### Segurança e estabilidade
+- **Servidor e entrada de amigos:** a resposta de descoberta do servidor agora é assinada com IP, porta e dados do anúncio; a resposta de entrada também é assinada, e o endereço precisa bater com o servidor contactado. Nonces de jogadores são validados e únicos.
+- **Sessões e transporte:** quem é removido da sala perde a sessão na hora; alertas DTLS fortes só encerram conexões autenticadas; o primeiro contato DTLS é respondido sem alocar estado; limites de memória e de pacotes foram adicionados a streams, fragmentos, listas retidas, mensagens e bots.
+- **Servidor HTTP local:** páginas da web abertas no navegador não conseguem mais falar com a API local nem com o WebSocket de notificações; tipos de conteúdo de formulário também são recusados.
+- **Launcher:** uma segunda abertura não cria outra janela nem outra instalação; configurações são gravadas de forma atômica e não se perdem ao fechar durante uma alteração; a janela fecha de forma limpa durante ações longas.
+- **Instalação e remoção:** o bloqueador de conquistas é instalado de forma atômica, recria o marcador se ele sumir e restaura o DLL original mesmo sem o marcador; a remoção limpa também regras amplas do firewall, confirma a limpeza e só apaga atalhos depois de validar o jogo; o executável do jogo configurado é respeitado também ao remover e ao instalar.
+- **Firewall e ferramentas do sistema:** `netsh.exe` e `rundll32.exe` são chamados pelo diretório de sistema real, não por `PATH`/`SystemRoot`; a pasta do jogo só é aceita com `re_chunk_000.pak`.
+- **Save, conquistas e conta no máximo:** escrita atômica com temporário único e verificação antes da troca; `Unlock`/`SetCleared` não deixam o save pela metade em erro; sincronização de conquistas serializada; “Voltar ao meu progresso” funciona mesmo com o save atual apagado ou corrompido.
+- **Arquivos do jogo:** o visual só é reconhecido com o pak válido, outro mod nunca é sobrescrito, o marcador é gravado depois do pak e os arquivos embutidos não são descompactados a cada checagem; leitura de pak, navegação e offsets do cenário têm limites contra arquivos malformados.
+- **Painel no jogo:** o executável externo configurado é reconhecido, a tecla não alterna mais por auto-repeat e o DPI acompanha a mudança de monitor.
+- **Mensagens e versão:** erros de instalação, save, firewall e pastas aparecem traduzidos em PT/EN/ES; o build injeta a versão da tag para o executável e a release nunca ficarem diferentes.
+
+### Ainda não testado
+- Uma partida completa com o jogo real nesta RC4 (bots, criaturas e dois PCs pelo Radmin VPN), nem conquistas em um perfil real da Steam.
+- O fluxo completo de instalação/remoção/UAC em um Windows limpo e o jogo aberto durante atualização/remoção; os testes no Windows cobriram o launcher, o painel, o setup (atalhos, bloqueador, save), a rede e os arquivos do jogo.
+
 ## 1.0.0 RC3 (27/12/2026)
 
 ### Adicionado

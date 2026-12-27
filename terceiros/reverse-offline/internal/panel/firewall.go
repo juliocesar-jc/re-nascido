@@ -5,6 +5,10 @@ import (
 	"strconv"
 )
 
+// needsFirewallClear tells whether removing the program must ask Windows to clear its firewall rules. -1 means the
+// rules could not be read, which is treated as possibly present.
+func needsFirewallClear(named, wide int) bool { return named != 0 || wide != 0 }
+
 // firewallArgs reads "clear" (port 0) or "allow <TCP port>", trusting nothing: it runs as administrator.
 func firewallArgs(args []string) (tcp int, err error) {
 	bad := errors.New("bad firewall arguments")

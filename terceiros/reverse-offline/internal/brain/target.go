@@ -9,27 +9,40 @@ import (
 // Who a bot goes after. Everyone in the match is fair game, people and bots alike: the closest one it can see, with
 // some loyalty to the one it is already fighting and some reluctance to join a crowd.
 
+// Kind is what a body is in the match: a survivor or a creature (bioweapon).
+type Kind uint8
+
+const (
+	Survivor Kind = iota
+	Creature
+)
+
 // Body is someone else in the match, as the tracker sees them.
 type Body struct {
 	Host
 	Slot int
 	Name string // changes with each new life
 	Bot  bool
+	Kind Kind
 }
 
 const (
-	graceTime    = 5.0  // s a player who just came back is left alone
-	respawnJump  = 15.0 // m in one look: nobody runs that fast
-	keepBonus    = 8.0  // m the current target counts as closer
-	seenBonus    = 14.0 // m closer when in sight
-	crowdCost    = 7.0  // m further for each other bot on them
-	floorCost    = 8.0  // m further on another floor
-	threatRange  = 40.0
-	choiceLo     = 1.0 // s between two choices
-	choiceHi     = 2.0
-	noTarget     = -1
-	eyeHeight    = 1.4
-	otherFloorDY = 2.5
+	graceTime            = 5.0  // s a player who just came back is left alone
+	respawnJump          = 15.0 // m in one look: nobody runs that fast
+	keepBonus            = 8.0  // m the current target counts as closer
+	seenBonus            = 14.0 // m closer when in sight
+	crowdCost            = 7.0  // m further for each other bot on them
+	creatureCloseRange   = 6.0  // m: a creature this close is in the survivor's face
+	creatureCloseBonus   = 25.0 // m closer for a survivor: deal with the creature first
+	floorCost            = 8.0  // m further on another floor
+	threatRange          = 40.0
+	aimConeCloseDistance = 15.0
+	aimConeFarDeg        = 3.0
+	choiceLo             = 1.0 // s between two choices
+	choiceHi             = 2.0
+	noTarget             = -1
+	eyeHeight            = 1.4
+	otherFloorDY         = 2.5
 )
 
 type sighting struct {
@@ -61,7 +74,7 @@ func (b *Brain) Choose(now float64, me nav.Vec, bodies []Body) (Body, bool) {
 			at = i
 		}
 	}
-	if at >= 0 && now < b.nextChoice {
+	if at >= 0 && now < b.nextChoice && (!b.Melee || bodies[at].Kind == Survivor) {
 		return bodies[at], true
 	}
 	b.nextChoice = now + uniform(choiceLo, choiceHi)
@@ -77,9 +90,16 @@ func (b *Brain) Choose(now float64, me nav.Vec, bodies []Body) (Body, bool) {
 		}
 	}
 	teamMu.Unlock()
-	best, cost := 0, math.Inf(1)
+	best, cost := -1, math.Inf(1)
 	for i, x := range bodies {
-		c := dist2(me[0], me[2], x.X, x.Z) + crowdCost*float64(crowd[x.Slot])
+		if b.Melee && x.Kind != Survivor {
+			continue // a creature only hunts survivors; chasing other creatures is pointless
+		}
+		d := dist2(me[0], me[2], x.X, x.Z)
+		c := d + crowdCost*float64(crowd[x.Slot])
+		if !b.Melee && x.Kind == Creature && d <= creatureCloseRange {
+			c -= creatureCloseBonus // a creature in the face beats a distant survivor
+		}
 		if math.Abs(x.Y-me[1]) > otherFloorDY {
 			c += floorCost
 		}
@@ -94,6 +114,10 @@ func (b *Brain) Choose(now float64, me nav.Vec, bodies []Body) (Body, bool) {
 		if c < cost {
 			best, cost = i, c
 		}
+	}
+	if best < 0 {
+		b.retarget(noTarget)
+		return Body{}, false
 	}
 	b.retarget(bodies[best].Slot)
 	return bodies[best], true
@@ -111,14 +135,24 @@ func (b *Brain) retarget(slot int) {
 	b.hostPrev, b.hostVel, b.lastHost, b.trailCut = nil, nav.Vec{}, nil, true
 	b.seenSince, b.lostAt, b.losT, b.LOS = nil, 0, -1, false
 	b.burstLeft, b.wasFiring, b.aimPt = 0, false, nil
+	b.sawAt, b.lastSeen, b.strafeTill, b.strafeOK, b.nextStrafe = 0, nav.Vec{}, 0, false, 0
 	b.graceUntil = b.seen[slot].safe
 }
 
-// aimedAt tells whether the target, or any person, points a gun this way.
+// aimedAt tells whether the target, or any person, points a gun this way. The aim cone is full up to 15 m and tapers
+// linearly to 3 degrees at 40 m, so a distant glance does not cancel a burst or trigger a roll.
 func (b *Brain) aimedAt(target Host) bool {
 	at := func(h Host) bool {
 		dx, dz := b.pos[0]-h.X, b.pos[2]-h.Z
-		return h.HasYaw && math.Hypot(dx, dz) < threatRange && math.Abs(wrap(yawTo(dx, dz)-h.Yaw)) < b.c.AimConeDeg*math.Pi/180
+		d := math.Hypot(dx, dz)
+		if !h.HasYaw || d >= threatRange {
+			return false
+		}
+		cone := b.c.AimConeDeg
+		if d > aimConeCloseDistance {
+			cone += (aimConeFarDeg - cone) * (d - aimConeCloseDistance) / (threatRange - aimConeCloseDistance)
+		}
+		return math.Abs(wrap(yawTo(dx, dz)-h.Yaw)) < cone*math.Pi/180
 	}
 	if at(target) {
 		return true

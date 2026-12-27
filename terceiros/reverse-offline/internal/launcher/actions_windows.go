@@ -146,11 +146,17 @@ func (u *ui) test() {
 	})
 }
 
-// explain runs the test by itself when the game did not open or closed at once, and shows only what is wrong.
+// explain queues a test for when the game did not open or closed at once, and shows only what is wrong.
 func (u *ui) explain() {
-	if u.box != nil || u.busy || u.edit != "" || u.leave > 0 {
+	u.explainPending = true
+	u.tryExplain()
+}
+
+func (u *ui) tryExplain() {
+	if !u.explainPending || u.box != nil || u.busy || u.edit != "" || u.leave > 0 {
 		return
 	}
+	u.explainPending = false
 	what, hint := "st_not_opened", "dt_failed_steam"
 	if u.st.Launching == "closed" {
 		what = "st_closed"
@@ -188,7 +194,20 @@ func (u *ui) log() {
 
 // read shows a page that is only text.
 func (u *ui) read(head string, lines []readLine) {
-	u.goTo(func() { u.back, u.page, u.head, u.lines, u.scroll = u.page, "read", head, lines, 0 })
+	from := u.page
+	if from == "read" { // a newer read replaces the page; keep the original Back target
+		from = u.back
+	}
+	u.goTo(func() { u.back, u.page, u.head, u.lines, u.scroll = from, "read", head, lines, 0 })
+}
+
+// about shows what the project is, as the README tells it.
+func (u *ui) about() {
+	var lines []readLine
+	for _, k := range []string{"about_what", "about_play", "about_origin", "about_legal", "about_link"} {
+		lines = append(lines, readLine{text: u.tr(k)})
+	}
+	u.read(u.tr("about_head"), lines)
 }
 
 func (u *ui) maxAccount(on bool) {
@@ -214,11 +233,11 @@ func (u *ui) long(r map[string]any) {
 }
 
 func (u *ui) shortcut(on bool) {
-	act, body, done := "setup", map[string]any{"block": false}, "shortcut_created"
+	done := "shortcut_created"
 	if !on {
-		act, body, done = "uninstall", nil, "shortcut_removed"
+		done = "shortcut_removed"
 	}
-	u.do(act, body, "", func(r map[string]any) {
+	u.do("shortcuts", map[string]any{"on": on}, "", func(r map[string]any) {
 		if u.answer(r) {
 			u.note(u.tr(done))
 		}
@@ -240,11 +259,11 @@ func (u *ui) clearFirewall() {
 }
 
 func (u *ui) steamInstall() {
-	exec.Command("rundll32", "url.dll,FileProtocolHandler", "steam://install/1236300").Start()
+	exec.Command(systemExe("rundll32.exe"), "url.dll,FileProtocolHandler", "steam://install/1236300").Start()
 }
 
 // update leaves as soon as the new version is open: it waits for this one to close.
-func (u *ui) update() { u.do("update", nil, u.tr("updating"), u.done) }
+func (u *ui) update() { u.flushSave(); u.do("update", nil, u.tr("updating"), u.done) }
 
 func (u *ui) done(r map[string]any) {
 	if u.answer(r) {
@@ -265,6 +284,6 @@ func (u *ui) checkUpdate() {
 	})
 }
 
-func (u *ui) remove() { u.do("remove", nil, u.tr("fw_wait"), u.done) }
+func (u *ui) remove() { u.flushSave(); u.do("remove", nil, u.tr("fw_wait"), u.done) }
 
 func (u *ui) look(on bool) { u.do("visual", map[string]any{"on": on}, u.tr("preparing"), nil) }

@@ -76,42 +76,43 @@ var (
 )
 
 const (
-	wmSize        = 0x0005
-	wmPaint       = 0x000F
-	wmClose       = 0x0010
-	wmErase       = 0x0014
-	wmMinMax      = 0x0024
-	wmSetCursor   = 0x0020
-	wmNcCalc      = 0x0083
-	wmNcHit       = 0x0084
-	wmKeyDown     = 0x0100
-	wmChar        = 0x0102
-	wmSysKeyDown  = 0x0104
-	wmTimer       = 0x0113
-	wmMouseMove   = 0x0200
-	wmLeftDown    = 0x0201
-	wmLeftUp      = 0x0202
-	wmLeftDouble  = 0x0203
-	wmRightUp     = 0x0205
-	wmWheel       = 0x020A
-	wmMouseLeave  = 0x02A3
-	wmEnterMove   = 0x0231
-	wmExitMove    = 0x0232
-	wmDpi         = 0x02E0
-	wmSetIcon     = 0x0080
-	wmWake        = 0x8001
-	wmFront       = 0x8002
-	wmLeave       = 0x8003
-	styleWindow   = 0x00CF0000 // title, borders, minimize, maximize
-	popupStyle    = 0x80000000
-	visible       = 0x10000000
-	swMinimize    = 6
-	swRestore     = 9
-	swMaximize    = 3
-	posNoZ        = 0x4
-	posFrame      = 0x20
-	posNoMoveSize = 0x3
-	captionHeight = 34.0
+	wmSize           = 0x0005
+	wmPaint          = 0x000F
+	wmClose          = 0x0010
+	wmErase          = 0x0014
+	wmMinMax         = 0x0024
+	wmSetCursor      = 0x0020
+	wmNcCalc         = 0x0083
+	wmNcHit          = 0x0084
+	wmKeyDown        = 0x0100
+	wmChar           = 0x0102
+	wmSysKeyDown     = 0x0104
+	wmTimer          = 0x0113
+	wmMouseMove      = 0x0200
+	wmLeftDown       = 0x0201
+	wmLeftUp         = 0x0202
+	wmLeftDouble     = 0x0203
+	wmRightUp        = 0x0205
+	wmWheel          = 0x020A
+	wmMouseLeave     = 0x02A3
+	wmCaptureChanged = 0x0215
+	wmEnterMove      = 0x0231
+	wmExitMove       = 0x0232
+	wmDpi            = 0x02E0
+	wmSetIcon        = 0x0080
+	wmWake           = 0x8001
+	wmFront          = 0x8002
+	wmLeave          = 0x8003
+	styleWindow      = 0x00CF0000 // title, borders, minimize, maximize
+	popupStyle       = 0x80000000
+	visible          = 0x10000000
+	swMinimize       = 6
+	swRestore        = 9
+	swMaximize       = 3
+	posNoZ           = 0x4
+	posFrame         = 0x20
+	posNoMoveSize    = 0x3
+	captionHeight    = 34.0
 )
 
 type rect struct{ L, T, R, B int32 }
@@ -598,6 +599,10 @@ func (w *window) copyText(s string) bool {
 		return false
 	}
 	p, _, _ := pLock.Call(mem)
+	if p == 0 {
+		pFreeMem.Call(mem)
+		return false
+	}
 	pMove.Call(p, uintptr(unsafe.Pointer(&u[0])), n)
 	pUnlock.Call(mem)
 	pEmptyClip.Call()
@@ -620,10 +625,13 @@ func (w *window) pasted() string {
 	n, _, _ := pMemSize.Call(mem)
 	n = min(n/2, 4096)
 	p, _, _ := pLock.Call(mem)
-	if p == 0 || n == 0 {
+	if p == 0 {
 		return ""
 	}
 	defer pUnlock.Call(mem)
+	if n == 0 {
+		return ""
+	}
 	u := make([]uint16, n)
 	pMove.Call(uintptr(unsafe.Pointer(&u[0])), p, n*2)
 	return syscall.UTF16ToString(u)

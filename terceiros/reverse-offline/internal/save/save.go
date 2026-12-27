@@ -15,6 +15,8 @@ import (
 	"math/bits"
 	"os"
 	"path/filepath"
+	"runtime"
+	"time"
 )
 
 const (
@@ -145,32 +147,55 @@ func Read(path string, account uint32) (*Save, []byte, error) {
 	return s, f, err
 }
 
-// Write replaces path in one step, so a crash leaves the old or the new file, never half of one.
+// Write replaces path in one step, so a crash leaves the old or the new file, never half of one. Concurrent
+// writers get separate temporary files, so they cannot overwrite each other's half-written file.
 func Write(path string, b []byte) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	tmp := path + ".novo"
-	f, err := os.Create(tmp)
+	f, err := os.CreateTemp(dir, "."+filepath.Base(path)+".novo-*")
 	if err != nil {
 		return err
 	}
-	_, err = f.Write(b)
-	if err == nil {
-		err = f.Sync()
-	}
-	if e := f.Close(); err == nil {
-		err = e
-	}
-	if err == nil {
-		err = os.Rename(tmp, path)
-	}
-	if err != nil {
+	tmp := f.Name()
+	fail := func(err error) error {
+		f.Close()
 		os.Remove(tmp)
 		return err
 	}
-	if got, err := os.ReadFile(path); err != nil || !bytes.Equal(got, b) {
+	if _, err = f.Write(b); err != nil {
+		return fail(err)
+	}
+	if err = f.Sync(); err != nil {
+		return fail(err)
+	}
+	if err = f.Close(); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	if got, err := os.ReadFile(tmp); err != nil || !bytes.Equal(got, b) {
+		os.Remove(tmp)
 		return fmt.Errorf("o arquivo gravado não confere: %s", path)
 	}
+	if err = replaceFile(tmp, path); err != nil {
+		os.Remove(tmp)
+		return err
+	}
 	return nil
+}
+
+// replaceFile swaps the finished temporary file into place. On Windows a reader (antivirus, the game, another
+// process reading the progress) can briefly block the rename with a sharing violation; retry for a moment instead
+// of reporting a write failure after the file was already complete.
+func replaceFile(tmp, path string) error {
+	err := os.Rename(tmp, path)
+	if runtime.GOOS != "windows" {
+		return err
+	}
+	for i := 0; err != nil && i < 100; i++ {
+		time.Sleep(5 * time.Millisecond)
+		err = os.Rename(tmp, path)
+	}
+	return err
 }

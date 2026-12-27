@@ -99,7 +99,9 @@ const (
 	noticeTimer  = 1
 	whKeyboardLL = 13 // WH_KEYBOARD_LL
 	wmKeyDownLL  = 0x0100
+	wmKeyUpLL    = 0x0101
 	wmSysKeyDown = 0x0104
+	wmSysKeyUp   = 0x0105
 
 	panelWidth  = 440
 	noticeWidth = 420
@@ -198,6 +200,7 @@ type Overlay struct {
 	key     string  // key registered now, "" = none
 	hook    uintptr // low-level keyboard hook handle
 	keyVK   uintptr // virtual key code being watched
+	keyHeld bool    // the watched key is down; ignore auto-repeat until it comes up
 	pick    Match
 	synced  Match
 	sel     int
@@ -348,26 +351,35 @@ var keyboardHook = sync.OnceValue(func() uintptr {
 // key presses before the game's DirectInput can swallow them.
 func llKeyboardProc(code int32, wParam, lParam uintptr) uintptr {
 	o := current
-	if code >= 0 && o != nil && o.keyVK != 0 && (wParam == wmKeyDownLL || wParam == wmSysKeyDown) {
+	if code >= 0 && o != nil && o.keyVK != 0 {
 		// lParam points to KBDLLHOOKSTRUCT; read vkCode (first DWORD) via RtlMoveMemory
 		var vk uint32
 		pMoveMemory.Call(uintptr(unsafe.Pointer(&vk)), lParam, 4)
-		if uintptr(vk) == o.keyVK {
-			fg, _, _ := pGetForeground.Call()
-			gameWnd := findGameWindow()
-			if fg == gameWnd || (o.shown && fg == o.main) {
-				pPostMessage.Call(o.main, wmHotKey, 0, 0)
-				return 1
-			}
-		} else if vk == vkV && !o.shown && held(vkControl) && !o.typing.Load() {
-			if fg, _, _ := pGetForeground.Call(); fg != 0 && fg == findGameWindow() {
-				pPostMessage.Call(o.main, wmPassword, 0, 0) // the game gets the key too: it does nothing with it in its menus
-			}
-		} else if o.shown && panelKey(vk) {
-			// Windows may refuse to give us the keyboard while the game is loading: take these keys from here
-			if fg, _, _ := pGetForeground.Call(); fg != o.main && fg == findGameWindow() {
-				pPostMessage.Call(o.main, wmKeyDown, uintptr(vk), 0)
-				return 1
+		if uintptr(vk) == o.keyVK && (wParam == wmKeyUpLL || wParam == wmSysKeyUp) {
+			o.keyHeld = false
+		} else if wParam == wmKeyDownLL || wParam == wmSysKeyDown {
+			if uintptr(vk) == o.keyVK {
+				if !o.keyHeld {
+					o.keyHeld = true
+					fg, _, _ := pGetForeground.Call()
+					gameWnd := findGameWindow()
+					if fg == gameWnd || (o.shown && fg == o.main) {
+						pPostMessage.Call(o.main, wmHotKey, 0, 0)
+						return 1
+					}
+				} else {
+					return 1 // swallow auto-repeat while held
+				}
+			} else if vk == vkV && !o.shown && held(vkControl) && !o.typing.Load() {
+				if fg, _, _ := pGetForeground.Call(); fg != 0 && fg == findGameWindow() {
+					pPostMessage.Call(o.main, wmPassword, 0, 0) // the game gets the key too: it does nothing with it in its menus
+				}
+			} else if o.shown && panelKey(vk) {
+				// Windows may refuse to give us the keyboard while the game is loading: take these keys from here
+				if fg, _, _ := pGetForeground.Call(); fg != o.main && fg == findGameWindow() {
+					pPostMessage.Call(o.main, wmKeyDown, uintptr(vk), 0)
+					return 1
+				}
 			}
 		}
 	}
@@ -520,6 +532,7 @@ func (o *Overlay) refresh() {
 				o.hook = 0
 			}
 			o.keyVK = 0
+			o.keyHeld = false
 			o.key = ""
 		}
 		if want == "" {
@@ -631,8 +644,25 @@ func findGameWindow() uintptr {
 	return gameWindow.found
 }
 
+var gameExeName atomic.Value // string, from SetGameExe
+
+// SetGameExe tells the overlay the configured external game executable name.
+func SetGameExe(name string) {
+	name = strings.TrimSpace(name)
+	if i := strings.LastIndexAny(name, `/\`); i >= 0 {
+		name = name[i+1:]
+	}
+	gameExeName.Store(name)
+}
+
+func configuredGameExe() string {
+	s, _ := gameExeName.Load().(string)
+	return s
+}
+
 func gamePIDs() map[uint32]bool {
 	r := map[uint32]bool{}
+	configured := configuredGameExe()
 	snap, err := syscall.CreateToolhelp32Snapshot(0x00000002, 0)
 	if err != nil {
 		return r
@@ -642,7 +672,7 @@ func gamePIDs() map[uint32]bool {
 	e.Size = uint32(unsafe.Sizeof(e))
 	for err = syscall.Process32First(snap, &e); err == nil; err = syscall.Process32Next(snap, &e) {
 		name := syscall.UTF16ToString(e.ExeFile[:])
-		if strings.EqualFold(name, "ReNascido.exe") || strings.EqualFold(name, "Reverse.exe") {
+		if isGameExe(name, configured) {
 			r[e.ProcessID] = true
 		}
 	}
@@ -706,13 +736,16 @@ func (o *Overlay) hide(back bool) {
 // redraw recomputes the rows and the height, and paints again.
 func (o *Overlay) redraw() {
 	s, _, _ := o.state()
-	h := o.layout(s)
 	// Use game window's monitor if possible, otherwise fall back to overlay's own monitor
 	target := o.prev
 	if target == 0 {
 		target = o.main
 	}
 	at := o.screen(target)
+	// Move first onto that monitor, so the scale is the one this monitor uses, before laying out.
+	pSetWindowPos.Call(o.main, topmostPos, uintptr(at.L), uintptr(at.T), 10, 10, posNoAct)
+	o.scale = o.dpi(o.main)
+	h := o.layout(s)
 	w := o.px(panelWidth)
 	x, y := at.R-w-o.px(48), at.T+(at.B-at.T-h)/2
 	pSetWindowPos.Call(o.main, topmostPos, uintptr(x), uintptr(y), uintptr(w), uintptr(h), posNoAct)

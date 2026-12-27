@@ -21,6 +21,12 @@ func (p *Panel) wonOutside(dir string) achievements.Local {
 
 // describe lets the emulator of a chosen folder keep what is won in a match.
 func (p *Panel) describe() {
+	p.files.Lock()
+	defer p.files.Unlock()
+	p.describeLocked()
+}
+
+func (p *Panel) describeLocked() {
 	src := p.source()
 	if dir, err := src.Dir(); err == nil && src.External {
 		if settings, _ := setup.Emulator(dir); settings != "" {
@@ -28,13 +34,15 @@ func (p *Panel) describe() {
 			setup.QuietEmulator(settings)
 		}
 		if !tracker.GameRunning() {
-			p.restoreWon(dir)
+			_ = p.syncWonLocked(dir)
 		}
 	}
 }
 
 // achievements changes the ones in want, if any, and returns them all.
 func (p *Panel) achievements(want map[string]bool) ([]achievements.State, error) {
+	p.files.Lock()
+	defer p.files.Unlock()
 	src := p.source()
 	dir, err := src.Dir()
 	if err != nil {
@@ -52,7 +60,7 @@ func (p *Panel) achievements(want map[string]bool) ([]achievements.State, error)
 	}
 	won := p.wonOutside(dir)
 	if len(want) > 0 {
-		p.describe()
+		p.describeLocked()
 		now := time.Now()
 		if err := won.Set(want, now); err != nil {
 			return nil, err
@@ -60,10 +68,13 @@ func (p *Panel) achievements(want map[string]bool) ([]achievements.State, error)
 		if err := p.wonKept().Set(want, now); err != nil { // or what was locked here would come back
 			return nil, err
 		}
-	} else if !tracker.GameRunning() {
-		p.restoreWon(dir)
+		if err := p.setGameWon(want); err != nil { // the game's own record follows the launcher
+			return nil, err
+		}
+	} else {
+		_ = p.syncWonLocked(dir)
 	}
-	return won.List()
+	return p.mergedWon(dir)
 }
 
 // giveLevel10 gives the achievement for level 10 of the battle pass. The game only does it when the level goes up in a

@@ -22,6 +22,12 @@ func shelf(broken bool) *Save {
 	text := &member{name: 8, kind: tText, size: 2, n: 3, raw: []byte("a\x00b\x00\x00\x00zz")}
 	mine := &object{class: oneCostume, fields: []*member{number("Character", 1), num("UnlockedCostume", 1)}}
 	pose := &object{class: onePose, fields: []*member{number("CharacterType", 1), number("MotionSet", 3)}}
+	coin := func(tag, lv uint32) *object {
+		return &object{class: abilityPackClass, fields: []*member{numberEnum("abilityTag", tag), numberEnum("abilityID", 0), numberInt32("currentLV", int32(lv))}}
+	}
+	equip := &object{class: characterEquipClass, fields: []*member{number("characterType", 1),
+		objs("equippedAbilities", coin(1, 1)), objs("equippedAbilities2"), objs("equippedAbilities3")}}
+	coins := &object{class: abilityDataClass, fields: []*member{objs("allCharacterEquipAbilities", equip), objs("unlockabilities", coin(2, 1))}}
 	root := &object{class: 1, fields: []*member{yes, text, objs("list",
 		&object{class: costumeSave, fields: []*member{objs("CheckedCostumeDataList", mine), objs("CheckedWeaponCostumeDataList")}},
 		&object{class: charmSave, fields: []*member{num("UnlockGunBuddies", 0xfffe)}},
@@ -29,6 +35,7 @@ func shelf(broken bool) *Save {
 		&object{class: paperSave, fields: []*member{num("UnlockWallpapers", 0)}},
 		&object{class: poseSave, fields: []*member{objs("UnlockedMotion", pose)}},
 		&object{class: 0x8b7fb2da, fields: []*member{long("accumulatedCP", disguise(9))}},
+		coins,
 	)}}
 	if broken {
 		root.fields[2].child = root.fields[2].child[1:]
@@ -42,6 +49,7 @@ func shelf(broken bool) *Save {
 func TestUnlock(t *testing.T) {
 	s := shelf(false)
 	want := len(charms) + len(wallpapers) - 1 // one costume or one pose was there, see below
+	want += len(abilityTable) + 1             // all RE Coins: one more than the catalog (an equipped one and the rest unlocked), two raised
 	for _, c := range posesFor {
 		want += len(posesOf(c))
 	}
@@ -63,6 +71,17 @@ func TestUnlock(t *testing.T) {
 			t.Error("the costume that was there is gone, or the new one is missing")
 		}
 	})
+	allCoins := 0
+	each(all, abilityPackClass, func(o *object) {
+		allCoins++
+		tag, _ := abilityValue(o.get("abilityTag"))
+		if lv, _ := o.get("currentLV").int32Value(); int(lv) != abilityMaxByTag[tag] {
+			t.Errorf("RE Coin %d left at level %d", tag, lv)
+		}
+	})
+	if allCoins != len(abilityTable)+1 { // one equipped, the rest in the unlocked list (one of those was already there)
+		t.Error("RE Coins:", allCoins)
+	}
 	s = shelf(true)
 	before := bytes.Clone(s.body)
 	if s.Unlock() != -1 || !bytes.Equal(before, s.body) {
@@ -71,6 +90,24 @@ func TestUnlock(t *testing.T) {
 	s.body = s.body[:len(s.body)-4]
 	if s.Unlock() != -1 {
 		t.Error("accepted a cut save")
+	}
+}
+
+// The catalog must list every RE Coin once, with the level range the game uses (1..3). It comes from the game's
+// AbilitiesTable asset, which has 226 entries (tags 1..234 minus eight unused enum values).
+func TestAbilityCatalog(t *testing.T) {
+	if len(abilityTable) != 226 {
+		t.Fatalf("RE Coin catalog has %d entries, want 226", len(abilityTable))
+	}
+	seen := map[uint32]bool{}
+	for _, a := range abilityTable {
+		if a.tag == 0 || a.tag > 234 || a.max < 1 || a.max > 3 {
+			t.Fatalf("invalid RE Coin entry: %+v", a)
+		}
+		if seen[a.tag] {
+			t.Fatalf("duplicate RE Coin tag %d", a.tag)
+		}
+		seen[a.tag] = true
 	}
 }
 

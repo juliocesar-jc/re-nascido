@@ -225,6 +225,10 @@ func (u *ui) fineRows() (r []row) {
 		{"fino_near", b.Near, 2, 25, 1, unit(0, " m"), set(&b.Near)},
 		{"fino_far", b.Far, 4, 35, 1, unit(0, " m"), set(&b.Far)},
 		{"fino_roll", b.Roll, 0, 1, .05, pct, set(&b.Roll)},
+		{"fino_track", b.AimTrack, 1, 40, 1, unit(0, ""), set(&b.AimTrack)},
+		{"fino_lead", b.Lead, 0, .5, .05, unit(2, " s"), set(&b.Lead)},
+		{"fino_memory", b.Memory, 0, 8, .5, unit(1, " s"), set(&b.Memory)},
+		{"fino_skill", b.SkillChance, 0, 1, .05, pct, set(&b.SkillChance)},
 	} {
 		steps := int(math.Round((f.hi - f.lo) / f.step))
 		at := max(0, min(steps, int(math.Round((f.v-f.lo)/f.step))))
@@ -313,7 +317,8 @@ func (u *ui) systemRows() []row {
 	return append(r, row{label: u.tr("h_program")},
 		row{kind: kButton, id: "update", label: u.tr("btn_check_update"), desc: u.tr("ds_check_update"), text: u.st.Version, act: u.checkUpdate},
 		row{kind: kButton, id: "advanced", label: u.tr("h_advanced"), desc: u.tr("ds_advanced"), act: func() { u.firewall(); u.enter("advanced", "") }},
-		row{kind: kButton, id: "about", label: u.tr("h_about"), desc: u.tr("footer"), pic: art.Heroes, act: func() { u.read("RE:NASCIDO", []readLine{{text: u.tr("footer")}}) }},
+		row{kind: kButton, id: "bug", label: u.tr("btn_report_bug"), desc: u.tr("ds_report_bug"), pic: art.Hall, act: func() { openSite(issuesSite) }},
+		row{kind: kButton, id: "about", label: u.tr("h_about"), desc: u.tr("ds_about"), pic: art.Heroes, act: u.about},
 		row{kind: kButton, id: "remove", label: u.tr("btn_remove"), desc: u.tr("ds_remove"), act: func() { u.ask(u.tr("confirm_remove"), u.remove) }})
 }
 
