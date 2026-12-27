@@ -129,6 +129,7 @@ func createShortcuts(exe, icon string) ([]string, error) {
 		if err := writeShortcut(s.file, exe, icon); err != nil {
 			return made, fmt.Errorf("%s: %v", s.label, err)
 		}
+		os.Rename(s.file, s.file) // Windows kept the capitals of the older shortcut, "RE-Nascido"
 		made = append(made, s.label)
 	}
 	return made, nil
@@ -152,7 +153,7 @@ func writeShortcut(file, exe, icon string) error {
 	for _, v := range []struct {
 		n    int
 		text string
-	}{{setPath, exe}, {setFolder, filepath.Dir(exe)}, {setDescription, "RE:Nascido"}, {setIcon, icon}} {
+	}{{setPath, exe}, {setFolder, filepath.Dir(exe)}, {setDescription, "RE:NASCIDO"}, {setIcon, icon}} {
 		t, err := syscall.UTF16PtrFromString(v.text)
 		if err != nil {
 			return err
@@ -173,11 +174,11 @@ func writeShortcut(file, exe, icon string) error {
 	return disk.Try(save, uintptr(unsafe.Pointer(t)), 1)
 }
 
-// LaunchGame starts Re:Verse through Steam, pointed at the server on this PC.
-func LaunchGame(port int) error {
+// launchSteam starts Re:Verse through Steam, pointed at a server.
+func launchSteam(server string) error {
 	steam := steamDir()
 	if steam == "" {
 		return errors.New("a Steam não foi encontrada neste PC")
 	}
-	return exec.Command(filepath.Join(steam, "steam.exe"), "-applaunch", AppID, ServerArg(port)).Start()
+	return exec.Command(filepath.Join(steam, "steam.exe"), "-applaunch", AppID, server).Start()
 }

@@ -26,7 +26,7 @@ func TestWriteShortcut(t *testing.T) {
 		t.Fatal(err)
 	}
 	var name []byte
-	for _, c := range utf16.Encode([]rune("RE:Nascido")) {
+	for _, c := range utf16.Encode([]rune("RE:NASCIDO")) {
 		name = append(name, byte(c), byte(c>>8))
 	}
 	if !bytes.Contains(b, name) || !bytes.Contains(b, []byte(filepath.Base(exe))) {

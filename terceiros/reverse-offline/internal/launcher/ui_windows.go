@@ -8,6 +8,7 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"reverse-offline/internal/art"
@@ -24,8 +25,6 @@ const (
 	keyNext
 	keyExtra
 	keyCopy
-	keyPartPrev
-	keyPartNext
 )
 
 const (
@@ -50,6 +49,8 @@ type dialog struct {
 	sel     int
 	since   float64
 	waiting bool // no buttons: something is being done
+	dots    bool // waits for someone, with a way to give up
+	id      string
 }
 
 type readLine struct{ mark, name, text string }
@@ -81,14 +82,13 @@ type ui struct {
 	pointer int
 	under   bool // drawing below a dialog: nothing there answers to the mouse
 
-	page   string // "" = the title, "options", "guest", "read"
-	menu   string // of the title: "main" or "play"
+	page   string // "" = the title, "options", "read" or one of pageTitles
 	sel    map[string]int
 	menuAt float64 // when the menu changed
 	selAt  float64 // when another item was chosen
 	tab    int
 	tabAt  float64
-	part   int // the second row of tabs
+	behind string // the page Options was opened from
 	scroll float64
 	reveal bool // scroll to the chosen row
 	box    *dialog
@@ -102,17 +102,21 @@ type ui struct {
 	after  func()
 	pageAt float64
 
-	edit   string // the row being written in
-	buf    []rune
-	hostIP string
+	edit    string // the row being written in
+	buf     []rune
+	hostIP  string
+	askAt   int         // of the two answers to a request
+	visual  bool        // put our menu in the game, on the first page
+	looking atomic.Bool // the page with the servers is open
+	offered bool        // the new version was already offered
 
 	fw struct{ Rules, Wide int }
 
-	scene, old string
-	sceneAt    float64
-	scenes     map[string]*picture
-	asked      map[string]bool
-	sceneDir   string
+	scene    string
+	sceneAt  float64
+	scenes   map[string]*picture
+	asked    map[string]bool
+	sceneDir string
 
 	logo, stroke, scratchV, scratchH, strip *picture
 	side, foot, glow, focus, section, grain *picture
@@ -122,7 +126,7 @@ type ui struct {
 }
 
 func newUI(h Host, w *window) *ui {
-	u := &ui{h: h, w: w, c: w.c, inbox: make(chan func(), 64), start: time.Now(), menu: "main", sel: map[string]int{},
+	u := &ui{h: h, w: w, c: w.c, inbox: make(chan func(), 64), start: time.Now(), visual: true, sel: map[string]int{},
 		scenes: map[string]*picture{}, asked: map[string]bool{}, scene: art.Heroes, mx: -1, my: -1, lang: systemLanguage(), pageAt: .15}
 	u.serif, u.worn = u.c.family(menuFont, "Cambria"), u.c.family(wornFont, "Cambria")
 	u.tech, u.sans = u.c.family(titleFont, "Bahnschrift"), u.c.family(bodyFont, "Segoe UI")
@@ -156,19 +160,28 @@ func (u *ui) post(f func()) {
 func (u *ui) watch() {
 	for {
 		var st status
-		if decode(u.h.Do("status", nil), &st) == nil {
-			u.post(func() { u.take(st) })
+		if decode(u.h.Do("status", map[string]any{"looking": u.looking.Load()}), &st) == nil {
+			u.post(func() { u.steady(func() { u.take(st) }) })
 		}
 		time.Sleep(time.Second)
 	}
 }
 
 func (u *ui) take(st status) {
+	was, launching := u.st.Joined, u.st.Launching
 	u.st = st
 	if u.saveAt == 0 && !u.saving && u.edit == "" {
 		u.set = st.Settings
 	}
+	if !u.known && !st.Prepared {
+		u.page, u.pageAt, u.tabAt = "setup", u.t, u.t
+	}
 	u.known = true
+	u.follow(was)
+	u.offer()
+	if st.Launching != launching && (st.Launching == "failed" || st.Launching == "closed") {
+		u.explain()
+	}
 	if u.set.Lang != "" {
 		u.lang = u.set.Lang
 	}
@@ -190,6 +203,7 @@ func (u *ui) tick() {
 			more = false
 		}
 	}
+	u.looking.Store(u.page == "join")
 	if u.saveAt > 0 && u.t > u.saveAt && !u.busy && !u.saving {
 		u.save()
 	}
@@ -235,7 +249,7 @@ func (u *ui) do(action string, body map[string]any, wait string, then func(map[s
 		u.post(func() {
 			u.busy, u.box = false, nil
 			if fresh {
-				u.take(st)
+				u.steady(func() { u.take(st) })
 			}
 			if then != nil {
 				then(r)
@@ -302,7 +316,9 @@ func (u *ui) askQuit() {
 	}
 	switch {
 	case u.busy:
-	case u.st.Server:
+	case u.st.Online && anyoneHere(u.st.Guests):
+		u.ask(u.tr("confirm_quit_friends"), leave)
+	case u.st.Server && u.st.Game:
 		u.ask(u.tr("confirm_quit"), leave)
 	default:
 		leave()
@@ -318,7 +334,7 @@ func (u *ui) keyDown(vk int, ctrl bool) {
 		return
 	}
 	k := map[int]int{0x26: keyUp, 0x28: keyDown, 0x25: keyLeft, 0x27: keyRight, 0x0D: keyOK, 0x20: keyOK, 0x1B: keyBack, 0x08: keyBack,
-		'Q': keyPrev, 0x21: keyPrev, 'E': keyNext, 0x22: keyNext, 'W': keyUp, 'S': keyDown, 'A': keyLeft, 'D': keyRight, 'R': keyExtra, 'C': keyCopy, '1': keyPartPrev, '3': keyPartNext}[vk]
+		'Q': keyPrev, 0x21: keyPrev, 'E': keyNext, 0x22: keyNext, 'W': keyUp, 'S': keyDown, 'A': keyLeft, 'D': keyRight, 'R': keyExtra, 'C': keyCopy}[vk]
 	if k != 0 {
 		u.key(k)
 	}
@@ -547,12 +563,6 @@ func (u *ui) want(name string) *picture {
 	return u.scenes[name]
 }
 
-func (u *ui) setScene(name string) {
-	if name != u.scene {
-		u.old, u.scene, u.sceneAt = u.scene, name, u.t
-	}
-}
-
 // drawScene covers the window with a picture that drifts, as if the camera were breathing.
 func (u *ui) drawScene(name string, alpha float64) {
 	p, c := u.want(name), u.c
@@ -583,9 +593,6 @@ func (u *ui) drawScene(name string, alpha float64) {
 func (u *ui) drawBackdrop() {
 	c := u.c
 	k := ease((u.t - u.sceneAt) / .7)
-	if k < 1 && u.old != "" {
-		u.drawScene(u.old, 1)
-	}
 	u.drawScene(u.scene, k)
 	c.fill(box(0, 0, c.W, c.H), colour{.02, .025, .03, .22})
 	c.draw(u.side, box(0, 0, c.W*.62, c.H), .55, nil)
@@ -621,6 +628,9 @@ func (u *ui) drawBox() {
 	const width = 640.0
 	th := c.layout(f, d.text, width-110, centre).h
 	h := th + 90
+	if d.dots {
+		h += 24
+	}
 	if !d.waiting {
 		h += 20 + float64(len(d.labels))*rowHeight
 	}
@@ -631,9 +641,10 @@ func (u *ui) drawBox() {
 	c.outline(r.grow(-.65), grey(1).alpha(.36), 1.3)
 	c.para(f, d.text, x+55, y+45, width-110, grey(.93), centre)
 	if d.waiting {
-		for i := 0; i < 3; i++ {
-			c.disc(c.W/2+float64(i-1)*13, y+h-22, 2, grey(1).alpha(.25+.65*math.Max(0, math.Sin(u.t*4-float64(i)*.8))))
-		}
+		u.dots(c.W/2, y+h-22)
+	} else if d.dots {
+		u.dots(c.W/2, y+45+th+26)
+		th += 24
 	}
 	for i, l := range d.labels {
 		b := box(c.W/2-150, y+45+th+34+float64(i)*rowHeight, 300, rowHeight)
@@ -645,6 +656,13 @@ func (u *ui) drawBox() {
 		u.touch(hit{r: b, pointer: pointHand, hover: func() { d.sel = i }, click: func() { u.choose(i) }})
 	}
 	c.fade = 1
+}
+
+// dots go up and down while something is being waited for.
+func (u *ui) dots(x, y float64) {
+	for i := 0; i < 3; i++ {
+		u.c.disc(x+float64(i-1)*13, y, 2, grey(1).alpha(.25+.65*math.Max(0, math.Sin(u.t*4-float64(i)*.8))))
+	}
 }
 
 // focusRow is the light around what is chosen. A soft brighter part of it comes and goes along the edges.
@@ -670,7 +688,7 @@ type prompt struct {
 // keyName is what is written on the key: of the keyboard, or of the controller when it is being used.
 func (u *ui) keyName(k int) string {
 	n := map[int][2]string{keyOK: {"Enter", "A"}, keyBack: {"Esc", "B"}, keyPrev: {"Q", "LB"}, keyNext: {"E", "RB"}, keyExtra: {"R", "X"},
-		keyCopy: {"C", ""}, keyPartPrev: {"1", "LT"}, keyPartNext: {"3", "RT"}}[k]
+		keyCopy: {"C", ""}}[k]
 	if u.usingPad && n[1] != "" {
 		return n[1]
 	}
@@ -701,7 +719,7 @@ func (u *ui) cap(k int, x, y float64) float64 {
 		return w
 	}
 	r, steel := box(x, y-keyHeight/2, w, keyHeight), colour{.67, .70, .737, 1}
-	if k == keyPrev || k == keyNext || k == keyPartPrev || k == keyPartNext {
+	if k == keyPrev || k == keyNext {
 		steel = colour{.80, .82, .84, 1}
 	}
 	if u.usingPad {

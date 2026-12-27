@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	"reverse-offline/internal/door"
 	"reverse-offline/internal/httpapi"
 	"reverse-offline/internal/overlay"
 	"reverse-offline/internal/setup"
@@ -35,9 +36,9 @@ func gameResults(v setup.View, port int) []result {
 
 func visualResult(v setup.View) result {
 	if v.Visual {
-		return result{"Visual do RE:Nascido", "ok", "Instalado no jogo."}
+		return result{"Visual do RE:NASCIDO", "ok", "Instalado no jogo."}
 	}
-	return result{"Visual do RE:Nascido", "warn", "Não está no jogo. Dá para jogar sem ele. Para colocar, use o instalador."}
+	return result{"Visual do RE:NASCIDO", "warn", "Não está no jogo. Dá para jogar sem ele. Para colocar, use Opções, Jogo."}
 }
 
 // steamResults is about the game and Steam, from what setup.Look saw.
@@ -66,12 +67,12 @@ func steamResults(v setup.View, port int) []result {
 		r = append(r, result{"Endereço do servidor", "ok", "O jogo vai abrir no servidor deste PC."})
 	default:
 		r = append(r, result{"Endereço do servidor", "warn", "A Steam ainda aponta o jogo para outro host (" + v.Address +
-			"). Para hospedar aqui, abra o Hospedar RE-NASCIDO e clique em atualizar."})
+			"). Feche a Steam, abra o RE:NASCIDO de novo e repita o teste."})
 	}
 	return r
 }
 
-// answers asks the running server the same thing a friend's installer asks.
+// answers asks the running server for its state, from outside the game.
 func answers(host string, port int) bool {
 	c := http.Client{Timeout: 3 * time.Second, Transport: &http.Transport{Proxy: nil, DisableKeepAlives: true}}
 	resp, err := c.Get(fmt.Sprintf("http://%s:%d%s", host, port, httpapi.StatePath))
@@ -96,41 +97,42 @@ func (p *Panel) check() []result {
 		}
 	}
 	if server.State == "ok" && !answers("127.0.0.1", s.Port) {
-		server = result{"Servidor", "bad", "Está ligado, mas não respondeu. Feche o RE:Nascido, abra de novo e repita o teste."}
+		server = result{"Servidor", "bad", "Está ligado, mas não respondeu. Feche o RE:NASCIDO, abra de novo e repita o teste."}
 	}
 	if !up {
 		p.stop()
 	}
 	r = append(r, server)
 
-	_, own := radminAdapter()
+	net, ok := door.Pick(door.Networks(), s.Network)
 	switch {
-	case own == "":
-		r = append(r, result{"Radmin VPN", "warn", "Não está ligado. Só faz falta para jogar com amigos."})
-	case len(s.Friends) == 0:
-		r = append(r, result{"Radmin VPN", "ok", "Ligado."}, result{"Lista de jogadores", "warn", "Está vazia. Para jogar com amigos, coloque o IP deles na aba Jogadores."})
+	case !ok:
+		r = append(r, result{"Rede", "warn", "Nenhuma VPN está ligada. Só faz falta para jogar com amigos."})
 	default:
-		r = append(r, result{"Radmin VPN", "ok", "Ligado."}, result{"Lista de jogadores", "ok", fmt.Sprintf("%d na lista.", len(s.Friends))})
+		r = append(r, result{"Rede", "ok", "Pronta: " + net.Name + "."})
 	}
 	if online != "" {
 		if answers(online, s.Port) {
-			r = append(r, result{"Aberto para os amigos", "ok", "O servidor responde no seu IP do Radmin."})
+			r = append(r, result{"Aberto para os amigos", "ok", "O servidor responde na rede."})
 		} else {
-			r = append(r, result{"Aberto para os amigos", "bad", "O servidor não responde no seu IP do Radmin. Feche para os amigos e abra de novo."})
+			r = append(r, result{"Aberto para os amigos", "bad", "O servidor não responde na rede. Feche para os amigos e abra de novo."})
 		}
 	}
-	if own != "" {
-		if firewallOn() {
-			r = append(r, result{"Firewall do Windows", "ok", "Ligado. As regras são criadas quando você abre para os amigos."})
-		} else {
+	if ok {
+		switch {
+		case !firewallOn():
 			r = append(r, result{"Firewall do Windows", "bad", "Está desligado ou liberado em alguma rede. O modo amigos só abre com ele ligado."})
+		case firewallReady(p.Exe, s.Port):
+			r = append(r, result{"Firewall do Windows", "ok", "Ligado, com a permissão do RE:NASCIDO."})
+		default:
+			r = append(r, result{"Firewall do Windows", "ok", "Ligado. O Windows pede a sua permissão na primeira vez que você hospedar."})
 		}
 	}
-	over := result{"Overlay no jogo", "ok", s.OverlayKey + " abre o RE:Nascido por cima do jogo."}
+	over := result{"Painel no jogo", "ok", s.OverlayKey + " abre o RE:NASCIDO por cima do jogo."}
 	if s.OverlayKey == overlay.Off {
-		over.Text = "Desligado por você nos Ajustes."
+		over.Text = "Desligado por você em Opções, Sistema."
 	} else if t := p.overlayProblem(); t != "" {
-		over = result{"Overlay no jogo", "warn", t}
+		over = result{"Painel no jogo", "warn", t}
 	}
 	return append(r, over)
 }

@@ -9,7 +9,7 @@ func TestPad(t *testing.T) {
 	for want, s := range map[int]padState{
 		keyUp: {buttons: 0x1}, keyDown: {thumbs: [4]int16{0, -30000}}, keyLeft: {buttons: 0x4}, keyRight: {thumbs: [4]int16{30000}},
 		keyOK: {buttons: 0x1000}, keyBack: {buttons: 0x2000}, keyPrev: {buttons: 0x100}, keyNext: {buttons: 0x200},
-		keyExtra: {buttons: 0x4000}, keyPartPrev: {lt: 255}, keyPartNext: {rt: 255}, 0: {lt: 40, thumbs: [4]int16{5000, 5000}},
+		keyExtra: {buttons: 0x4000}, 0: {lt: 255, thumbs: [4]int16{5000, 5000}},
 	} {
 		if got := s.key(); got != want {
 			t.Errorf("%+v: %d, want %d", s, got, want)

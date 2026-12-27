@@ -61,32 +61,22 @@ func (s Source) Dir() (string, error) {
 }
 
 // Launch opens the game pointed at the server on this PC.
-func (s Source) Launch(port int) error {
-	if !s.External {
-		return LaunchGame(port)
-	}
-	dir, err := s.Dir()
-	if err != nil {
-		return err
-	}
-	cmd := exec.Command(s.Exe, ServerArg(port))
-	cmd.Dir = dir
-	if err := cmd.Start(); err != nil {
-		return err
-	}
-	return cmd.Process.Release()
+func (s Source) Launch(port int) error { return s.launch(ServerArg(port)) }
+
+// LaunchRemote opens the game pointed at a friend's server.
+func (s Source) LaunchRemote(host string, port int) error {
+	return s.launch(ServerArgRemote(host, port))
 }
 
-// LaunchRemote opens the game pointed at a remote server (guest mode).
-func (s Source) LaunchRemote(host string, port int) error {
+func (s Source) launch(server string) error {
 	if !s.External {
-		return errors.New("Escolha a pasta do jogo antes de conectar.")
+		return launchSteam(server)
 	}
 	dir, err := s.Dir()
 	if err != nil {
 		return err
 	}
-	cmd := exec.Command(s.Exe, ServerArgRemote(host, port))
+	cmd := exec.Command(s.Exe, server)
 	cmd.Dir = dir
 	if err := cmd.Start(); err != nil {
 		return err

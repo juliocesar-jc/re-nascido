@@ -27,11 +27,16 @@ func (r Root) Players() string   { return r.j("config", "players.json") }
 func (r Root) Notice() string { return r.j("config", "aviso.txt") }
 
 func (r Root) PanelSettings() string { return r.j("config", "panel_settings.json") }
-func (r Root) Templates() string     { return r.j("config", "templates") }
-func (r Root) Responses() string     { return r.j("config", "responses") }
-func (r Root) Certs() string         { return r.j("config", "certs") }
-func (r Root) Nav() string           { return r.j("data", "nav") }
-func (r Root) MCOL() string          { return r.j("data", "mcol") }
+
+// Friends is who may join this player's server; Key is who this player is for the others. Neither ever leaves the PC.
+func (r Root) Friends() string { return r.j("config", "amigos.json") }
+func (r Root) Key() string     { return r.j("config", "chave.txt") }
+
+func (r Root) Templates() string { return r.j("config", "templates") }
+func (r Root) Responses() string { return r.j("config", "responses") }
+func (r Root) Certs() string     { return r.j("config", "certs") }
+func (r Root) Nav() string       { return r.j("data", "nav") }
+func (r Root) MCOL() string      { return r.j("data", "mcol") }
 func (r Root) Game(name string) string {
 	return r.j("data", "game", name) // static_hello_ids.json, loadouts.json, tdb_type_hashes.json, tdb_methods_runtime.bin
 }

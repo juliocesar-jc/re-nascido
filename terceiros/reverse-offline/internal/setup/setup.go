@@ -26,7 +26,7 @@ import (
 const (
 	AppID        = "1236300"
 	KnownBuild   = "11027038"   // the last build, and the one everything here was tested with
-	ShortcutName = "RE-Nascido" // ':' is not allowed in file names
+	ShortcutName = "RE-NASCIDO" // ':' is not allowed in file names
 	gameExe      = "Reverse.exe"
 	defaultDir   = "Resident Evil ReVerse"
 	dllName      = "steam_api64.dll"
@@ -53,6 +53,7 @@ type Status struct {
 	GameError string `json:"game_error,omitempty"`
 	Blocker   string `json:"blocker"`
 	Shortcut  bool   `json:"shortcut"`
+	Visual    bool   `json:"visual"`        // our look is in the game folder
 	External  bool   `json:"external"`      // the game comes from a folder the player chose
 	Exe       string `json:"exe,omitempty"` // the program chosen there
 }
@@ -244,7 +245,7 @@ func Check(src Source) Status {
 		st.GameError = err.Error()
 		return st
 	}
-	st.Game, st.Blocker = game, BlockerState(game)
+	st.Game, st.Blocker, st.Visual = game, BlockerState(game), HasVisual(game)
 	for _, l := range shortcutFiles() {
 		st.Shortcut = st.Shortcut || exists(l)
 	}
@@ -265,23 +266,6 @@ type View struct {
 var vdfBuild = regexp.MustCompile(`(?m)^\s*"buildid"\s+"(\d+)"`)
 var vdfState = regexp.MustCompile(`(?m)^\s*"StateFlags"\s+"(\d+)"`)
 var hostOption = regexp.MustCompile(`/Rebe/HjmUriStr:https?://([^\s"\\/]+)`)
-
-const visualMarker = "RE-NASCIDO-visual.txt" // written by our installer (instalador-amigos/codigo/Mod.cs)
-
-// The visual mod itself, for a game folder that was copied ready, without the installer's marker: the size of
-// instalador-amigos/logo.pak.gz unpacked. Update it with the package.
-const (
-	visualPak  = "re_chunk_000.pak.patch_001.pak"
-	visualSize = 21993610
-)
-
-func hasVisual(game string) bool {
-	if exists(filepath.Join(game, visualMarker)) {
-		return true
-	}
-	fi, err := os.Stat(filepath.Join(game, visualPak))
-	return err == nil && fi.Size() == visualSize
-}
 
 func Look(src Source) View {
 	if src.External {

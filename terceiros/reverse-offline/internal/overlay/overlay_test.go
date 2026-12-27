@@ -1,6 +1,10 @@
 package overlay
 
 import (
+	"maps"
+	"os"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -24,7 +28,8 @@ func TestLines(t *testing.T) {
 		{State{Server: true, Match: m}, m, "back bots stage minutes stop panel"},
 		{State{Server: true, Match: m}, Match{Bots: 4}, "back bots stage minutes restart stop panel"},
 		{State{Server: true, Recorded: true, Match: m}, Match{Bots: 4}, "back stop panel"},
-		{State{Server: true, Online: true, IP: "26.9.9.9", Match: m}, m, "back copy stop panel"},
+		{State{Server: true, Online: true, Match: m}, m, "back stop panel"},
+		{State{Server: true, Online: true, Match: m, Requests: []Request{{"a1", "Ana"}}}, m, "accept a1 refuse a1 back stop panel"},
 		{State{Server: true, Online: true, Room: "0042", Match: m}, m, "back copy stop panel"},
 	} {
 		if got := ids(lines(c.s, c.m)); got != c.want {
@@ -46,13 +51,13 @@ func TestTurn(t *testing.T) {
 	if m = m.turn("bots", -1); m.Bots != 5 {
 		t.Error(m)
 	}
-	if m = m.turn("stage", -1); m.Stage != 3 || m.text("stage") != "Vilarejo" {
+	if m = m.turn("stage", -1); m.Stage != 3 || m.text("stage", "pt") != "Vilarejo" {
 		t.Error(m)
 	}
-	if m = m.turn("minutes", 1); m.Minutes != 1 || m.text("minutes") != "1 min" {
+	if m = m.turn("minutes", 1); m.Minutes != 1 || m.text("minutes", "pt") != "1 min" {
 		t.Error(m)
 	}
-	if m = m.turn("minutes", -1); m.Minutes != 0 || m.text("minutes") != "5 min" {
+	if m = m.turn("minutes", -1); m.Minutes != 0 || m.text("minutes", "pt") != "5 min" {
 		t.Error(m)
 	}
 	if m = (Match{Bots: 0, Stage: 5, Minutes: 99}).turn("stage", 1).turn("minutes", -1).turn("bots", 1); m != (Match{1, 1, 30}) {
@@ -67,10 +72,10 @@ func TestNews(t *testing.T) {
 	say := func(a, b State) string { return strings.Join(news(a, b), "|") }
 	closed := g("")
 	closed.Game = false
-	if got := say(closed, g("")); got != "F8 abre o RE:Nascido por cima do jogo" {
+	if got := say(closed, g("")); got != "F8 abre o RE:NASCIDO por cima do jogo" {
 		t.Error(got)
 	}
-	for _, c := range [][3]string{{"", "menu", "Leon entrou no jogo"}, {"menu", "room", "Leon: na sala"}, {"room", "match", ""},
+	for _, c := range [][3]string{{"", "menu", "Leon entrou no jogo"}, {"menu", "room", "Leon: na sala"}, {"menu", "queue", "Leon já está procurando partida"}, {"queue", "match", ""}, {"room", "match", ""},
 		{"room", "menu", ""}, {"match", "dropped", "Leon: a conexão caiu"}, {"menu", "left", "Leon: saiu do jogo"}, {"menu", "menu", ""},
 		{"menu", "silent", ""}} {
 		if got := say(g(c[0]), g(c[1])); got != c[2] {
@@ -79,7 +84,12 @@ func TestNews(t *testing.T) {
 	}
 	room := g("menu")
 	room.Room = "0042"
-	if got := say(g("menu"), room); got != "Código da sala: 0042. F8 para copiar" || say(room, room) != "" {
+	if got := say(g("menu"), room); got != "Senha da sala: 0042. F8 para copiar" || say(room, room) != "" {
+		t.Error(got)
+	}
+	asks := g("menu")
+	asks.Requests = []Request{{"a1", "Ana"}}
+	if got := say(g("menu"), asks); got != "Ana quer entrar. F8 para aceitar" || say(asks, asks) != "" {
 		t.Error(got)
 	}
 	if say(room, closed) != "" {
@@ -93,16 +103,70 @@ func TestNews(t *testing.T) {
 }
 
 func TestInvite(t *testing.T) {
-	s := State{Online: true, IP: "26.9.9.9"}
-	if invite(s) != "26.9.9.9" {
-		t.Error(invite(s))
-	}
-	s.Room = "0042"
-	if got := invite(s); !strings.Contains(got, "0042") || !strings.Contains(got, "26.9.9.9") {
+	if got := invite(State{Room: "0042"}); !strings.Contains(got, "0042") {
 		t.Error(got)
 	}
-	s.Online = false // only on this PC: the address would not help anyone
-	if strings.Contains(invite(s), "26.") {
-		t.Error(invite(s))
+}
+
+// Everything shown exists in the three languages, with the same blanks.
+func TestLanguages(t *testing.T) {
+	blanks := regexp.MustCompile(`%[sd]`)
+	for pt, w := range texts {
+		for _, s := range w {
+			if s == "" || strings.Join(blanks.FindAllString(s, -1), "") != strings.Join(blanks.FindAllString(pt, -1), "") {
+				t.Errorf("%q: %q", pt, s)
+			}
+		}
+	}
+	for _, s := range append(slices.Clone(stageNames), slices.Collect(maps.Values(where))...) {
+		if _, ok := texts[s]; !ok {
+			t.Errorf("no translation of %q", s)
+		}
+	}
+	used := regexp.MustCompile(`(?:\bt\(|\btr\([\w.]+, |\bkey\(.*, )"([^"]+)"`)
+	n := 0
+	for _, f := range []string{"overlay.go", "overlay_windows.go"} {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range used.FindAllStringSubmatch(string(b), -1) {
+			if n++; texts[m[1]][0] == "" {
+				t.Errorf("%s: no translation of %q", f, m[1])
+			}
+		}
+	}
+	if n < 40 {
+		t.Errorf("only %d uses found", n)
+	}
+	for lang, want := range map[string]string{"pt": "Partida Padrão", "en": "Standard Match", "es": "Partida para clasificación"} {
+		if _, text := headline(State{Lang: lang, Server: true, Online: true}); !strings.Contains(text, want) {
+			t.Errorf("%s: %q", lang, text)
+		}
+	}
+}
+
+// The line under the title and the notices have one line each: what does not fit is cut.
+func TestFits(t *testing.T) {
+	const long = "Nome Bem Comprido"
+	guest := func(state string) []Guest { return []Guest{{Name: long[:16], State: state}} }
+	open := State{Server: true, Online: true, Game: true, Key: "F11"}
+	with := func(s State, f func(*State)) State { f(&s); return s }
+	for _, lang := range []string{"pt", "en", "es"} {
+		open.Lang = lang
+		for _, s := range []State{open, {Lang: lang}, {Lang: lang, Server: true}, {Lang: lang, Host: long}, {Lang: lang, Host: long, Room: "3083E"},
+			with(open, func(s *State) { s.Room, s.RoomPlayers = "3083E", 6 }), with(open, func(s *State) { s.Guests = guest("queue") }),
+			with(open, func(s *State) { s.Requests = []Request{{"a", long}} }), with(open, func(s *State) { s.Requests = []Request{{"a", long}, {"b", long}} })} {
+			if _, text := headline(s); len([]rune(text)) > 57 {
+				t.Errorf("%s: too long under the title: %q", lang, text)
+			}
+		}
+		for _, state := range []string{"menu", "queue", "room", "left", "dropped"} {
+			for _, n := range news(with(open, func(s *State) { s.Guests = guest("") }), with(open, func(s *State) { s.Guests = guest(state) })) {
+				if len([]rune(n)) > 57 {
+					t.Errorf("%s: notice too long: %q", lang, n)
+				}
+			}
+		}
 	}
 }

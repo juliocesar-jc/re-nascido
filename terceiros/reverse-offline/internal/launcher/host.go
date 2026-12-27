@@ -4,8 +4,8 @@ package launcher
 
 import (
 	"encoding/json"
+	"net"
 	"regexp"
-	"strings"
 )
 
 // Host is what the launcher needs from the rest of the program.
@@ -15,8 +15,41 @@ type Host struct {
 }
 
 type friend struct {
+	ID   string `json:"id"`
 	IP   string `json:"ip"`
 	Name string `json:"name"`
+}
+
+// network is one this PC is on: a VPN, or the one of the house (Kind "lan").
+type network struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	IP   string `json:"ip"`
+	Kind string `json:"kind"`
+}
+
+// request is someone who wants to join and waits for an answer.
+type request struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// found is a server seen on the network.
+type found struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Room    bool   `json:"room"`
+	Players int    `json:"players"`
+	Same    bool   `json:"same"`  // of a version that understands ours
+	Known   bool   `json:"known"` // already let us in once
+}
+
+// joined is the friend's server this player is on, or is waiting for.
+type joined struct {
+	State   string `json:"state"` // "", "waiting", "refused", "open" or "lost"
+	Name    string `json:"name"`
+	Room    string `json:"room"`
+	Problem string `json:"problem"` // why the game did not open
 }
 
 type botPrefs struct {
@@ -55,7 +88,13 @@ type prefs struct {
 	OverlayQuiet bool     `json:"overlay_quiet"`
 	Lang         string   `json:"lang"`
 	Port         int      `json:"port"`
+	Network      string   `json:"network"` // "" = the VPN that is on
 }
+
+// noName is what the player is called until they choose.
+const noName = "Player"
+
+func (p prefs) named() bool { return p.PlayerName != "" && p.PlayerName != noName }
 
 func (p prefs) body() map[string]any {
 	if p.Friends == nil {
@@ -68,6 +107,7 @@ func (p prefs) body() map[string]any {
 }
 
 type guest struct {
+	ID    string  `json:"id"`
 	Name  string  `json:"name"`
 	State string  `json:"state"`
 	Since float64 `json:"since"`
@@ -75,24 +115,31 @@ type guest struct {
 
 // status is panel's status action.
 type status struct {
-	Server         bool     `json:"server"`
-	Online         bool     `json:"online"`
-	Game           bool     `json:"game"`
-	InMatch        bool     `json:"in_match"`
-	Seen           int      `json:"players_seen"`
-	Radmin         string   `json:"radmin_ip"`
-	Room           string   `json:"room"`
-	Launching      string   `json:"launching"`
-	RestartNeeded  bool     `json:"restart_needed"`
-	Maxed          bool     `json:"maxed"`
-	Guests         []guest  `json:"guests"`
-	Events         []string `json:"events"`
-	KnownChars     []string `json:"known_chars"`
-	PatchTypes     []string `json:"patch_types"`
-	DefaultTU      string   `json:"default_tu"`
-	Root           string   `json:"root"`
-	OverlayProblem string   `json:"overlay_problem"`
-	Settings       prefs    `json:"settings"`
+	Server         bool      `json:"server"`
+	Online         bool      `json:"online"`
+	Game           bool      `json:"game"`
+	InMatch        bool      `json:"in_match"`
+	Seen           int       `json:"players_seen"`
+	Room           string    `json:"room"`
+	Launching      string    `json:"launching"`
+	RestartNeeded  bool      `json:"restart_needed"`
+	Maxed          bool      `json:"maxed"`
+	Guests         []guest   `json:"guests"`
+	Events         []string  `json:"events"`
+	KnownChars     []string  `json:"known_chars"`
+	PatchTypes     []string  `json:"patch_types"`
+	DefaultTU      string    `json:"default_tu"`
+	Root           string    `json:"root"`
+	OverlayProblem string    `json:"overlay_problem"`
+	Settings       prefs     `json:"settings"`
+	Prepared       bool      `json:"prepared"` // the first page was answered
+	Finding        bool      `json:"finding"`  // looking for the game on this PC
+	Version        string    `json:"version"`
+	Update         string    `json:"update"` // a newer version, "" = none
+	Networks       []network `json:"networks"`
+	Requests       []request `json:"requests"`
+	Hosts          []found   `json:"hosts"`
+	Joined         joined    `json:"joined"`
 	Setup          struct {
 		Supported bool   `json:"supported"`
 		Game      string `json:"game"`
@@ -100,6 +147,7 @@ type status struct {
 		Shortcut  bool   `json:"shortcut"`
 		External  bool   `json:"external"`
 		Exe       string `json:"exe"`
+		Visual    bool   `json:"visual"` // our look is in the game
 	} `json:"setup"`
 }
 
@@ -126,18 +174,24 @@ func (b *botPrefs) setLevel(l level) {
 	b.Burst, b.BurstPause, b.Reaction = [2]float64{1, l.Burst}, [2]float64{l.Pause, 0}, [2]float64{l.React, l.React + .4}
 }
 
-var ipIn = regexp.MustCompile(`(?:^|[^\d.])(26(?:\.\d{1,3}){3})(?:[^\d]|$)`)
+var addressIn = regexp.MustCompile(`(?:^|[^\d.])(\d{1,3}(?:\.\d{1,3}){3})(:\d{1,5})?(?:[^\d]|$)`)
 
-// radminIP finds a Radmin address inside what was typed or pasted, which may be a whole invite. "" = none.
-func radminIP(s string) string {
-	m := ipIn.FindStringSubmatch(s)
-	if m == nil {
+// address finds an IP, with or without a port, inside what was typed or pasted. "" = none.
+func address(s string) string {
+	m := addressIn.FindStringSubmatch(s)
+	if m == nil || net.ParseIP(m[1]) == nil {
 		return ""
 	}
-	for _, n := range strings.Split(m[1], ".") {
-		if len(n) == 3 && n > "255" {
-			return ""
+	return m[1] + m[2]
+}
+
+// anyoneHere says whether closing the server would cut someone off: who already left, or only is on the list, does not count.
+func anyoneHere(guests []guest) bool {
+	for _, g := range guests {
+		switch g.State {
+		case "menu", "queue", "room", "match", "silent":
+			return true
 		}
 	}
-	return m[1]
+	return false
 }
