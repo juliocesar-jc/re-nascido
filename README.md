@@ -45,6 +45,9 @@ O servidor oficial do Resident Evil Re:Verse foi desligado, e sem ele o jogo nã
 | **Tudo em um programa** | Instalar, hospedar, entrar, atualizar e remover ficam no launcher |
 | **Launcher nativo** | Janela do Windows no estilo dos menus do Resident Evil Requiem. Sem navegador e sem janela preta |
 | **Painel no jogo (F8)** | Aceitar amigos, ver quem entrou e mudar a próxima partida, sem sair do jogo |
+| **Conquistas** | Ganhe jogando, com aviso dentro do jogo, ou libere todas ou só as que quiser |
+| **Tudo liberado** | Passe Premium, itens da loja e os pacotes que eram vendidos à parte |
+| **Amigos** | Uma lista de quem você conhece: quem está hospedando, quem entra direto e quem está bloqueado |
 | **Bots do seu jeito** | Três dificuldades prontas, 11 personagens, nomes e 12 ajustes finos |
 | **Três idiomas** | Português, inglês e espanhol, trocados na hora |
 | **Steam ou pasta** | Acha o jogo pela Steam ou usa a pasta que você apontar |
@@ -67,7 +70,7 @@ Projeto de fã, sem ligação com a Capcom. **O jogo não vem aqui.**
 
 ### Baixar
 
-**[RE-NASCIDO.exe](https://github.com/juliocesar-jc/re-nascido/releases/download/v1.0.0-rc2/RE-NASCIDO.exe)** (versão 1.0.0 RC2) · [Notas da versão](https://github.com/juliocesar-jc/re-nascido/releases/tag/v1.0.0-rc2) · [Changelog](CHANGELOG.md)
+**[RE-NASCIDO.exe](https://github.com/juliocesar-jc/re-nascido/releases/download/v1.0.0-rc3/RE-NASCIDO.exe)** (versão 1.0.0 RC3) · [Notas da versão](https://github.com/juliocesar-jc/re-nascido/releases/tag/v1.0.0-rc3) · [Changelog](CHANGELOG.md)
 
 É um arquivo só, para quem hospeda e para quem entra. Abra, e ele se instala na sua conta do Windows, sem pedir administrador, e cria o atalho **RE-NASCIDO**. Depois disso, o arquivo baixado pode ser apagado.
 
@@ -103,7 +106,7 @@ A partida começa sozinha quando quem hospeda e todos os amigos com o jogo abert
 
 <br>
 
-Quem hospeda cria uma sala em **Partida com Senha**. A senha aparece sozinha no launcher e no F8 de todos. Os amigos escolhem **Partida com Senha > Entrar na Sala** e digitam a senha.
+Quem hospeda cria uma sala em **Partida com Senha**. A senha aparece sozinha no launcher e no F8 de todos. Os amigos escolhem **Partida com Senha > Entrar na Sala**, clicam no campo da senha e apertam **Ctrl+V**: o RE:NASCIDO digita a senha.
 
 </details>
 
@@ -124,6 +127,7 @@ No canto direito ficam o seu nome e um cardiograma, que mostra como está o serv
 | **Jogar com bots** | Quantidade, dificuldade, mapa e duração. Liga o servidor só neste PC e abre o jogo |
 | **Hospedar para amigos** | Abre o servidor para a sua rede, mostra os pedidos e quem está aqui |
 | **Entrar no jogo de um amigo** | Procura os servidores da rede e pede para entrar |
+| **Amigos** | Quem você conhece, quem está por aí e quem pode entrar |
 | **Opções** | Jogo, bots e sistema |
 | **Sair** | Fecha o launcher e desliga o servidor. Se houver amigos no servidor ou um jogo aberto com ele, pergunta antes |
 
@@ -135,6 +139,9 @@ No canto direito ficam o seu nome e um cardiograma, que mostra como está o serv
 | Confirmar | Enter ou clique | A |
 | Voltar | Esc ou botão direito | B |
 | Trocar de aba | Q e E | LB e RB |
+| Abrir o painel dentro do jogo | F8 | Segurar View + Menu |
+
+Pode trocar entre o controle, o teclado e o mouse a qualquer momento.
 
 ### Jogar com bots
 
@@ -143,26 +150,39 @@ No canto direito ficam o seu nome e um cardiograma, que mostra como está o serv
 | Item | O que muda |
 |---|---|
 | **Bots** | De 1 a 5 |
-| **Dificuldade** | Fácil, Médio ou Difícil |
+| **Dificuldade** | Fácil, Médio, Difícil ou Personalizada. Na Personalizada, doze ajustes de mira, tiro e movimento aparecem logo abaixo |
 | **Mapa** | Aleatório, Delegacia de Raccoon City, Casa dos Baker, Vilarejo, Tutorial ou Área de treino. Escolher o mapa é experimental |
 | **Duração** | De 1 a 30 minutos. O padrão do jogo é 5, e mudar é experimental |
 | **Nomes e personagens** | Abre a aba Bots, em Opções |
 
-O mapa e a duração valem só para o jogo com bots.
+A quantidade de bots, o mapa e a duração valem só para o jogo com bots.
 
 ### Hospedar para amigos
 
 | Item | O que faz |
 |---|---|
 | **Rede** | Em qual rede o servidor abre. A VPN ligada vem escolhida; a rede de casa só é usada se você escolher |
-| **Completar com bots** | Preenche os lugares que sobrarem. Ligado, mostra a quantidade e a dificuldade |
-| **Amigos aceitos** | Quem pode entrar sem pedir. Dá para tirar alguém da lista |
+| **Completar com bots** | Preenche a partida até 6 lugares, sem depender da quantidade escolhida em Jogar com bots. Vem ligado. O lugar de um amigo fica guardado por 2 minutos; depois um bot completa, e sai se o amigo chegar antes de a partida começar |
+| **Dificuldade** | A mesma de Jogar com bots, com os ajustes logo abaixo na Personalizada |
+| **Amigos** | Abre a lista de quem você conhece |
 
 ![Pedido para entrar](docs/midia/pedido.jpg)
 
 ### Entrar no jogo de um amigo
 
 Os servidores da sua rede aparecem pelo nome, sem IP. Se nenhum aparecer em alguns segundos, a página mostra um campo para digitar o endereço, para redes que não deixam os PCs se acharem.
+
+### Amigos
+
+![Página Amigos](docs/midia/amigos.jpg)
+
+A lista se preenche sozinha, com quem você já aceitou e com quem já recebeu você. Ela mostra quem está com o servidor aberto agora, quem está no seu e quando cada pessoa apareceu pela última vez. Em cada pessoa dá para:
+
+- dar um **apelido**, que só você vê;
+- escolher o que acontece **quando quiser entrar**: entra direto, pergunta antes ou fica bloqueada;
+- **entrar no servidor** dela, se estiver aberto;
+- **tirar do seu servidor**, se estiver nele;
+- **tirar da lista**.
 
 ### Opções > Jogo
 
@@ -171,7 +191,12 @@ Os servidores da sua rede aparecem pelo nome, sem IP. Se nenhum aparecer em algu
 - **Seu nome:** o que seus amigos veem na lista de servidores e dentro do jogo.
 - **Origem do jogo:** **Steam** acha o jogo sozinha. **Externo** usa a pasta que você escolher, e reconhece o programa do jogo mesmo com outro nome.
 - **Visual do RE:NASCIDO:** a logo e o menu dentro do jogo. Dá para tirar e colocar.
-- **Colocar a conta no máximo:** opcional. Leva o Passe de Batalha ao nível 120 e os pontos a 999.999. O seu progresso de antes fica guardado, e **Voltar ao meu progresso** traz tudo de volta.
+- **Colocar a conta no máximo:** opcional. Leva o Passe de Batalha ao nível 120 e os pontos a 999.999, e libera todos os itens, também os do Passe Premium e dos pacotes que eram vendidos à parte, e a conquista do nível 10 do Passe. O seu progresso de antes fica guardado, e **Voltar ao meu progresso** traz tudo de volta.
+- **Conquistas:** as 12 do jogo, para liberar todas ou só as que você quiser. Na Steam, são as do seu perfil: a Steam precisa estar aberta, e o launcher pergunta antes de mudar. No Externo, as que você ganha jogando aparecem no canto da tela, com um som, e ficam guardadas neste PC. **Ver um exemplo do aviso** mostra como fica.
+
+O Passe Premium e os pacotes que eram vendidos à parte ficam liberados sempre que o jogo abre pelo launcher, mesmo sem a conta no máximo. Eles saíram da loja e não dá mais para comprar.
+
+![Página Conquistas](docs/midia/conquistas.jpg)
 
 ### Opções > Bots
 
@@ -206,7 +231,7 @@ A dificuldade, o comportamento, o nome e o personagem de cada bot. Os personagen
 | Distância máxima | 4 a 35 m |
 | Chance de esquiva | 0 a 100% |
 
-O ajuste fino fica em **Opções > Sistema > Avançado**. Mudar qualquer um deixa a dificuldade como **Personalizada**.
+O ajuste fino aparece logo abaixo da dificuldade quando ela está em **Personalizada**. Trocar para outra e voltar mantém os seus ajustes.
 
 </details>
 
@@ -218,7 +243,7 @@ O ajuste fino fica em **Opções > Sistema > Avançado**. Mudar qualquer um deix
 
 - **Idioma:** português, inglês ou espanhol. Vale também para o F8.
 - **Testar tudo:** confere o jogo, o servidor, a rede, o firewall e o painel no jogo. Não muda nada. Se o jogo não abrir, o launcher faz esse teste sozinho e mostra só o que falhou.
-- **Painel no jogo:** a tecla, de F5 a F11 ou desligada (o padrão é **F8**), os avisos rápidos por cima do jogo e uma prévia para ver como fica.
+- **Painel no jogo:** a tecla, de F5 a F11 ou desligada (o padrão é **F8**), os botões do controle (**View + Menu**, **L3 + R3** ou desligado), os avisos rápidos por cima do jogo e uma prévia para ver como fica.
 - **Procurar atualização:** o launcher também avisa sozinho quando sai uma versão nova, e atualiza com um clique.
 - **Avançado:** o que quase ninguém precisa mexer.
 - **Remover o RE:NASCIDO:** tira o programa, o visual, os atalhos e a permissão do firewall. O progresso do jogo fica. Também dá para remover em **Aplicativos instalados**, no Windows.
@@ -228,11 +253,8 @@ O ajuste fino fica em **Opções > Sistema > Avançado**. Mudar qualquer um deix
 
 <br>
 
-| Avançado | Ajuste fino dos bots |
-|---|---|
-| ![Página Avançado](docs/midia/avancado.jpg) | ![Ajuste fino dos bots](docs/midia/bots-ajuste-fino.jpg) |
+![Página Avançado](docs/midia/avancado.jpg)
 
-- **Ajuste fino dos bots:** doze ajustes de mira, tiro e movimento.
 - **Quem hospeda:** **Você**, com bots que jogam por conta própria, ou uma **partida gravada**, com um bot que repete o que foi gravado.
 - **Conteúdo do jogo:** define quais personagens aparecem. A 3.5, recomendada, tem todos.
 - **Ligar só o servidor:** sem abrir o jogo.
@@ -252,7 +274,7 @@ O ajuste fino fica em **Opções > Sistema > Avançado**. Mudar qualquer um deix
 <img src="docs/midia/painel.jpg" alt="O painel do F8, com um amigo pedindo para entrar" width="720">
 </div>
 
-O F8 abre o RE:NASCIDO por cima da partida, sem Alt+Tab. Use as setas e Enter, ou o mouse. O jogo não pausa.
+O F8 abre o RE:NASCIDO por cima da partida, sem Alt+Tab. Use as setas e Enter, ou o mouse. No controle, segure **View + Menu** por meio segundo, ande com o direcional, confirme com A e feche com B. O jogo não pausa e continua lendo o controle, então abra o painel em um lugar seguro.
 
 - **Com bots:** muda a quantidade, o mapa e a duração da próxima partida, e desliga o servidor.
 - **Quem hospeda:** aceita ou recusa pedidos, vê quem já está procurando partida e fecha o servidor.
@@ -321,10 +343,11 @@ Não libere nem crie exceção. Avise quem te mandou ou abra uma issue.
 <br>
 
 - Fica em `%LOCALAPPDATA%\Programs\RE-Nascido`, com os ajustes ao lado, e cria dois atalhos e a entrada em **Aplicativos instalados**.
-- Coloca dois arquivos novos na pasta do jogo, com imagens e textos. Nenhum arquivo original muda.
+- Coloca dois arquivos novos na pasta do jogo, com imagens, textos e a liberação do Passe Premium e dos pacotes, feita no seu PC a partir do seu jogo. Nenhum arquivo original muda.
 - **Origem Steam:** se uma versão antiga deixou um endereço nas opções de inicialização do jogo, ele sai. A Steam só fecha com a sua permissão, e uma cópia do arquivo dela é guardada ao lado, em `localconfig.vdf.antes-do-RE-NASCIDO`.
 - **Só para quem hospeda:** a regra do Firewall do Windows. É o único momento que pede administrador, além de tirar essa regra.
-- **Só se você escolher "Colocar a conta no máximo":** muda os pontos e o nível no seu progresso, e guarda o de antes em `conta-guardada`.
+- **Origem Externo, com a emulação Goldberg:** coloca a lista de conquistas em `steam_settings`, se não houver uma, e desliga só o aviso de conquista da emulação, para não aparecerem dois. O arquivo de antes fica ao lado, e tudo volta quando você remove o programa.
+- **Só se você escolher "Colocar a conta no máximo":** muda os pontos, o nível e os itens no seu progresso, e guarda o de antes em `conta-guardada`.
 
 Quem já usava "Hospedar" e "Instalar Mod" só precisa abrir o arquivo novo: ele aproveita os ajustes, a lista de amigos e o visual, e troca o atalho.
 

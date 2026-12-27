@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -168,6 +169,13 @@ func (w *WireSession) Schedule(delay float64, fn func()) {
 
 func (w *WireSession) tick() error {
 	t := time.Now()
+	if w.registered { // a bot that comes in later does not register by itself
+		w.srv.dir.mu.Lock()
+		if al := w.peer.Alloc; al.Active && al.Pending {
+			al.announce()
+		}
+		w.srv.dir.mu.Unlock()
+	}
 	for w.sched.Len() > 0 && !w.sched[0].at.After(t) {
 		it := heap.Pop(&w.sched).(schedItem)
 		func() {
@@ -396,6 +404,29 @@ func (w *WireSession) control(c content) error {
 	return nil
 }
 
+// announce tells every game who is in, once they all are.
+func (al *Allocation) announce() {
+	for _, x := range al.Peers {
+		if !x.Registered {
+			return
+		}
+	}
+	al.Active, al.Pending = true, false
+	ready := append(text(al.Session), 1)
+	ready = binary.BigEndian.AppendUint16(ready, uint16(len(al.Peers)))
+	for _, x := range al.Peers {
+		ready = append(ready, text(x.Account)...)
+		ready = binary.BigEndian.AppendUint16(ready, uint16(x.Number))
+		ready = append(ready, 2)
+	}
+	for _, x := range al.Peers {
+		if x.Conn != nil {
+			x.Conn.SendApp(3, 7, 0x10, ready, 0x1c)
+		}
+	}
+	logf("all %d peers registered in %s - readiness sent", len(al.Peers), al.Session[:8])
+}
+
 func (w *WireSession) application(a app) error {
 	p, al := w.peer, w.peer.Alloc
 	d := w.srv.dir
@@ -427,25 +458,8 @@ func (w *WireSession) application(a app) error {
 		body = binary.BigEndian.AppendUint16(body, uint16(rep))
 		w.SendApp(1, 1, 2, body, 0x1c)
 		logf("%s registered as peer %d in %s", p.Account, p.Number, al.Session[:8])
-		all := true
-		for _, x := range al.Peers {
-			all = all && x.Registered
-		}
-		if all && (!al.Active || al.Pending) {
-			al.Active, al.Pending = true, false
-			ready := append(text(al.Session), 1)
-			ready = binary.BigEndian.AppendUint16(ready, uint16(len(al.Peers)))
-			for _, x := range al.Peers {
-				ready = append(ready, text(x.Account)...)
-				ready = binary.BigEndian.AppendUint16(ready, uint16(x.Number))
-				ready = append(ready, 2)
-			}
-			for _, x := range al.Peers {
-				if x.Conn != nil {
-					x.Conn.SendApp(3, 7, 0x10, ready, 0x1c)
-				}
-			}
-			logf("all %d peers registered in %s - readiness sent", len(al.Peers), al.Session[:8])
+		if !al.Active || al.Pending {
+			al.announce()
 		}
 		return nil
 	}
@@ -510,14 +524,22 @@ func (w *WireSession) forward(body []byte) error {
 	for _, num := range uniq {
 		d.mu.Lock()
 		var target *Peer
+		var hostNonce uint32
 		for _, x := range al.Peers {
 			if x.Number == num {
 				target = x
 			}
+			if x.Account == al.Representative {
+				hostNonce = x.Nonce
+			}
 		}
+		gone, retired := al.Gone[dest], al.Retired[num]
 		d.mu.Unlock()
+		if gone { // whoever came in the place of someone who left has the same number
+			continue
+		}
 		if target == nil {
-			if al.Retired[num] {
+			if retired {
 				continue
 			}
 			return werr("destination outside session")
@@ -528,9 +550,15 @@ func (w *WireSession) forward(body []byte) error {
 		if target.Bot {
 			t := target
 			ctx := &BotContext{Block: block, PlayerNonce: p.Nonce, BotNonce: t.Nonce, PlayerAccount: p.Account,
-				BotAccount: t.Account, PlayerNumber: p.Number, BotNumber: t.Number}
+				BotAccount: t.Account, PlayerNumber: p.Number, BotNumber: t.Number, HostNonce: hostNonce}
 			ctx.Schedule = func(delay float64, make func() []byte) {
 				w.Schedule(delay, func() {
+					d.mu.Lock()
+					here := slices.Contains(al.Peers, t)
+					d.mu.Unlock()
+					if !here { // it gave its place to someone
+						return
+					}
 					b := make()
 					if len(b) == 0 {
 						return

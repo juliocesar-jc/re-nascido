@@ -29,11 +29,16 @@ type Pak struct {
 }
 
 // Open opens the archive.
-func Open(path string) (*Pak, error) {
+func Open(path string) (p *Pak, err error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
 	}
+	defer func() {
+		if err != nil {
+			f.Close()
+		}
+	}()
 	var hdr [16]byte
 	if _, err := io.ReadFull(f, hdr[:]); err != nil {
 		return nil, err
@@ -46,7 +51,7 @@ func Open(path string) (*Pak, error) {
 	if _, err := io.ReadFull(f, raw); err != nil {
 		return nil, err
 	}
-	p := &Pak{f: f}
+	p = &Pak{f: f}
 	for i := 0; i < n; i++ {
 		b := raw[i*48:]
 		p.Entries = append(p.Entries, Entry{binary.LittleEndian.Uint32(b), binary.LittleEndian.Uint32(b[4:]),

@@ -73,11 +73,6 @@ func (u *ui) reply(q request, yes bool) {
 	})
 }
 
-// forget takes someone out of the list: the next time, they have to ask again.
-func (u *ui) forget(id, name string) {
-	u.ask(u.tr("confirm_forget", name), func() { u.do("forget", map[string]any{"id": id, "name": name}, "", nil) })
-}
-
 func (u *ui) stopServer() {
 	q := "confirm_stop"
 	online := u.st.Online
@@ -115,7 +110,8 @@ func (u *ui) copy(s string) {
 	}
 }
 
-func (u *ui) copyRoom() { u.copy(u.tr("inv_room", u.st.Room)) }
+// copyRoom copies the password and nothing else, so that it can be pasted anywhere.
+func (u *ui) copyRoom() { u.copy(u.st.Room) }
 
 type results struct {
 	Error   string

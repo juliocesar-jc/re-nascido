@@ -1,9 +1,9 @@
-// Package overlay is the small window over the game: a key opens it, so the player does not need to leave the
-// game to see the room code, who is connected, or to change the next match.
+// Package overlay is the small window over the game: a key opens it, so the player does not need to leave the game to
+// see the room code, who is connected, or to change the next match.
 //
 // It is an ordinary window of this program that stays on top. Nothing is put inside the game, its memory is not
-// touched. The key is caught with a low-level keyboard hook, because the game swallows RegisterHotKey keys,
-// and the key is only taken while the game is open.
+// touched. A room's password is typed in it with key presses (password.go). The key is caught with a low-level
+// keyboard hook, because the game swallows RegisterHotKey keys, and the key is only taken while the game is open.
 //
 //   - overlay.go          what it shows and what each line does (no Windows in it, so it can be tested)
 //   - overlay_windows.go  the windows themselves
@@ -11,6 +11,7 @@ package overlay
 
 import (
 	"fmt"
+	"image"
 	"strings"
 )
 
@@ -43,7 +44,17 @@ type State struct {
 	Requests             []Request
 	Match                Match
 	Key                  string // one of Keys, or Off
+	Pad                  string // one of Chords, or Off
+	HasPad               bool   // there is a controller; the overlay finds out by itself
 	Quiet                bool   // no notices over the game
+	InMatch              bool
+}
+
+// Won is an achievement to tell about: its name, what it asked for, a picture (nil = none) and how many were won.
+type Won struct {
+	Lang, Title, About string
+	Pic                image.Image
+	N, Of              int
 }
 
 // Match is what can be changed for the next match against bots.
@@ -115,6 +126,9 @@ func lines(s State, m Match) []line {
 	}
 	l = append(l, line{id: "back", label: t("Voltar ao jogo")})
 	if s.Room != "" {
+		if !s.InMatch {
+			l = append(l, line{id: "type", label: t("Digitar a senha no jogo")})
+		}
 		l = append(l, line{id: "copy", label: t("Copiar senha da sala")})
 	}
 	if s.Server && !s.Online && !s.Recorded {
@@ -144,7 +158,7 @@ func headline(s State) (title, text string) {
 	case s.Host != "" && s.Room == "":
 		return t("No servidor de %s", short(s.Host, 16)), t("Partida Padrão > Organizar partida. Sem senha.")
 	case s.Host != "":
-		return t("Sala %s", s.Room), t("No jogo: Partida com Senha, Entrar na Sala.")
+		return t("Sala %s", s.Room), t("Entrar na Sala: %s digita a senha.", passwordKey)
 	case !s.Server:
 		return t("Servidor desligado"), t("O jogo só conecta com ele ligado.")
 	case len(s.Requests) == 1:
@@ -167,9 +181,6 @@ func headline(s State) (title, text string) {
 	return t("Servidor ligado"), t("No jogo: Partida Padrão > Organizar partida.")
 }
 
-// invite is the text copied for the friends.
-func invite(s State) string { return tr(s.Lang, "RE:NASCIDO: a sala está aberta! Senha: %s", s.Room) }
-
 // where is how a guest's state reads in the list.
 var where = map[string]string{"": "ainda não entrou", "menu": "com o jogo aberto", "queue": "procurando partida", "room": "na sala", "match": "na partida",
 	"silent": "sem resposta", "left": "saiu do jogo", "dropped": "a conexão caiu"}
@@ -188,13 +199,13 @@ func news(old, now State) []string {
 	}
 	var n []string
 	if !old.Game && now.Key != Off {
-		n = append(n, opens(now.Lang, now.Key))
+		n = append(n, opens(now))
 	}
 	if old.Game && old.Server && !now.Server {
 		n = append(n, t("O servidor foi desligado"))
 	}
 	if now.Room != "" && now.Room != old.Room {
-		n = append(n, key(t("Senha da sala: %s", now.Room), ". %s para copiar"))
+		n = append(n, roomNews(now))
 	}
 	asked := map[string]bool{}
 	for _, q := range old.Requests {
@@ -232,8 +243,21 @@ func news(old, now State) []string {
 	return n
 }
 
-// opens tells which key opens this window.
-func opens(lang, key string) string { return tr(lang, "%s abre o RE:NASCIDO por cima do jogo", key) }
+// roomNews tells the password of the room that opened. On a friend's server it is there to be typed.
+func roomNews(s State) string {
+	if s.Host != "" && s.Key != Off {
+		return tr(s.Lang, "Senha da sala: %s. Na caixa da senha, aperte %s", s.Room, passwordKey)
+	}
+	return tr(s.Lang, "Senha da sala: %s", s.Room)
+}
+
+// opens tells what opens this window.
+func opens(s State) string {
+	if c := chordName(s.Pad); c != "" && s.HasPad {
+		return tr(s.Lang, "Segure %s para abrir o RE:NASCIDO", c)
+	}
+	return tr(s.Lang, "%s abre o RE:NASCIDO por cima do jogo", s.Key)
+}
 
 // short keeps a name from pushing the rest of its row out.
 func short(s string, n int) string {

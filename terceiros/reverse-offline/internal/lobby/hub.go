@@ -161,6 +161,9 @@ func (l *Lobby) HubAssign(c *Conn) {
 	if l.conns[c.Account] == nil {
 		l.conns[c.Account] = map[*Conn]bool{}
 	}
+	if len(l.conns[c.Account]) == 0 {
+		l.came[c.Account] = now()
+	}
 	l.conns[c.Account][c] = true
 	l.heard[c.Account] = time.Now()
 	delete(l.dropped, c.Account)
