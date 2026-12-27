@@ -3,6 +3,7 @@ package panel
 import (
 	"bytes"
 	"encoding/json"
+	"os"
 	"strings"
 	"time"
 
@@ -25,10 +26,16 @@ func (p *Panel) room() lobby.Room {
 	return srv.Room()
 }
 
+// inMatch: the tracker saw players' bodies in the game a moment ago.
+func (p *Panel) inMatch() bool {
+	fi, err := os.Stat(p.r().Logs("host_pos.json"))
+	return err == nil && time.Since(fi.ModTime()) < 3*time.Second
+}
+
 func (p *Panel) overlayState() overlay.State {
 	s, room := p.load(), p.room()
 	st := overlay.State{Lang: p.Language(), Server: p.running(), Online: p.onlineIP() != "", Game: tracker.GameRunning(), Recorded: s.Mode == "joiner",
-		Room: room.Code, RoomPlayers: room.Players, Key: s.OverlayKey, Quiet: s.OverlayQuiet,
+		Room: room.Code, RoomPlayers: room.Players, Key: s.OverlayKey, Pad: s.OverlayPad, Quiet: s.OverlayQuiet, InMatch: p.inMatch(),
 		Match: overlay.Match{Bots: s.Bots, Stage: s.Stage, Minutes: s.MatchMin}}
 	if st.Online {
 		for _, g := range p.guests() {
@@ -37,7 +44,7 @@ func (p *Panel) overlayState() overlay.State {
 			st.Guests = append(st.Guests, overlay.Guest{Name: name, State: state})
 		}
 		for _, a := range p.requests() {
-			st.Requests = append(st.Requests, overlay.Request{ID: a.ID, Name: a.Name})
+			st.Requests = append(st.Requests, overlay.Request{ID: a.ID, Name: p.roster.shown(a.ID, a.Name)})
 		}
 	}
 	if j := p.joined(); j["state"] == door.Open {
@@ -77,7 +84,9 @@ func (p *Panel) overlayDo(action string, m overlay.Match) string {
 func needsRestart(used, now Settings) bool {
 	for _, s := range []*Settings{&used, &now} {
 		s.OverlayKey, s.OverlayQuiet, s.Source, s.GameExe, s.Lang = "", false, "", "", ""
+		s.OverlayPad, s.WonQuiet = "", false
 		s.Friends, s.Prepared = nil, false
+		s.Bot, s.BotNames, s.BotChars, s.OwnLevel = nil, nil, nil, false // the bots read these when a match begins
 	}
 	a, _ := json.Marshal(used)
 	b, _ := json.Marshal(now)

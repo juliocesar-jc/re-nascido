@@ -11,6 +11,8 @@ import (
 	"syscall"
 	"time"
 	"unsafe"
+
+	"reverse-offline/internal/gamepad"
 )
 
 var (
@@ -89,6 +91,9 @@ const (
 	wmHotKey      = 0x0312
 	wmState       = 0x8001 // the state was looked at again
 	wmShow        = 0x8002 // the panel asked to show the overlay
+	wmPassword    = 0x8003 // Ctrl+V over the game
+	wmPad         = 0x8004 // a key of the panel, from the controller
+	wmWon         = 0x8005 // an achievement to show
 
 	hotKeyID     = 1
 	noticeTimer  = 1
@@ -173,14 +178,19 @@ type Overlay struct {
 	logo    image.Image
 	problem atomic.Value // string
 
-	main, note uintptr // windows
-	ready      chan struct{}
+	main, note, won uintptr // windows
+	ready           chan struct{}
 
 	mu   sync.Mutex
 	last State
 	news []string
 	msg  string // answer of the last action
 	busy bool
+	wins []Won // to show
+
+	typing atomic.Bool // a password is being typed
+	open   atomic.Bool // shown, for the other goroutines
+	hasPad atomic.Bool
 
 	// window thread only
 	shown   bool
@@ -196,6 +206,12 @@ type Overlay struct {
 	scale   float64
 	notice  string
 	pending []string
+	byPad   bool     // the controller was the last thing used
+	mouse   [2]int32 // where it was; x < 0 = not known
+
+	wonNow   Won
+	wonAt    time.Time // when it began to rise, zero = none is on the screen
+	wonPlace rect
 }
 
 type row struct {
@@ -216,6 +232,7 @@ func Start(src Source) *Overlay {
 	<-o.ready
 	if o.main != 0 {
 		go o.watch()
+		go o.watchPad()
 	}
 	return o
 }
@@ -237,6 +254,10 @@ func (o *Overlay) watch() {
 	first := true
 	for {
 		now := o.src.State()
+		if first {
+			time.Sleep(100 * time.Millisecond) // watchPad looks for the controller meanwhile
+		}
+		now.HasPad = o.hasPad.Load()
 		if s, _, _ := o.state(); s.Server && !now.Server { // a restart is off for a moment: that is not news
 			time.Sleep(2 * time.Second)
 			now = o.src.State()
@@ -249,6 +270,31 @@ func (o *Overlay) watch() {
 		o.mu.Unlock()
 		pPostMessage.Call(o.main, wmState, 0, 0)
 		time.Sleep(time.Second)
+	}
+}
+
+// watchPad follows the controller while the game is open.
+func (o *Overlay) watchPad() {
+	var in gamepad.Reader
+	var p padWatch
+	for ; ; time.Sleep(20 * time.Millisecond) {
+		s, _, _ := o.state()
+		if open := o.open.Load(); !open && (!s.Game || Chords[s.Pad] == 0) {
+			o.hasPad.Store(false)
+			time.Sleep(500 * time.Millisecond)
+			continue
+		}
+		now := time.Now()
+		st, ok := in.Read(now)
+		o.hasPad.Store(ok)
+		if k := p.step(st, s.Pad, o.open.Load(), now); k == padToggle {
+			if front, _, _ := pGetForeground.Call(); !o.open.Load() && front != findGameWindow() {
+				continue // the player is in another program
+			}
+			pPostMessage.Call(o.main, wmHotKey, 1, 0)
+		} else if k != 0 {
+			pPostMessage.Call(o.main, wmPad, uintptr(k), 0)
+		}
 	}
 }
 
@@ -277,6 +323,7 @@ func (o *Overlay) run() {
 	o.main = make1("RENascidoOverlay", syscall.NewCallback(mainProc), topmost|toolWindow|layered, 244)
 	// the notice never takes the focus nor the mouse
 	o.note = make1("RENascidoAviso", syscall.NewCallback(noteProc), topmost|toolWindow|layered|transparent|noActivate, 232)
+	o.won = make1("RENascidoConquista", syscall.NewCallback(wonProc), topmost|toolWindow|layered|transparent|noActivate, 250)
 	if o.main == 0 {
 		o.problem.Store("O Windows não deixou criar a janela por cima do jogo.")
 	}
@@ -312,6 +359,10 @@ func llKeyboardProc(code int32, wParam, lParam uintptr) uintptr {
 				pPostMessage.Call(o.main, wmHotKey, 0, 0)
 				return 1
 			}
+		} else if vk == vkV && !o.shown && held(vkControl) && !o.typing.Load() {
+			if fg, _, _ := pGetForeground.Call(); fg != 0 && fg == findGameWindow() {
+				pPostMessage.Call(o.main, wmPassword, 0, 0) // the game gets the key too: it does nothing with it in its menus
+			}
 		} else if o.shown && panelKey(vk) {
 			// Windows may refuse to give us the keyboard while the game is loading: take these keys from here
 			if fg, _, _ := pGetForeground.Call(); fg != o.main && fg == findGameWindow() {
@@ -342,6 +393,7 @@ func mainProc(h, msg, w, l uintptr) uintptr {
 	x, y := int32(int16(l)), int32(int16(l>>16))
 	switch msg {
 	case wmHotKey:
+		o.byPad = w == 1
 		if o.shown {
 			o.hide(true)
 		} else {
@@ -357,6 +409,16 @@ func mainProc(h, msg, w, l uintptr) uintptr {
 		if !o.shown {
 			o.show()
 		}
+		return 0
+	case wmPad:
+		if o.shown {
+			o.byPad = true
+			o.keyDown(w)
+		}
+		return 0
+	case wmPassword:
+		s, _, _ := o.state()
+		o.typePassword(toType(s, o.copied()))
 		return 0
 	case wmState:
 		o.refresh()
@@ -375,9 +437,17 @@ func mainProc(h, msg, w, l uintptr) uintptr {
 	case wmEraseBkgnd:
 		return 1
 	case wmKeyDown:
+		o.byPad = false
 		o.keyDown(w)
 		return 0
 	case wmMouseMove:
+		if at := [2]int32{x, y}; o.mouse[0] < 0 || at == o.mouse { // the window came to the mouse, not the mouse to it
+			o.mouse = at
+			return 0
+		} else if o.mouse = at; o.byPad {
+			o.byPad = false
+			o.redraw()
+		}
 		for i, r := range o.rows {
 			if r.at.has(x, y) && i != o.sel {
 				o.sel, o.asking = i, ""
@@ -473,7 +543,7 @@ func (o *Overlay) refresh() {
 					o.problem.Store("A tecla " + want + " já está em uso por outro programa. Escolha outra em Opções, Sistema.")
 					kept := fresh[:0:0]
 					for _, n := range fresh {
-						if n != opens(o.last.Lang, want) {
+						if n != opens(s) {
 							kept = append(kept, n)
 						}
 					}
@@ -606,10 +676,18 @@ func (o *Overlay) show() {
 	// First onto that monitor, so its scale is the one used for the size.
 	pSetWindowPos.Call(o.main, topmostPos, uintptr(at.L), uintptr(at.T), 10, 10, posNoAct)
 	o.scale = o.dpi(o.main)
-	o.shown = true
+	o.shown, o.mouse = true, [2]int32{-1, -1}
+	o.open.Store(true)
 	o.redraw()
 	pShowWindow.Call(o.main, 5)
 	pClipCursor.Call(0) // games keep the mouse inside their window
+	if o.byPad {        // Windows gives the front only to who had the last input, and does not count the controller
+		var nothing struct {
+			kind uint32
+			rest [36]byte
+		} // INPUT of a mouse that does not move
+		pSendInput.Call(1, uintptr(unsafe.Pointer(&nothing)), unsafe.Sizeof(nothing))
+	}
 	pSetForeground.Call(o.main)
 }
 
@@ -618,6 +696,7 @@ func (o *Overlay) hide(back bool) {
 		return
 	}
 	o.shown = false
+	o.open.Store(false)
 	pShowWindow.Call(o.main, swHide)
 	if ok, _, _ := pIsWindow.Call(o.prev); back && ok != 0 {
 		pSetForeground.Call(o.prev)
@@ -718,9 +797,13 @@ func (o *Overlay) press() {
 	case r.id == "back":
 		o.hide(true)
 		return
+	case r.id == "type":
+		o.hide(true)
+		o.typePassword(s.Room)
+		return
 	case r.id == "copy":
 		m := tr(s.Lang, "Não deu para copiar. Tente de novo.")
-		if o.copyText(invite(s)) {
+		if o.copyText(s.Room) {
 			m = tr(s.Lang, "Copiado. Cole no chat do pessoal.")
 		}
 		o.mu.Lock()
@@ -748,18 +831,14 @@ func (o *Overlay) press() {
 	}
 }
 
+const unicodeText = 13
+
 func (o *Overlay) copyText(t string) bool {
 	u, err := syscall.UTF16FromString(t)
 	if err != nil {
 		return false
 	}
-	ok := uintptr(0)
-	for i := 0; i < 5 && ok == 0; i++ { // another program may be using it right now
-		if ok, _, _ = pOpenClipboard.Call(o.main); ok == 0 {
-			time.Sleep(20 * time.Millisecond)
-		}
-	}
-	if ok == 0 {
+	if !o.openClipboard() {
 		return false
 	}
 	defer pCloseClipboard.Call()
@@ -772,7 +851,6 @@ func (o *Overlay) copyText(t string) bool {
 	pMoveMemory.Call(p, uintptr(unsafe.Pointer(&u[0])), n)
 	pGlobalUnlock.Call(mem)
 	pEmptyClipboard.Call()
-	const unicodeText = 13
 	if r, _, _ := pSetClipboard.Call(unicodeText, mem); r == 0 { // from here on the memory belongs to Windows
 		pGlobalFree.Call(mem)
 		return false
@@ -856,14 +934,25 @@ const (
 
 // text writes one line, vertically centred in r; what does not fit ends in "...".
 func text(dc uintptr, s string, r rect, face string, size float64, color uintptr, align uintptr) {
+	const singleLine, vcenter = 0x20, 0x4
+	write(dc, s, r, face, size, color, align|singleLine|vcenter)
+}
+
+// paragraph writes in as many lines as fit in r.
+func paragraph(dc uintptr, s string, r rect, face string, size float64, color uintptr) {
+	const wordBreak, editControl = 0x10, 0x2000 // the second one leaves out a line that would be cut in half
+	write(dc, s, r, face, size, color, wordBreak|editControl)
+}
+
+func write(dc uintptr, s string, r rect, face string, size float64, color uintptr, how uintptr) {
 	height := -int32(size)
 	f, _, _ := pFont.Call(uintptr(height), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, uintptr(unsafe.Pointer(utf16(face))))
 	old, _, _ := pSelect.Call(dc, f)
 	pTextColor.Call(dc, color)
 	u, err := syscall.UTF16FromString(s)
 	if err == nil {
-		const singleLine, vcenter, noPrefix, ellipsis = 0x20, 0x4, 0x800, 0x8000
-		pDrawText.Call(dc, uintptr(unsafe.Pointer(&u[0])), uintptr(len(u)-1), uintptr(unsafe.Pointer(&r)), align|singleLine|vcenter|noPrefix|ellipsis)
+		const noPrefix, ellipsis = 0x800, 0x8000
+		pDrawText.Call(dc, uintptr(unsafe.Pointer(&u[0])), uintptr(len(u)-1), uintptr(unsafe.Pointer(&r)), how|noPrefix|ellipsis)
 	}
 	pSelect.Call(dc, old)
 	pDeleteObject.Call(f)
@@ -875,7 +964,9 @@ func (o *Overlay) drawMain(dc uintptr, w, h int32) {
 	fill(dc, rect{0, 0, o.px(4), h}, cRed)
 	o.drawLogo(dc, o.px(margin), o.px(24), o.px(190))
 	key := s.Key
-	if key == Off || key == "" {
+	if o.byPad {
+		key = "B"
+	} else if key == Off || key == "" {
 		key = "Esc"
 	}
 	right := o.px(panelWidth - margin)
@@ -923,6 +1014,9 @@ func (o *Overlay) drawMain(dc uintptr, w, h int32) {
 	}
 	if msg == "" {
 		msg = tr(s.Lang, "Setas e Enter, ou o mouse. O jogo não pausa.")
+		if o.byPad {
+			msg = tr(s.Lang, "Direcional e A. B fecha. O jogo não pausa.")
+		}
 	}
 	text(dc, msg, rect{o.px(margin), h - o.px(50), right, h - o.px(18)}, fontText, 13*k, cMute, alignLeft)
 }
@@ -933,13 +1027,16 @@ func (o *Overlay) drawNote(dc uintptr, w, h int32) {
 	text(dc, o.notice, rect{int32(16 * k), 0, w - int32(16*k), h}, fontCond, 20*k, cInk, alignCenter)
 }
 
-// drawLogo scales the panel's logo (averaging, so it stays clean) over the background colour.
 func (o *Overlay) drawLogo(dc uintptr, x, y, w int32) {
-	if o.logo == nil {
-		return
+	if o.logo != nil {
+		b := o.logo.Bounds()
+		o.drawImage(dc, o.logo, x, y, w, int32(int(w)*b.Dy()/b.Dx()))
 	}
-	b := o.logo.Bounds()
-	h := int32(int(w) * b.Dy() / b.Dx())
+}
+
+// drawImage scales a picture (averaging, so it stays clean) over the background colour.
+func (o *Overlay) drawImage(dc uintptr, img image.Image, x, y, w, h int32) {
+	b := img.Bounds()
 	pix := make([]byte, int(w)*int(h)*4)
 	for j := 0; j < int(h); j++ {
 		for i := 0; i < int(w); i++ {
@@ -948,7 +1045,7 @@ func (o *Overlay) drawLogo(dc uintptr, x, y, w int32) {
 			var r, g, bl, a, n uint64
 			for yy := y0; yy < max(y1, y0+1); yy++ {
 				for xx := x0; xx < max(x1, x0+1); xx++ {
-					cr, cg, cb, ca := o.logo.At(xx, yy).RGBA() // already multiplied by the transparency
+					cr, cg, cb, ca := img.At(xx, yy).RGBA() // already multiplied by the transparency
 					r, g, bl, a, n = r+uint64(cr), g+uint64(cg), bl+uint64(cb), a+uint64(ca), n+1
 				}
 			}

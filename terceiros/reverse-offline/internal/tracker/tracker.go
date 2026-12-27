@@ -108,6 +108,40 @@ func (m *mem) pos(o uint64) ([3]float64, bool) {
 	return v, true
 }
 
+func (m *mem) yaw(o uint64) (float64, bool) {
+	b := m.rd(m.transform(o)+0x40, 16)
+	if len(b) != 16 {
+		return 0, false
+	}
+	y := float64(math.Float32frombits(binary.LittleEndian.Uint32(b[4:])))
+	w := float64(math.Float32frombits(binary.LittleEndian.Uint32(b[12:])))
+	return 2 * math.Atan2(y, w), true
+}
+
+// look reads every body. nil = there is none. The host's is in slot 0; between two of its lives another one stands in,
+// so that the bots do not freeze.
+func (m *mem) look(slots map[int]obj) *bots.Positions {
+	r := &bots.Positions{Slots: map[int]bots.SlotPos{}}
+	first := -1
+	for n, o := range slots {
+		p, ok := m.pos(o.addr)
+		if !ok {
+			continue
+		}
+		s := bots.SlotPos{X: p[0], Y: p[1], Z: p[2], Name: o.name}
+		s.Yaw, s.HasYaw = m.yaw(o.addr)
+		r.Slots[n] = s
+		if first < 0 || n < first {
+			first = n
+			r.X, r.Y, r.Z, r.Yaw, r.HasYaw = s.X, s.Y, s.Z, s.Yaw, s.HasYaw
+		}
+	}
+	if first < 0 {
+		return nil
+	}
+	return r
+}
+
 // Tracker publishes the latest positions.
 type Tracker struct {
 	root   string
@@ -174,27 +208,13 @@ func (t *Tracker) run() {
 					logf("host body: %s", h.name)
 				}
 			}
-			host, ok := slots[0]
-			if ok {
-				if hp, ok := m.pos(host.addr); ok {
-					rec := &bots.Positions{X: hp[0], Y: hp[1], Z: hp[2], Slots: map[int]bots.SlotPos{}}
-					if qb := m.rd(m.transform(host.addr)+0x40, 16); len(qb) == 16 {
-						qy := float64(math.Float32frombits(binary.LittleEndian.Uint32(qb[4:])))
-						qw := float64(math.Float32frombits(binary.LittleEndian.Uint32(qb[12:])))
-						rec.Yaw, rec.HasYaw = 2*math.Atan2(qy, qw), true
-					}
-					for sl, o := range slots {
-						if pp, ok := m.pos(o.addr); ok {
-							rec.Slots[sl] = bots.SlotPos{X: pp[0], Y: pp[1], Z: pp[2], Name: o.name}
-						}
-					}
-					t.latest.Store(rec)
-					t.at.Store(now.UnixNano())
-					t.write(rec, now)
-					if now.Sub(lastTrail) >= 500*time.Millisecond {
-						lastTrail = now
-						t.trail(rec, now)
-					}
+			if rec := m.look(slots); rec != nil {
+				t.latest.Store(rec)
+				t.at.Store(now.UnixNano())
+				t.write(rec, now)
+				if now.Sub(lastTrail) >= 500*time.Millisecond {
+					lastTrail = now
+					t.trail(rec, now)
 				}
 			}
 			if !t.wait(100 * time.Millisecond) {

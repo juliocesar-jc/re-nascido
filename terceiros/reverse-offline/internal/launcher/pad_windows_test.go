@@ -3,15 +3,17 @@ package launcher
 import (
 	"testing"
 	"time"
+
+	"reverse-offline/internal/gamepad"
 )
 
 func TestPad(t *testing.T) {
-	for want, s := range map[int]padState{
-		keyUp: {buttons: 0x1}, keyDown: {thumbs: [4]int16{0, -30000}}, keyLeft: {buttons: 0x4}, keyRight: {thumbs: [4]int16{30000}},
-		keyOK: {buttons: 0x1000}, keyBack: {buttons: 0x2000}, keyPrev: {buttons: 0x100}, keyNext: {buttons: 0x200},
-		keyExtra: {buttons: 0x4000}, 0: {lt: 255, thumbs: [4]int16{5000, 5000}},
+	for want, s := range map[int]gamepad.State{
+		keyUp: {Buttons: 0x1}, keyDown: {Y: -30000}, keyLeft: {Buttons: 0x4}, keyRight: {X: 30000},
+		keyOK: {Buttons: 0x1000}, keyBack: {Buttons: 0x2000}, keyPrev: {Buttons: 0x100}, keyNext: {Buttons: 0x200},
+		keyExtra: {Buttons: 0x4000}, 0: {X: 5000, Y: 5000},
 	} {
-		if got := s.key(); got != want {
+		if got := padKey(s); got != want {
 			t.Errorf("%+v: %d, want %d", s, got, want)
 		}
 	}
@@ -32,5 +34,84 @@ func TestPad(t *testing.T) {
 	step(keyUp, time.Millisecond, 1)
 	if !u.usingPad || u.keyName(keyOK) != "A" {
 		t.Error("the hints should show the controller's buttons")
+	}
+}
+
+// The hints follow what is being used, at once, in both directions.
+func TestInputChanges(t *testing.T) {
+	u, p, now := &ui{box: &dialog{labels: []string{"a", "b"}}, mx: -1, my: -1}, &pad{}, time.Now()
+	pad := func() {
+		t.Helper()
+		p.press(u, 0, now)
+		if p.press(u, keyDown, now); u.keyName(keyOK) != "A" {
+			t.Error("not the controller's")
+		}
+	}
+	back := func(what string, f func()) {
+		t.Helper()
+		if f(); u.keyName(keyOK) != "Enter" {
+			t.Errorf("still the controller's after %s", what)
+		}
+	}
+	pad()
+	if u.mouseMove(500, 300); !u.usingPad {
+		t.Error("the window found the mouse, which did not move")
+	}
+	if u.mouseMove(502, 301); !u.usingPad {
+		t.Error("the table shook")
+	}
+	back("the mouse moved", func() { u.mouseMove(510, 300) })
+	pad()
+	back("the mouse moved from there", func() { u.mouseMove(520, 300) })
+	pad()
+	back("a key", func() { u.keyDown('Z', false) })
+	pad()
+	back("a click", func() { u.mouseDown(1, 1) })
+	pad()
+	back("the wheel", func() { u.wheel(1) })
+	pad()
+}
+
+// Only a difficulty of the player's own shows what it is made of, and it comes back as it was.
+func TestOwnLevel(t *testing.T) {
+	u := &ui{lang: "pt"}
+	u.set.Bot.setLevel(levels[1])
+	pick := func(i int) { u.levelRows()[0].set(i) }
+	rows := func(at, n int) {
+		t.Helper()
+		if r := u.levelRows(); r[0].at != at || len(r) != n {
+			t.Errorf("at %d with %d rows, want %d with %d", r[0].at, len(r), at, n)
+		}
+	}
+	rows(1, 1)
+	pick(3)
+	rows(3, 13)
+	miss := u.levelRows()[1]
+	miss.set(20)
+	if u.set.Bot.Miss != 1 {
+		t.Error(u.set.Bot.Miss)
+	}
+	pick(0)
+	rows(0, 1)
+	if u.set.Bot.level() != levels[0] {
+		t.Error(u.set.Bot.level())
+	}
+	pick(3)
+	if rows(3, 13); u.set.Bot.Miss != 1 {
+		t.Error("the player's own difficulty was lost")
+	}
+	u.set.OwnLevel = false // chosen in an older version
+	rows(3, 13)
+}
+
+func TestSeen(t *testing.T) {
+	u, now := &ui{lang: "pt"}, time.Date(2026, 12, 27, 0, 30, 0, 0, time.Local)
+	for ago, want := range map[time.Duration]string{time.Minute: "Última vez hoje", time.Hour: "Última vez ontem", 25 * time.Hour: "Última vez há 2 dias"} {
+		if got := u.seen(now.Add(-ago).Unix(), now); got != want {
+			t.Errorf("%v: %q", ago, got)
+		}
+	}
+	if u.seen(0, now) != "" {
+		t.Error("never seen")
 	}
 }
