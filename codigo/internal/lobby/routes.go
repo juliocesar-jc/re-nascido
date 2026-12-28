@@ -244,39 +244,25 @@ func (l *Lobby) joinSession(r *request) (map[string]any, error) {
 			}
 		}
 	}
-	spare := ""
 	if !s.reservedHas(account) {
-		full := len(s.Players) >= s.Capacity
-		if full && (!s.private() || s.spareBot() == "") {
+		if len(s.Players) >= s.Capacity {
 			return nil, apiErr(409, "That match is closed or full.")
 		}
 		if !s.private() || r.keyword != s.Keyword {
 			return nil, apiErr(403, "You weren't invited to this match.")
 		}
-		if full {
-			if s.JoinDisabled {
-				return nil, apiErr(409, "That match is closed or full.")
-			}
-			spare = s.spareBot()
-		}
 	}
 	if p := s.Players[account]; p != nil {
 		return joinReply(s, p), nil // already in
 	}
-	if spare == "" && (s.JoinDisabled || len(s.Players) >= s.Capacity) {
+	if s.JoinDisabled || len(s.Players) >= s.Capacity {
 		return nil, apiErr(409, "That match is closed or full.")
-	}
-	// The bot gives its seat to the person in one signaling update: a two-player room must not pass through
-	// a one-player line-up, which would tear the connection down, and existing peers get one clean line-up change.
-	signalingRunning := s.Allocated
-	if spare != "" {
-		l.dropSeat(s, spare, "")
 	}
 	if !s.reservedHas(account) {
 		s.Reserved = append(s.Reserved, account)
 	}
 	l.addPlayer(s, account, player)
-	if signalingRunning {
+	if s.Allocated {
 		l.refreshSignaling(s, account)
 	} else {
 		l.tryAllocate(s)
@@ -308,12 +294,6 @@ func (l *Lobby) updateMember(r *request) (map[string]any, error) {
 		reason := r.query["reason"]
 		if r.host && s.private() && target != s.Representative && reason == "" {
 			reason = "kicked"
-			if IsBot(target) {
-				if s.refused == nil {
-					s.refused = map[string]bool{}
-				}
-				s.refused[target] = true
-			}
 		}
 		l.leaveSession(s, target, reason)
 		return empty()
@@ -415,7 +395,7 @@ func (l *Lobby) sendMessage(r *request) (map[string]any, error) {
 }
 
 // createPrivate is POST /v1/gameSession: a private lobby with the caller as host, joined by keyword.
-// With bots on, they take the remaining seats (roomBots).
+// No bot ever takes a seat in it (see seats.go).
 func (l *Lobby) createPrivate(account string, body map[string]any) (map[string]any, error) {
 	if l.inSession(account) {
 		return nil, apiErr(409, "Leave your current match before creating another.")
@@ -467,8 +447,6 @@ func (l *Lobby) createPrivate(account string, body map[string]any) (map[string]a
 	}
 	l.addPlayer(s, account, player)
 	logf("%s created private session %s (keyword %q, max %d players)", account, s.ID[:8], keyword, s.Capacity)
-	s.Reserved = append(s.Reserved, l.roomBots(account, s.Capacity)...)
-	l.botsJoin(s)
 	return map[string]any{"gameSessions": []any{map[string]any{"sessionId": s.ID, "gameSessionSequenceNo": s.Sequence,
 		"keyword": keyword, "serviceEncryptionKey": "",
 		"member": map[string]any{"players": []any{player}, "spectators": []any{}}}}}, nil

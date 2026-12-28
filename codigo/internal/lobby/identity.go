@@ -29,18 +29,8 @@ func (l *Lobby) BotAccounts() []string {
 // HostAccount is the player on the PC that runs the server.
 var HostAccount = AccountForIP("127.0.0.1")
 
-// roomBots lists the bots for a new private room: they fill it, but each friend who may still come keeps a seat
-// (see balance). Only the room of this PC's player gets them: the bots find their way with the positions read from
-// the game on this PC, and it is its game that runs the match.
-func (l *Lobby) roomBots(owner string, capacity int) []string {
-	if owner != HostAccount {
-		return nil
-	}
-	return l.botsUpTo(capacity - 1 - l.coming(nil, owner))
-}
-
-// SetBots changes how many bots there are, with the server running. It is for the next match and for the rooms still
-// open: a match that already began keeps the bots it has.
+// SetBots changes how many bots there are, with the server running. It is for the next public match: one that already
+// began keeps the bots it has.
 func (l *Lobby) SetBots(n int) {
 	l.mu.Lock()
 	if n = clamp(n, 0, 9); n != l.Bots {
@@ -57,7 +47,7 @@ func (l *Lobby) SetInvited(n int) {
 	l.mu.Unlock()
 }
 
-// SetGuests changes how many people from other PCs there are: each keeps a seat in a new room, and a public match
+// SetGuests changes how many people from other PCs there are: a public match
 // waits for those who are still around (see awaited).
 func (l *Lobby) SetGuests(n int) {
 	l.mu.Lock()

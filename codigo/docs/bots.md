@@ -37,8 +37,10 @@ loading and the host drops it a minute later: this was the freeze of every match
 
 Checked on 28/12/2026 with two games open on one PC, one as the host and one coming in by the VPN address, in a
 public match the lobby filled with four bots: both games loaded, the bots fought each other and the host (ten bot
-deaths in the first 80 s), and the match ran its five minutes and ended by itself. Not yet checked between two PCs,
-nor in a room with a password.
+deaths in the first 80 s), and the match ran its five minutes and ended by itself. Not yet checked between two PCs.
+
+Bots play public matches only. A room with a password is for people alone, whatever the options: its owner can start
+only once every other member has marked "ready", and the lobby never seats a bot there (`internal/lobby/seats.go`).
 
 When studying a match, do not log every relayed packet on the signaling goroutine: it delays the bots' input enough
 for their shots to stop counting, which looks like a bug of the match.

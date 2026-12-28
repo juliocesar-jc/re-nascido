@@ -49,7 +49,7 @@ func matchSize(s Settings) int {
 }
 
 // friendBots: how many bots may play along with friends: as many as fit, whatever number was picked for the matches
-// against bots, so that the match is always full. A person never loses their place to one (see lobby.balance).
+// against bots, so that the match is always full. They only play in the public match, never in a private room.
 func friendBots(s Settings) int {
 	if !s.FriendBots || s.Mode == "joiner" {
 		return 0
@@ -628,7 +628,7 @@ func (p *Panel) start(s Settings) string {
 	}
 	os.Remove(p.r().Presence()) // from the last time
 	online, withFriends := p.onlineIP(), friendBots(s)
-	if online != "" { // a public match waits for the people only; bots, if wanted, join the private room
+	if online != "" { // the public match waits for the people; bots, if wanted, take the seats left in it, never in a private room
 		s.Mode, s.Bots, s.People = "host", 0, 2
 	}
 	opt := server.Options{Root: p.Root, Ports: []int{s.Port}, Bots: s.Bots, Players: matchSize(s), FillWait: 15, TU: s.TU, Listen: online}
