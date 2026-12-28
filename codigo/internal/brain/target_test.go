@@ -377,3 +377,30 @@ func TestNeverWalksPastSomeoneInSight(t *testing.T) {
 		t.Fatalf("the bot walks past the person in front of it, after slot %d", x.Slot)
 	}
 }
+
+// With a gun on them from the side, the better players turn on whoever holds it; the beginners finish their thought.
+func TestTurnsOnWhoeverAimsAtIt(t *testing.T) {
+	for _, level := range []int{0, 3} {
+		Reset()
+		cfg := Defaults()
+		cfg.AILevel = level
+		b := New(cfg, nil)
+		me := nav.Vec{0, 0, 0}
+		victim, shooter := at(1, 10, 0, true), at(2, 0, 10, true)
+		if x, ok := b.Choose(0, me, []Body{victim}); !ok || x.Slot != 1 {
+			t.Fatalf("level %d: first choice = %+v", level, x)
+		}
+		var x Body
+		for _, now := range []float64{0.1, 0.3, 0.5} {
+			b.social.lastAttacker, b.social.lastAttackerAt = 2, now
+			x, _ = b.Choose(now, me, []Body{victim, shooter})
+		}
+		want := 1
+		if level == 3 {
+			want = 2
+		}
+		if x.Slot != want {
+			t.Fatalf("level %d: half a second after being aimed at from the side it is on slot %d, want %d", level, x.Slot, want)
+		}
+	}
+}
