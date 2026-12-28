@@ -15,8 +15,6 @@ var (
 	kernel32       = syscall.NewLazyDLL("kernel32.dll")
 	pReadMemory    = kernel32.NewProc("ReadProcessMemory")
 	pWriteMemory   = kernel32.NewProc("WriteProcessMemory")
-	pProtect       = kernel32.NewProc("VirtualProtectEx")
-	pFlush         = kernel32.NewProc("FlushInstructionCache")
 	pModule32First = kernel32.NewProc("Module32FirstW")
 )
 
@@ -147,14 +145,8 @@ func keep(pid uint32) (msg string, ok bool) {
 	}
 	for _, w := range wipes {
 		to := at + uintptr(w)
-		var old, back uint32
-		if r, _, e := pProtect.Call(uintptr(h), to, callLen, 0x40, uintptr(unsafe.Pointer(&old))); r == 0 {
-			return "could not unlock its memory: " + e.Error(), false
-		}
-		var wrote uintptr
+		var wrote uintptr // Windows itself lets the write through to code and refreshes it, as it does for a debugger
 		r, _, e := pWriteMemory.Call(uintptr(h), to, uintptr(unsafe.Pointer(&nop[0])), callLen, uintptr(unsafe.Pointer(&wrote)))
-		pProtect.Call(uintptr(h), to, callLen, uintptr(old), uintptr(unsafe.Pointer(&back)))
-		pFlush.Call(uintptr(h), to, callLen)
 		if r == 0 || wrote != callLen {
 			return "could not write to its memory: " + e.Error(), false
 		}
