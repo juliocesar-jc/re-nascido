@@ -418,7 +418,7 @@ func migrateBotSettings(bot map[string]any) {
 		{.55, .85, 4.5, 5, 1.3, .85, .30, 28, 3.9, 1.8, 7, 14, 8, .08, 1.2, .25, 0},
 		{.25, .42, 6.5, 9, .65, .50, .55, 28, 3.9, 1.8, 7, 14, 18, .18, 2.5, .65, 1},
 		{.05, .22, 8.5, 11, .38, .28, .82, 30, 3.9, 1.8, 7, 14, 28, .25, 4.0, .95, 2},
-		{.02, .15, 9.5, 12, .22, .20, .92, 38, 3.9, 1.8, 7, 14, 36, .30, 5.0, 1.0, 3},
+		{.03, .16, 9.2, 11, .25, .22, .90, 36, 3.9, 1.8, 7, 14, 34, .29, 4.8, 1.0, 3},
 	}
 	matches := func(p preset, checkAim bool) bool {
 		ok := true
@@ -488,6 +488,13 @@ func migrateBotSettings(bot map[string]any) {
 		for i, k := range []string{"aim_track", "lead", "memory", "skill_chance"} {
 			bot[k] = vals[i]
 		}
+	}
+	// The development RC5 preview had a Nightmare preset that maxed every raw stat; upgrade exact matches to
+	// the current tactical Nightmare (keeps custom tweaks untouched).
+	oldPreviewNightmare := preset{.02, .15, 9.5, 12, .22, .20, .92, 38, 3.9, 1.8, 7, 14, 36, .30, 5.0, 1.0, 3}
+	if matches(oldPreviewNightmare, true) {
+		setPreset(fresh[3])
+		return
 	}
 	if _, ok := bot["ai_level"]; ok {
 		return

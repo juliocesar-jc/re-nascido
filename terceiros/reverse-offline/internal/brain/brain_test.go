@@ -294,3 +294,141 @@ func TestPickCoverOnRealMap(t *testing.T) {
 	}
 	t.Skip("no cover scenario found on the loaded nav grids")
 }
+
+// A full-body skill roots the bot and locks dodges; Roam also honours the root without dropping its path.
+func TestRootedStopsMovementAndDodgeLock(t *testing.T) {
+	Reset()
+	cfg := Defaults()
+	cfg.RollChance, cfg.Reaction, cfg.TurnRate = 1, [2]float64{0, 0}, 100
+	b := New(cfg, nil)
+	b.Reset()
+	b.losT, b.LOS = 0.01, true
+	b.nodes = []nav.Vec{{0, 0, 2.5}}
+	b.adj = []map[int]bool{{}}
+	res := nav.Vec{0, 0, 0}
+	host := Host{X: 10, Z: 0, Yaw: -math.Pi / 2, HasYaw: true} // aiming straight at the bot
+	b.Rooted, b.DodgeLock = true, true
+	act := b.Step(0.1, 0.1, host, &res)
+	if act.Moving || b.State != "skill" {
+		t.Fatalf("rooted bot moved: %+v state=%q", act, b.State)
+	}
+	if act.Pos[0] != 0 || act.Pos[2] != 0 {
+		t.Fatalf("rooted bot drifted: %+v", act.Pos)
+	}
+	if b.lastDodge != -99 || b.rollT0 != nil || act.RollEdge {
+		t.Fatalf("dodge lock was ignored: lastDodge=%.2f act=%+v", b.lastDodge, act)
+	}
+
+	room := New(cfg, nil)
+	room.Reset()
+	room.nodes = []nav.Vec{{10, 0, 0}, {12, 0, 0}}
+	room.adj = []map[int]bool{{1: true}, {0: true}}
+	room.Rooted = true
+	room.path = []nav.Vec{{10, 0, 0}}
+	act = room.Roam(0.1, 0.1, &res)
+	if act.Moving {
+		t.Fatalf("rooted Roam walked: %+v", act)
+	}
+	if len(room.path) != 1 {
+		t.Fatalf("rooted Roam dropped its path: %v", room.path)
+	}
+}
+
+// Creature chase uses a deadband around MeleeStop, so it does not flip moving/stopped every tick at the edge.
+func TestCreatureChaseHysteresis(t *testing.T) {
+	Reset()
+	b := New(Defaults(), nil)
+	b.Melee, b.MeleeSpeed, b.MeleeStop = true, 4, 1.3
+	b.Reset()
+	res := nav.Vec{0, 0, 0}
+	step := func(x float64) bool {
+		b.pos = &nav.Vec{0, 0, 0}
+		b.path, b.nextPlan = nil, 0
+		b.Step(0.1, 0.1, Host{X: x}, &res)
+		return b.chasing
+	}
+	if step(1.50) {
+		t.Fatal("started chasing inside the stop deadband")
+	}
+	if !step(1.70) {
+		t.Fatal("did not start chasing beyond stop+deadband")
+	}
+	if !step(1.50) {
+		t.Fatal("stopped chasing inside the hysteresis band")
+	}
+	if step(1.19) {
+		t.Fatal("kept chasing after entering stopping distance")
+	}
+	if step(1.50) {
+		t.Fatal("restarted chasing inside the deadband")
+	}
+}
+
+// WantClose presses in toward a ready close-range skill instead of holding pistol distance.
+func TestPressureClosesDistance(t *testing.T) {
+	Reset()
+	cfg := Defaults()
+	cfg.Reaction, cfg.TurnRate = [2]float64{0, 0}, 100
+	b := New(cfg, nil)
+	b.Reset()
+	b.losT, b.LOS = 0.01, true
+	zero := 0.0
+	b.seenSince = &zero
+	b.nodes = []nav.Vec{{2.5, 0, 0}, {5, 0, 0}, {8, 0, 0}}
+	b.adj = []map[int]bool{{1: true}, {0: true, 2: true}, {1: true}}
+	b.WantClose, b.CloseDist = true, 2.5
+	res := nav.Vec{0, 0, 0}
+	act := b.Step(0.1, 0.1, Host{X: 8}, &res)
+	if !act.Moving || b.State != "pressure" {
+		t.Fatalf("aggressive bot did not press in: state=%q act=%+v", b.State, act)
+	}
+	if act.Pos[0] <= 0.2 {
+		t.Fatalf("pressure did not close distance: %+v", act.Pos)
+	}
+}
+
+// Trigger discipline shortens bursts at long range instead of dumping a full magazine.
+func TestBurstDisciplineByDistance(t *testing.T) {
+	run := func(dist float64) int {
+		Reset()
+		cfg := Defaults()
+		cfg.Burst, cfg.Far, cfg.Catchup, cfg.ShootRange = [2]int{10, 10}, 10, 100, 50
+		cfg.Reaction, cfg.TurnRate = [2]float64{0, 0}, 100
+		b := New(cfg, nil)
+		b.Reset()
+		b.losT, b.LOS = 0.01, true
+		zero := 0.0
+		b.seenSince = &zero
+		b.nextShot = 100 // do not consume a round yet; inspect the burst size chosen
+		b.pos = &nav.Vec{0, 0, 0}
+		res := nav.Vec{0, 0, 0}
+		b.Step(0.1, 0.01, Host{X: dist}, &res)
+		return b.burstLeft
+	}
+	near, far := run(5), run(25)
+	if near != 10 || far >= near || far < 2 || far > 4 {
+		t.Fatalf("burst sizes near=%d far=%d, want 10 at 5 m and a short 2-4 burst at 25 m", near, far)
+	}
+}
+
+// Low-magazine discipline caps the next burst instead of letting one spray empty the remaining rounds.
+func TestBurstCapLimitsLowAmmoSpray(t *testing.T) {
+	Reset()
+	cfg := Defaults()
+	cfg.Burst, cfg.Catchup, cfg.ShootRange, cfg.Far = [2]int{10, 10}, 100, 50, 10
+	cfg.Reaction, cfg.TurnRate = [2]float64{0, 0}, 100
+	b := New(cfg, nil)
+	b.Reset()
+	b.losT, b.LOS = 0.01, true
+	zero := 0.0
+	b.seenSince = &zero
+	b.nextShot = 100
+	b.burstLeft = 0
+	b.BurstCap = 3
+	b.pos = &nav.Vec{0, 0, 0}
+	res := nav.Vec{0, 0, 0}
+	b.Step(0.1, 0.01, Host{X: 5}, &res)
+	if b.burstLeft != 3 {
+		t.Fatalf("burst = %d, want capped 3", b.burstLeft)
+	}
+}
