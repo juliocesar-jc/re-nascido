@@ -445,3 +445,72 @@ func TestHostAloneGetsBots(t *testing.T) {
 		h.l.Close()
 	}
 }
+
+// A room opened by a friend stays without bots after this PC's player goes in: its match runs on the friend's game,
+// which waited half a minute for the bots, let nobody start, and then put them out.
+func TestFriendRoomStaysWithoutBots(t *testing.T) {
+	const ana = "player-26-1-2-3"
+	h := newHarness(t, 2, 4)
+	defer h.l.Close()
+	h.l.SetGuests(1)
+	h.connect(ana)
+	h.connect(HostAccount)
+	res, err := h.l.Handle(ana, "POST", "/v1/gameSession", nil, func(string) string { return "" }, map[string]any{"maxPlayers": 6.0,
+		"member": map[string]any{"players": []any{map[string]any{"accountId": ana}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.l.mu.Lock()
+	s := h.l.sessions[sid(res)]
+	h.l.mu.Unlock()
+	if _, err := h.l.Handle(HostAccount, "POST", "/v1/gameSession/member/players", nil, func(k string) string {
+		return map[string]string{"X-Be-Session-Keyword": s.Keyword}[k]
+	}, joinBody(HostAccount, 7)); err != nil {
+		t.Fatal(err)
+	}
+	for range 3 {
+		h.l.tick()
+		h.l.mu.Lock()
+		if s.emptySince > 0 { // some seconds later
+			s.emptySince -= emptyFor
+		}
+		h.l.mu.Unlock()
+	}
+	h.l.mu.Lock()
+	defer h.l.mu.Unlock()
+	if got := seatedBots(s); got != 0 || s.people() != 2 {
+		t.Fatalf("a friend's room with this PC's player in it: %d bots, %d people", got, s.people())
+	}
+}
+
+// The members of a room with a code are marked as such for the bots, and those of a public match are not.
+func TestRoomMembersAreMarked(t *testing.T) {
+	h := newHarness(t, 1, 3)
+	defer h.l.Close()
+	h.connect(HostAccount)
+	res, err := h.l.Handle(HostAccount, "POST", "/v1/gameSession", nil, func(string) string { return "" }, map[string]any{"maxPlayers": 6.0,
+		"member": map[string]any{"players": []any{map[string]any{"accountId": HostAccount}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.l.mu.Lock()
+	defer h.l.mu.Unlock()
+	ms := h.l.members(h.l.sessions[sid(res)])
+	if len(ms) != 4 {
+		t.Fatalf("members: %+v", ms)
+	}
+	for _, m := range ms {
+		if !m.Room {
+			t.Errorf("%s is not marked as in a room", m.Account)
+		}
+	}
+	pub := h.l.newSession([]string{HostAccount, "bot-1"}, 6, 0, "")
+	for _, a := range pub.Reserved {
+		h.l.addPlayer(pub, a, h.l.botPlayer(a))
+	}
+	for _, m := range h.l.members(pub) {
+		if m.Room {
+			t.Errorf("%s of a public match is marked as in a room", m.Account)
+		}
+	}
+}

@@ -25,7 +25,10 @@ Matchmaking: the game posts a ticket (`rulesetName` match_master, MMR attribute)
 host picks the stage and announces it with `RPCReadyToStartGameMsg` (2f33dcc5, `playGroundID` = `LobbyUI.StageID`:
 1 RPD, 2 BH, 3 Village, 4 Tutorial, 5 Playground, 6 Test). It obeys an `RPCPlayGroundMsg` (3ca5c326: PlayGroundID,
 PrivateMatchReadyBits) sent to it by a joiner right after that joiner's PlayerJoin: script key `stage`, the
-panel's *Map* setting (seen working for Village; 4 and 5 untested). When
+panel's *Map* setting (seen working for Village; 4 and 5 untested). In a room with a code the owner sends the same
+message to everyone on every change, with PrivateMatchReadyBits (bit = member) saying who is ready; a member says it
+with `PrivateMatchReady` (GameFlowManager f7a30be3 . c3b96aff: bIsReady, memberIndex), which the owner applies, sends on
+to everyone and needs from every member but itself before it can start. Bots send it after their PlayerJoin. When
 enough players are queued the lobby creates a game session and pushes the offer; players join and PATCH their
 signaling, then connect to UDP 5070.
 
