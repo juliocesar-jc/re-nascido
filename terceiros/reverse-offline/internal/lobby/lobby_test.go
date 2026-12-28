@@ -29,9 +29,11 @@ const (
 
 // fakeSig stands in for the signaling server: it accepts every allocation and records the calls it gets.
 type fakeSig struct {
-	mu    sync.Mutex
-	calls []string
-	live  map[string]bool
+	mu              sync.Mutex
+	calls           []string
+	live            map[string]bool
+	deadline        time.Time
+	replaceDeadline time.Time
 }
 
 func (f *fakeSig) note(s string, a ...any) {
@@ -52,16 +54,21 @@ func memberList(ms []Member) string {
 	return strings.Join(r, ",")
 }
 
-func (f *fakeSig) Allocate(sid, rep string, ms []Member, _ time.Time) bool {
+func (f *fakeSig) Allocate(sid, rep string, ms []Member, deadline time.Time) bool {
 	f.note("allocate %s rep=%s members=%s", sid, rep, memberList(ms))
 	f.mu.Lock()
 	f.live[sid] = true
+	f.deadline = deadline
 	f.mu.Unlock()
 	return true
 }
 
-func (f *fakeSig) Replace(sid, rep string, ms []Member, _ time.Time) bool {
+func (f *fakeSig) Replace(sid, rep string, ms []Member, deadline time.Time) bool {
 	f.note("replace %s rep=%s members=%s", sid, rep, memberList(ms))
+	f.mu.Lock()
+	f.live[sid] = true
+	f.replaceDeadline = deadline
+	f.mu.Unlock()
 	return true
 }
 

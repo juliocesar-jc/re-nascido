@@ -64,7 +64,9 @@ func TestSource(t *testing.T) {
 		t.Error("the program is not there")
 	}
 	os.WriteFile(exe, []byte("x"), 0o644)
-	os.WriteFile(filepath.Join(dir, visualMarker), nil, 0o644)
+	if err := AddVisual(dir); err != nil {
+		t.Fatal(err)
+	}
 	if d, err := s.Dir(); err != nil || d != dir || s.ExeName() != "Jogo.exe" || (Source{}).ExeName() != gameExe {
 		t.Error(d, err, s.ExeName())
 	}
@@ -80,13 +82,15 @@ func TestVisualWithoutMarker(t *testing.T) {
 	dir := t.TempDir()
 	pak := filepath.Join(dir, visualPak)
 	os.WriteFile(pak, []byte("someone else's mod"), 0o644)
-	if hasVisual(dir) {
+	if HasVisual(dir) {
 		t.Error("another mod is not ours")
 	}
-	if err := os.Truncate(pak, visualSize); err != nil {
+	os.Remove(pak)
+	if err := AddVisual(dir); err != nil {
 		t.Fatal(err)
 	}
-	if !hasVisual(dir) {
+	os.Remove(filepath.Join(dir, visualMarker))
+	if !HasVisual(dir) {
 		t.Error("ours, copied without the marker")
 	}
 }

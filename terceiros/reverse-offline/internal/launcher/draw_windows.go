@@ -178,7 +178,12 @@ func (c *canvas) makeTarget() error {
 	}
 	white := colour{1, 1, 1, 1}
 	c.target.Call(tTextAlias, 2) // grey antialiasing: the text is over moving pictures
-	return c.target.Try(tCreateBrush, uintptr(unsafe.Pointer(&white)), 0, uintptr(unsafe.Pointer(&c.brush)))
+	if err := c.target.Try(tCreateBrush, uintptr(unsafe.Pointer(&white)), 0, uintptr(unsafe.Pointer(&c.brush))); err != nil {
+		c.target.Release() // a half-made target must not be reused on the next frame
+		c.target = nil
+		return err
+	}
+	return nil
 }
 
 func (c *canvas) dropTarget() {

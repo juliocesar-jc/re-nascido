@@ -65,7 +65,7 @@ func TestVisual(t *testing.T) {
 	if err := AddVisual(game); err != nil || !HasVisual(game) {
 		t.Fatal(err)
 	}
-	if fi, err := os.Stat(pak); err != nil || fi.Size() != visualSize {
+	if fi, err := os.Stat(pak); err != nil || fi.Size() != 21989788 { // the one in every release since 1.0.0-rc2
 		t.Error("size of the look:", fi, err)
 	}
 	if err := RemoveVisual(game); err != nil || exists(pak) || HasVisual(game) {

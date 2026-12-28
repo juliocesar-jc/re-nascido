@@ -31,7 +31,7 @@ type Handler struct {
 	Nick      func(account string) string
 	Nav       *nav.Nav
 	Positions func() *Positions
-	Friends   bool // people from other PCs may be in the match: only the host's game gets the bots' join
+	Friends   bool // people from other PCs may be in the match: the round follows their room, not the panel
 
 	timerGen   atomic.Int64 // counts round starts, so a delayed match-length message never hits a later round
 	mu         sync.Mutex
@@ -41,10 +41,12 @@ type Handler struct {
 	hostChar   int
 	gameTokens map[[2]uint32]uint32
 	indexSeq   map[[2]uint32]int
-	answered   map[[4]uint32]int  // the number of the reply already given to each record of the index stream
-	opened     map[[3]uint32]bool // the bot has sent its first data packet to this game
+	answered   map[[4]uint32]int           // the number of the reply already given to each record of the index stream
+	opened     map[[3]uint32]bool          // the bot has sent its first data packet to this game
+	guests     map[[2]uint32]*wire.AckOnly // the data channel towards who is not the host
 	replays    map[[2]uint32]*Replay
 	lowestBot  map[uint32]int
+	kinds      map[bodyKindKey]bodyKindSeen // survivor or creature, by body name, for targeting
 	scriptMT   int64
 	script     map[string]any
 	keyOrder   map[string][]string // file order of the keys of top-level objects (rule tables)
@@ -54,10 +56,87 @@ type Handler struct {
 func NewHandler(root string, nick func(string) string, positions func() *Positions) *Handler {
 	return &Handler{Root: root, Nick: nick, Positions: positions, states: map[[2]uint32]*botState{},
 		slots: map[[2]uint32]int{}, assigned: map[string]int{}, gameTokens: map[[2]uint32]uint32{},
-		indexSeq: map[[2]uint32]int{}, answered: map[[4]uint32]int{}, opened: map[[3]uint32]bool{}, replays: map[[2]uint32]*Replay{}, lowestBot: map[uint32]int{}}
+		indexSeq: map[[2]uint32]int{}, answered: map[[4]uint32]int{}, opened: map[[3]uint32]bool{}, replays: map[[2]uint32]*Replay{}, guests: map[[2]uint32]*wire.AckOnly{}, lowestBot: map[uint32]int{},
+		kinds: map[bodyKindKey]bodyKindSeen{}}
 }
 
 func (h *Handler) log(who, f string, a ...any) { logx.Log(who, f, a...) }
+
+// BotGone forgets a bot whose peer left its seat (it gave the seat to a person, was kicked or the match ended).
+// Its slot and remembered kind must go too: the next body in that slot may belong to a person, and stale bot state
+// would make the AI treat them as a bot or as a creature.
+func (h *Handler) BotGone(botNonce uint32) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	type hostSlot struct {
+		host uint32
+		slot int
+	}
+	var freed []hostSlot
+	var closes []func()
+	for k, slot := range h.slots {
+		if k[1] == botNonce {
+			delete(h.slots, k)
+			freed = append(freed, hostSlot{k[0], slot})
+		}
+	}
+	for k, st := range h.states {
+		if k[1] == botNonce {
+			delete(h.states, k)
+			if st != nil {
+				freed = append(freed, hostSlot{k[0], st.slot})
+				if st.brain != nil {
+					closes = append(closes, st.brain.Close)
+				}
+			}
+		}
+	}
+	for _, f := range freed {
+		for k := range h.kinds {
+			if k.host == f.host && k.slot == f.slot {
+				delete(h.kinds, k)
+			}
+		}
+	}
+	for k := range h.gameTokens {
+		if k[1] == botNonce {
+			delete(h.gameTokens, k)
+		}
+	}
+	for k := range h.indexSeq {
+		if k[1] == botNonce {
+			delete(h.indexSeq, k)
+		}
+	}
+	for k := range h.answered {
+		if k[1] == botNonce {
+			delete(h.answered, k)
+		}
+	}
+	for k := range h.opened {
+		if k[1] == botNonce {
+			delete(h.opened, k)
+		}
+	}
+	for k := range h.guests {
+		if k[1] == botNonce {
+			delete(h.guests, k)
+		}
+	}
+	for k, rp := range h.replays {
+		if k[1] == botNonce {
+			delete(h.replays, k)
+			if rp != nil {
+				rp.Stop()
+			}
+		}
+	}
+	h.mu.Unlock()
+	for _, closeFn := range closes {
+		closeFn()
+	}
+	h.mu.Lock()
+}
 
 // Warm builds lookup tables and loads the navigation grids before any match.
 func (h *Handler) Warm() {
@@ -152,6 +231,11 @@ func (h *Handler) Replies(bc *signaling.BotContext) ([][]byte, string) {
 		return nil, fmt.Sprintf("ctl4 %x (pong)", body)
 	}
 	script := h.Script()
+	if haveGT && c.fromGuest(script) {
+		if out, desc, ok := h.guestPeer(c, body); ok {
+			return out, desc
+		}
+	}
 	if bytes.HasPrefix(body, []byte{3, 1}) && len(body) > 12 && truthy(script["reply_op1_with_op2"]) && haveGT {
 		return h.indexStream(c, body, script)
 	}
@@ -179,6 +263,9 @@ func (h *Handler) Replies(bc *signaling.BotContext) ([][]byte, string) {
 	if bytes.HasPrefix(body, []byte{2, 1}) && len(body) == 12 && body[10] == 0 && body[11] == 1 && haveGT {
 		subs := strings.NewReplacer("{bt}", fmt.Sprintf("%08x", bc.BotNonce), "{gt}", fmt.Sprintf("%08x", gt), " ", "")
 		after, _ := script["after_ready"].([]any)
+		if c.fromGuest(script) {
+			after = nil // only the host gives out slots
+		}
 		for _, x := range after {
 			s, _ := x.(string)
 			raw, err := hex.DecodeString(subs.Replace(s))
@@ -265,6 +352,16 @@ func (h *Handler) replySeq(key [2]uint32, game uint32, asked int) int {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	k := [4]uint32{key[0], key[1], game, uint32(asked)}
+	if len(h.answered) >= 4096 {
+		for old := range h.answered {
+			if old[0] != key[0] || old[1] != key[1] || old[2] != game {
+				delete(h.answered, old)
+			}
+		}
+		if len(h.answered) >= 4096 {
+			clear(h.answered)
+		}
+	}
 	n, ok := h.answered[k]
 	if !ok {
 		h.indexSeq[key]++
@@ -413,8 +510,22 @@ func (h *Handler) replayMode(c *Ctx, body []byte, path string) ([][]byte, string
 			return nil, "replay unavailable"
 		}
 		h.mu.Lock()
+		if len(h.replays) >= 64 {
+			for oldKey, old := range h.replays {
+				if oldKey != key {
+					delete(h.replays, oldKey)
+					if old != nil {
+						old.Stop()
+					}
+				}
+			}
+		}
+		old := h.replays[key]
 		h.replays[key] = rp
 		h.mu.Unlock()
+		if old != nil && old != rp {
+			old.Stop()
+		}
 	}
 	start := rp.OnGameData(body)
 	if !wire.IsHeartbeat(body) {

@@ -57,6 +57,10 @@ Header: `seq32 | b4 | rel | ack (0xff none) | b7`, then messages: `flags, len, d
 | `& 8` | more fragments follow; the receiver reassembles, then decompresses once |
 | `& 0x10` | per-direction stateful LZ compression (state must stay in sync, duplicates must be dropped, gaps held) |
 
+In a match every game opens this channel to every other one, not only to the host. A game that is not the host asks
+each peer for its slot with an index-stream record `01 03`, twice a second, and wants `01 04 <slot>`; without it, it
+drops out of the whole match after about 9 s (`internal/bots/guest.go`).
+
 `wire.StreamDecoder` is the reference receiver. It drops duplicates, holds reliable messages that arrive
 ahead of a gap until the gap is filled, still scans late packets for reliable messages, reassembles fragments,
 and keeps the LZ state in sync.

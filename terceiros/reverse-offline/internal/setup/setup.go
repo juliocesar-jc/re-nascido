@@ -72,6 +72,9 @@ func libraries(steam string) []string {
 	}
 	for _, m := range vdfPath.FindAllStringSubmatch(string(b), -1) {
 		p := filepath.Clean(strings.ReplaceAll(m[1], `\\`, `\`))
+		if !filepath.IsAbs(p) || strings.HasPrefix(p, `\\`) || strings.HasPrefix(p, "//") {
+			continue
+		}
 		dup := false
 		for _, l := range libs {
 			dup = dup || strings.EqualFold(l, p)
@@ -91,7 +94,14 @@ func gameIn(lib string) string {
 			dir = string(m[1])
 		}
 	}
-	g := filepath.Join(lib, "steamapps", "common", dir)
+	if !filepath.IsLocal(dir) || filepath.IsAbs(dir) || strings.ContainsAny(dir, `/\`) || dir == "." || dir == ".." {
+		return ""
+	}
+	common := filepath.Join(lib, "steamapps", "common")
+	g := filepath.Join(common, dir)
+	if rel, err := filepath.Rel(common, g); err != nil || !filepath.IsLocal(rel) {
+		return ""
+	}
 	if exists(filepath.Join(g, gameExe)) {
 		return g
 	}
@@ -114,9 +124,6 @@ func GameDir() (string, error) {
 
 // CheckGameDir validates a folder given by hand.
 func CheckGameDir(dir string) error {
-	if exists(filepath.Join(dir, gameExe)) {
-		return nil
-	}
 	_, err := FindExe(dir)
 	return err
 }
@@ -162,7 +169,8 @@ func InstallBlocker(game string) (string, error) {
 		return "", fmt.Errorf("cannot read the game's %s: %w", dllName, err)
 	}
 	msg := "installed (the game's original is kept as " + origName + ")"
-	if isBlocker(cur) {
+	blocker := isBlocker(cur)
+	if blocker {
 		if !exists(orig) {
 			return "", fmt.Errorf("the game's original %s is missing: run \"Verify integrity of game files\" in Steam, then install again", dllName)
 		}
@@ -171,29 +179,41 @@ func InstallBlocker(game string) (string, error) {
 		} else {
 			msg = "updated"
 		}
-	} else {
-		// cur is the game's own DLL: it becomes steam_api64_o.dll
+	} else if exists(orig) {
+		if !exists(marker) {
+			return "", fmt.Errorf("%s already exists in the game folder and was not put there by reverse-offline - not touching it", origName)
+		}
+		msg = "reinstalled (Steam had restored the original)"
+	}
+	tmp := dll + ".novo"
+	if err := os.WriteFile(tmp, steamblock.DLL, 0o644); err != nil {
+		os.Remove(tmp)
+		return "", hint(err)
+	}
+	if !blocker {
+		// cur is the game's own DLL: keep it as steam_api64_o.dll and put the wrapper under the old name.
 		if exists(orig) {
-			if !exists(marker) {
-				return "", fmt.Errorf("%s already exists in the game folder and was not put there by reverse-offline - not touching it", origName)
-			}
-			// ours, left over from before Steam restored the original
 			if err := os.Remove(orig); err != nil {
+				os.Remove(tmp)
 				return "", hint(err)
 			}
-			msg = "reinstalled (Steam had restored the original)"
 		}
 		if err := os.Rename(dll, orig); err != nil {
+			os.Remove(tmp)
 			return "", hint(err)
 		}
-	}
-	if !bytes.Equal(cur, steamblock.DLL) {
-		if err := os.WriteFile(dll, steamblock.DLL, 0o644); err != nil {
-			if !isBlocker(cur) {
-				os.Rename(orig, dll) // put the game's DLL back
-			}
+		if err := os.Rename(tmp, dll); err != nil {
+			os.Rename(orig, dll) // put the game's own DLL back
+			os.Remove(tmp)
 			return "", hint(err)
 		}
+	} else if !bytes.Equal(cur, steamblock.DLL) {
+		if err := os.Rename(tmp, dll); err != nil {
+			os.Remove(tmp)
+			return "", hint(err)
+		}
+	} else {
+		os.Remove(tmp)
 	}
 	if err := os.WriteFile(marker, nil, 0o644); err != nil {
 		return "", hint(err)
@@ -209,15 +229,31 @@ func InstallBlocker(game string) (string, error) {
 // UninstallBlocker restores the game's original steam_api64.dll and removes our files from the game folder.
 func UninstallBlocker(game string) (string, error) {
 	dll, orig, marker := filepath.Join(game, dllName), filepath.Join(game, origName), filepath.Join(game, markerName)
+	cur, readErr := os.ReadFile(dll)
 	if !exists(marker) {
-		return "was not installed", nil
+		if readErr != nil || !isBlocker(cur) {
+			return "was not installed", nil
+		}
+		// The wrapper is definitely ours even if the marker was lost; restore the original when it is there.
+		if !exists(orig) {
+			return "", fmt.Errorf("%s is missing: run \"Verify integrity of game files\" in Steam to restore the game", origName)
+		}
+		if err := os.Remove(dll); err != nil {
+			return "", hint(err)
+		}
+		if err := os.Rename(orig, dll); err != nil {
+			return "", hint(err)
+		}
+		for _, n := range []string{iniName, logName} {
+			os.Remove(filepath.Join(game, n))
+		}
+		return "removed (the game's original " + dllName + " is back)", nil
 	}
-	cur, err := os.ReadFile(dll)
 	switch {
-	case err == nil && !isBlocker(cur):
+	case readErr == nil && !isBlocker(cur):
 		os.Remove(orig) // Steam already restored the original; ours is a stale copy
 	case exists(orig):
-		if err == nil {
+		if readErr == nil {
 			if err := os.Remove(dll); err != nil {
 				return "", hint(err)
 			}
@@ -270,7 +306,7 @@ var hostOption = regexp.MustCompile(`/Rebe/HjmUriStr:https?://([^\s"\\/]+)`)
 func Look(src Source) View {
 	if src.External {
 		game, err := src.Dir()
-		return View{External: true, Game: game, Visual: err == nil && hasVisual(game)}
+		return View{External: true, Game: game, Visual: err == nil && HasVisual(game)}
 	}
 	return look(steamDir(), steamAccount())
 }
@@ -290,7 +326,7 @@ func look(steam string, account uint32) View {
 		}
 		m := vdfState.FindSubmatch(b)
 		v.Ready = m == nil || string(m[1]) == "4" // 4 = installed, nothing pending
-		v.Visual = hasVisual(v.Game)
+		v.Visual = HasVisual(v.Game)
 		break
 	}
 	// The account signed in now; with Steam closed, the one used last.
@@ -341,9 +377,9 @@ func Install(exe, keepIn, game string, block, gameRunning bool) (lines []string,
 	lines = append(lines, "Game:         "+game)
 	ours := exists(filepath.Join(game, markerName))
 	switch st := BlockerState(game); {
-	case block && st == BlockerInstalled:
+	case block && st == BlockerInstalled && exists(filepath.Join(game, markerName)):
 		lines = append(lines, "Achievements: blocked (blocker already installed)")
-	case !block && !ours:
+	case !block && !ours && st == BlockerMissing:
 		lines = append(lines, "Achievements: allowed (game files untouched)")
 	case gameRunning:
 		return lines, errors.New("Re:Verse is running - close the game, then run setup again")
@@ -373,6 +409,28 @@ func Uninstall(game string, gameRunning bool) (lines []string, err error) {
 	if !Supported {
 		return nil, errors.New("only available on Windows (Linux: scripts/linux/uninstall.sh)")
 	}
+	if game == "" {
+		var gerr error
+		if game, gerr = GameDir(); gerr != nil {
+			for _, l := range shortcutFiles() {
+				if exists(l) {
+					if err := os.Remove(l); err != nil {
+						return lines, err
+					}
+					lines = append(lines, "Removed "+l)
+				}
+			}
+			return append(lines, "Game not found - nothing to restore there ("+gerr.Error()+")"), nil
+		}
+	}
+	if gameRunning && (exists(filepath.Join(game, markerName)) || BlockerState(game) != BlockerMissing) {
+		return lines, errors.New("Re:Verse is running - close the game, then uninstall again")
+	}
+	msg, err := UninstallBlocker(game)
+	if err != nil {
+		return lines, fmt.Errorf("achievement blocker: %w", err)
+	}
+	lines = append(lines, "Achievement blocker: "+msg)
 	for _, l := range shortcutFiles() {
 		if exists(l) {
 			if err := os.Remove(l); err != nil {
@@ -381,19 +439,7 @@ func Uninstall(game string, gameRunning bool) (lines []string, err error) {
 			lines = append(lines, "Removed "+l)
 		}
 	}
-	if game == "" {
-		if game, err = GameDir(); err != nil {
-			return append(lines, "Game not found - nothing to restore there ("+err.Error()+")"), nil
-		}
-	}
-	if gameRunning && exists(filepath.Join(game, markerName)) {
-		return lines, errors.New("Re:Verse is running - close the game, then uninstall again")
-	}
-	msg, err := UninstallBlocker(game)
-	if err != nil {
-		return lines, fmt.Errorf("achievement blocker: %w", err)
-	}
-	return append(lines, "Achievement blocker: "+msg), nil
+	return lines, nil
 }
 
 func sameFile(a, b string) bool {
@@ -428,10 +474,8 @@ func SaveFile() (path string, account uint32, err error) {
 		return filepath.Join(users, id, "1236300", "remote", "win64_save", "data00-1.bin")
 	}
 	if a := steamAccount(); a != 0 {
-		if f := file(strconv.FormatUint(uint64(a), 10)); exists(f) {
-			return f, a, nil
-		}
-		return "", 0, errors.New("esta conta da Steam ainda não tem progresso salvo no jogo; abra o jogo uma vez e tente de novo")
+		// The path is known even if the save was deleted: restoring a kept original must work without it.
+		return file(strconv.FormatUint(uint64(a), 10)), a, nil
 	}
 	dirs, _ := os.ReadDir(users)
 	for _, d := range dirs {
@@ -448,4 +492,40 @@ func SaveFile() (path string, account uint32, err error) {
 		return "", 0, errors.New("não achei progresso salvo do jogo neste PC; abra o jogo uma vez e tente de novo")
 	}
 	return path, account, nil
+}
+
+// SteamSavePath is where Steam keeps the save of an account, whether or not the file currently exists.
+func SteamSavePath(account uint32) string {
+	return filepath.Join(steamDir(), "userdata", strconv.FormatUint(uint64(account), 10), "1236300", "remote", "win64_save", "data00-1.bin")
+}
+
+// CreateShortcuts puts the desktop and Start menu shortcuts in place, without touching the game folder.
+func CreateShortcuts(exe, keepIn string) error {
+	if !Supported {
+		return errors.New("one-click setup is only available on Windows")
+	}
+	if keepIn != "" {
+		installed := filepath.Join(keepIn, "reverse-offline.exe")
+		if !sameFile(exe, installed) {
+			if err := copyFile(exe, installed); err != nil {
+				return err
+			}
+		}
+		exe = installed
+	}
+	_, err := createShortcuts(exe, exe)
+	return err
+}
+
+// RemoveShortcuts removes the shortcuts, without touching the game folder.
+func RemoveShortcuts() error {
+	if !Supported {
+		return errors.New("one-click setup is only available on Windows")
+	}
+	for _, l := range shortcutFiles() {
+		if err := os.Remove(l); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+	}
+	return nil
 }

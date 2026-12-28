@@ -58,6 +58,17 @@ func (p *Panel) look() {
 			continue
 		}
 		for _, f := range door.Seek(door.Networks(), door.Port, 1500*time.Millisecond) {
+			if p.roster.knowsHost(f.ID) {
+				// A UDP card is unauthenticated: only trust a known host's listing after its signed /hello at the
+				// address that answered agrees with the address and the card.
+				ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+				verified, err := door.Hello(ctx, f.IP, f.Door)
+				cancel()
+				if err != nil {
+					continue
+				}
+				f = verified
+			}
 			p.guest.mu.Lock()
 			p.guest.seen[f.ID] = sighting{f, time.Now()}
 			p.guest.mu.Unlock()
@@ -81,7 +92,7 @@ func (p *Panel) hosts() []map[string]any {
 	slices.SortFunc(all, func(a, b door.Found) int { return strings.Compare(a.Name+a.ID, b.Name+b.ID) })
 	r := []map[string]any{}
 	for _, f := range all {
-		r = append(r, map[string]any{"id": f.ID, "name": f.Name, "room": f.Room, "players": f.Players, "same": f.Same(), "known": p.roster.knowsHost(f.ID)})
+		r = append(r, map[string]any{"id": f.ID, "name": p.roster.shown(f.ID, f.Name), "room": f.Room, "players": f.Players, "same": f.Same(), "known": p.roster.knowsHost(f.ID)})
 	}
 	return r
 }
@@ -89,7 +100,7 @@ func (p *Panel) hosts() []map[string]any {
 func (p *Panel) joined() map[string]any {
 	p.guest.mu.Lock()
 	defer p.guest.mu.Unlock()
-	return map[string]any{"state": p.guest.state, "name": p.guest.host.Name, "room": p.guest.room, "problem": p.guest.problem}
+	return map[string]any{"state": p.guest.state, "id": p.guest.host.ID, "name": p.guest.host.Name, "room": p.guest.room, "problem": p.guest.problem}
 }
 
 // knock asks a server found by the search (id), or at an address the player typed, to let this player in, and goes on
@@ -186,7 +197,7 @@ func (p *Panel) stay(ctx context.Context, f door.Found) {
 			set(func(g *guest) { g.state, g.host, g.room = a.State, f, a.Room })
 			if a.State == door.Open && !in {
 				in = true
-				p.roster.addHost(f.ID)
+				p.roster.addHost(Friend{ID: f.ID, IP: f.IP, Name: f.Name})
 				if ctx.Err() == nil {
 					p.playThere()
 				}
@@ -208,12 +219,17 @@ func (p *Panel) playThere() {
 	if !open || playing() {
 		return
 	}
-	p.refill()
+	note := p.ready()
 	if err := p.source().LaunchRemote(f.IP, f.Port); err != nil {
 		p.guest.mu.Lock()
 		p.guest.problem = "O jogo não abriu: " + err.Error()
 		p.guest.mu.Unlock()
 		return
+	}
+	if strings.Contains(note, "não foram") {
+		p.guest.mu.Lock()
+		p.guest.problem = "O jogo está abrindo." + note
+		p.guest.mu.Unlock()
 	}
 	p.follow()
 }

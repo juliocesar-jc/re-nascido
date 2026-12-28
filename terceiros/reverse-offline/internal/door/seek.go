@@ -11,6 +11,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"strconv"
 	"time"
 )
 
@@ -45,9 +46,12 @@ func Seek(nets []Network, port int, wait time.Duration) []Found {
 	var r []Found
 	seen := map[string]bool{}
 	shout(to, port, ask, wait, func(ip net.IP, b []byte) {
-		if c, ok := readCard(b); ok && !seen[c.ID] && len(r) < 50 {
-			seen[c.ID] = true
-			r = append(r, Found{c, ip.String(), port})
+		if c, ok := readCard(b); ok {
+			key := c.ID + "\x00" + ip.String()
+			if !seen[key] && len(r) < 50 {
+				seen[key] = true
+				r = append(r, Found{c, ip.String(), port})
+			}
 		}
 	})
 	return r
@@ -89,7 +93,15 @@ func hello(ctx context.Context, addr string) (helloReply, error) {
 	}
 	var h helloReply
 	c, ok := readCard(raw)
-	if !ok || json.Unmarshal(raw, &h) != nil || !verify(c.ID, helloText(nonce, h.Challenge, c.ID), h.Sig) {
+	if !ok || json.Unmarshal(raw, &h) != nil {
+		return helloReply{}, errors.New("that is not a RE:NASCIDO server")
+	}
+	host, portText, err := net.SplitHostPort(addr)
+	if err != nil {
+		return helloReply{}, err
+	}
+	port, err := strconv.Atoi(portText)
+	if err != nil || !verify(c.ID, helloText(nonce, h.Challenge, host, port, c), h.Sig) {
 		return helloReply{}, errors.New("that is not a RE:NASCIDO server")
 	}
 	h.Card = c
@@ -116,6 +128,9 @@ func Knock(ctx context.Context, f Found, k Key, name string) (Found, Answer, err
 	var a Answer
 	if err := call(ctx, "POST", "http://"+addr+"/knock", body, &a); err != nil {
 		return f, a, err
+	}
+	if !verify(h.ID, answerText(h.Challenge, a), a.Sig) {
+		return f, Answer{}, errors.New("that is not a RE:NASCIDO server")
 	}
 	if a.State != Waiting && a.State != Refused && a.State != Open {
 		return f, a, errors.New("unknown answer")

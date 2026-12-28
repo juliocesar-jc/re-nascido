@@ -12,3 +12,9 @@ func remover() string                     { return "" }
 func say(text string) string              { return text }
 
 var spoken string
+
+func cleanRemovers()                {}
+func singleInstance(int, bool) bool { return true }
+func setTrackerGame(string)         {}
+
+func installLock() bool { return true }
