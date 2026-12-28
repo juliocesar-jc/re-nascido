@@ -134,6 +134,14 @@ func skillBitMask(slot int, _ bool) uint16 {
 }
 
 // skillTriggerBit is the one-shot edge bit for the slot, cleared after the press edge is sent for a few ticks.
+// skillActiveBit is the "this skill is running" bit of a slot in the skill bits (St8c).
+func skillActiveBit(slot int) uint16 {
+	if slot == 2 {
+		return 0x0010
+	}
+	return 0x0001
+}
+
 func skillTriggerBit(slot int) uint16 {
 	if slot == 2 {
 		return 0x0040

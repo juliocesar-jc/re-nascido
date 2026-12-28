@@ -105,6 +105,9 @@ func (b *Brain) aimStrain(hx, hz, dist float64) float64 {
 	case b.settle >= 3:
 		s *= 0.85
 	}
+	if s > 1 {
+		s = 1 + (s-1)*b.grip()
+	}
 	return s
 }
 
@@ -129,7 +132,34 @@ func (b *Brain) surprise(now, hx, hz, dist float64) float64 {
 	if b.social.lastAttacker == b.target && b.target != noTarget && now-b.social.lastAttackerAt < 3 {
 		s = math.Min(s, 0.7)
 	}
+	if s > 1 {
+		s = 1 + (s-1)*b.grip() // a seasoned player is caught off guard too, only for less time
+	}
 	return s
+}
+
+// grip is how much of a hard shot's or a surprise's penalty a bot of this difficulty feels (1 = all of it). The
+// penalties are the same for everyone; a better player simply copes with them better. Without this the Nightmare
+// bots missed and hesitated like the Medium ones whenever the target was far, running or coming from the side.
+func (b *Brain) grip() float64 {
+	switch {
+	case b.c.AILevel >= 3:
+		return 0.3
+	case b.c.AILevel == 2:
+		return 0.6
+	}
+	return 1
+}
+
+// quick scales the reaction time by difficulty, on top of the configured range.
+func (b *Brain) quick() float64 {
+	switch {
+	case b.c.AILevel >= 3:
+		return 0.6
+	case b.c.AILevel == 2:
+		return 0.85
+	}
+	return 1
 }
 
 // CurrentTargetKind returns the kind of the current target.
