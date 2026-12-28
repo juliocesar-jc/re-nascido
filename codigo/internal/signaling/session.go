@@ -592,7 +592,7 @@ func (w *WireSession) forward(body []byte) error {
 		if target.Bot {
 			t := target
 			ctx := &BotContext{Block: block, PlayerNonce: p.Nonce, BotNonce: t.Nonce, PlayerAccount: p.Account,
-				BotAccount: t.Account, PlayerNumber: p.Number, BotNumber: t.Number, HostNonce: hostNonce, Room: al.Room}
+				BotAccount: t.Account, PlayerNumber: p.Number, BotNumber: t.Number, HostNonce: hostNonce}
 			ctx.Schedule = func(delay float64, make func() []byte) {
 				w.Schedule(delay, func() {
 					d.mu.Lock()

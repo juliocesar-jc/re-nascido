@@ -9,13 +9,14 @@
 - **Passe Premium e pacotes que sumiam:** o jogo apagava a lista de pacotes toda vez que voltava à tela de título (bastava a conexão cair) e mostrava "O seguinte conteúdo foi removido". Agora o RE:NASCIDO impede isso enquanto o jogo está aberto, e os pacotes ficam até você fechar o jogo. Nenhum arquivo do jogo é alterado.
 - **Partida com amigos e bots que travava em 96%:** o jogo de quem entrava nunca terminava de carregar quando havia bots na partida, e um minuto depois todos tinham que fechar o jogo. Os bots agora respondem ao jogo do amigo o que ele espera de cada participante, e a partida carrega e segue até o fim com amigos e bots juntos.
 - **Bots parados a partida inteira:** se o servidor encontrava o jogo no instante em que ele abria, ficava sem saber onde ler as posições e os bots não saíam do lugar até o jogo ser fechado. Agora ele tenta de novo até conseguir.
+- **Partida com Senha que não iniciava:** com bots na sala, a opção de iniciar sumia para quem a criou, porque o jogo espera o "pronto" de todos. Agora a Partida com Senha é só entre pessoas: nenhum bot entra nela, qualquer que seja a opção escolhida, e quem criou a sala inicia quando os amigos estiverem prontos.
 - **Ctrl+V na senha da sala** colocava um "V" na frente da senha.
 - **Painel dentro do jogo** piscava enquanto estava aberto. Agora ele é sólido o tempo todo.
 - **Instalador com o jogo fora da Steam:** ao escolher Externo, aparece logo abaixo o botão para mostrar a pasta do jogo, e Instalar só libera depois que a pasta é escolhida.
 
 ### Adicionado
 - **Pular a abertura do jogo**, em Opções > Jogo: o jogo abre sem mostrar as logos, e o RE:NASCIDO passa sozinho pelo aviso da abertura e pela tela de título até o menu. Vem desligada. As logos são puladas na memória do jogo aberto, sem mexer em nenhum arquivo dele; se o jogo não for a versão que o programa conhece, elas são passadas uma a uma com a tecla, como antes.
-- **Completar a partida com bots** (antes "Bots com amigos") pode ser ligado e desligado a qualquer momento, com o servidor aberto, no launcher e no painel dentro do jogo (F8). Ligado, os bots ocupam os lugares que sobrarem, junto com você e os seus amigos, na Partida Padrão e na sala com senha; se a sala estiver cheia, um bot sai para o amigo entrar.
+- **Completar a Partida Padrão com bots** (antes "Bots com amigos") pode ser ligado e desligado a qualquer momento, com o servidor aberto, no launcher e no painel dentro do jogo (F8). Ligado, os bots ocupam os lugares que sobrarem na Partida Padrão, junto com você e os seus amigos. Na Partida com Senha só entram pessoas.
 
 ### Alterado
 - **Visual do RE:NASCIDO** vem ligado, com uma explicação direta do que ele faz, e pede confirmação antes de desligar.
@@ -31,8 +32,6 @@
   - **Tiro para matar no Difícil e no Pesadelo:** eles reagem mais rápido, sentem menos o alvo longe, correndo ou vindo de lado, e não cortam mais a rajada para 2 a 4 tiros de longe. No Pesadelo a pausa entre rajadas também é menor. Fácil e Médio não mudam.
   - **Hunk invisível de verdade:** a invisibilidade do bot acabava em menos de um segundo, no meio da própria animação. Agora dura o tempo do jogo, e termina quando ele atira ou usa a lâmina.
   - **Bot que olha em volta:** no Difícil e no Pesadelo, o bot que está em cima de alguém e recebe a mira de outra pessoa, de lado ou por trás, vira para ela em menos de um segundo. No Fácil e no Médio ele termina o que estava fazendo primeiro.
-  - **Sala com senha com bots não iniciava:** quem cria a sala só pode iniciar quando todos os outros marcaram "pronto", e os bots nunca marcavam; a opção de iniciar sumia. Agora cada bot marca "pronto" ao entrar na sala. Com "Completar a partida com bots" desligado, a sala não tem bots e inicia como sempre.
-  - **Sala criada por um amigo:** os bots entravam, travavam o início por meio minuto e eram expulsos pelo jogo do amigo. Agora eles não entram nessa sala: bots só na sala criada por quem abriu o servidor.
   - **Bot deslizando ao atirar:** o bot andava com a arma apontada, e o corpo deslizava sem mexer as pernas. Agora ele atira parado e se move correndo, de arma baixa: dá a rajada, corre para outro ponto, para e atira de novo.
   - **Bot batendo no vento:** depois de matar alguém, a criatura continuava atacando o corpo caído. Agora o bot larga quem ficou imóvel enquanto apanhava e vai atrás de quem está vivo.
   - **Bot que passava reto:** com dois bots já em cima de uma pessoa, um terceiro a ignorava mesmo com ela parada na frente dele. Agora quem está à vista a até 9 metros nunca é deixado para os outros.

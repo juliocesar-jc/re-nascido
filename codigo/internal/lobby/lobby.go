@@ -36,7 +36,6 @@ type Signaling interface {
 type Member struct {
 	Account string
 	Nonce   uint32
-	Room    bool // the session is a room with a code, where each member says when they are ready
 }
 
 // APIError is returned to the HTTP layer as {"error": msg} with Status.
@@ -55,7 +54,7 @@ type Lobby struct {
 	MatchPlayers int
 	FillWait     int
 	Bots         int
-	Guests       int // people invited from other PCs; with any, bots join only matches this PC's player is in (see roomBots and match)
+	Guests       int // people invited from other PCs; with any, bots join only public matches this PC's player is in (see match)
 	Sig          Signaling
 	PresenceFile string  // "" = not kept
 	guestsAt     float64 // when Guests changed
@@ -71,7 +70,6 @@ type Lobby struct {
 	nextOrder    int
 	hosts        map[string]string
 	heard        map[string]time.Time // people seen since the start, and when last
-	came         map[string]float64   // when each opened the game
 	dropped      map[string]bool      // lost while in a session
 	presence     map[string]Presence
 	done         chan struct{} // closed by Close
@@ -91,7 +89,6 @@ func New(root string, matchPlayers, fillWait, bots int) *Lobby {
 		queueChanged: map[string]float64{},
 		hosts:        map[string]string{},
 		heard:        map[string]time.Time{},
-		came:         map[string]float64{},
 		dropped:      map[string]bool{},
 		presence:     map[string]Presence{},
 		done:         make(chan struct{}),
@@ -127,7 +124,6 @@ func (l *Lobby) tick() {
 	defer l.mu.Unlock()
 	l.sweep()
 	l.match()
-	l.balance()
 	if l.PresenceFile != "" && l.updatePresence(time.Now()) {
 		writePresence(l.PresenceFile, l.presence)
 	}

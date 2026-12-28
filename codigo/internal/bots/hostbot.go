@@ -59,10 +59,6 @@ type botState struct {
 	ao            *wire.AckOnly
 	slot          int
 	stageSeen     bool
-	roomReady     bool      // the host confirmed this bot as ready in the room
-	roomReadySent time.Time // last time it said so
-	roomReadyN    int       // times it said so without being confirmed
-	roomReadyAll  int       // times it said so in all
 	timerSeen     bool
 	syncAt        map[string]time.Time // last time each round step was confirmed to the host (roundSync)
 	syncSerial    int
@@ -347,9 +343,6 @@ func (h *Handler) organicJoin(c *Ctx, st *botState, script map[string]any) int {
 	}
 	pj := h.playerJoinFor(st.slot, c.BotAccount, 0x2f0, script)
 	c.Schedule(t+0.1, h.sendReliable(c, st, pj, 0x31, "PlayerJoin"))
-	if c.Room {
-		h.sayReady(c, st, t+0.7)
-	}
 	if stage := wantedStage(script); stage > 0 && st.slot == 1 {
 		c.Schedule(t+0.15, h.sendReliable(c, st, stageMsg(stage, 0x2f1), 0x31, "PlayGroundMsg"))
 	}
@@ -372,85 +365,6 @@ func wantedStage(script map[string]any) int {
 		return int(v)
 	}
 	return 0
-}
-
-// ---- ready in a room with a code. Its owner can only start once every other member has said it is ready
-// (PMWaitHostStartAction.updateSyncDataList 0x141955940: IsAllReady needs SyncData.bIsPrivateMatchReady of every
-// joined member but the owner), and a person does it with a button. A bot says it right after joining:
-// VillageGameSession.PrivateMatchReady (c3b96aff: bIsReady, GameDataMsg.memberIndex), sent to the owner like
-// ReadyProgress. The owner's game takes the member from the message (Server.handlePrivateMatchReadyMessages
-// 0x14145fe50), sends the same message on to everyone, the bot included, and plays the "ready" sound each time, so
-// the bot says it once and repeats only while not confirmed. The owner also announces who is ready in every
-// RPCPlayGroundMsg (3ca5c326: stage, PrivateMatchReadyBits, bit = member), which shows when a flag was cleared.
-var (
-	roomReadyPat = []byte{0xce, 0xf7, 0xa3, 0x0b, 0xe3, 0xce, 0xc3, 0xb9, 0x6a, 0xff}
-	playGround   = []byte{0xce, 0x6e, 0x51, 0x8f, 0x98, 0xce, 0x3c, 0xa5, 0xc3, 0x26}
-)
-
-const (
-	roomReadyGap   = 2.0 // s between two tries
-	roomReadyTries = 5   // tries without an answer before it waits for the owner's next word
-	roomReadyMax   = 24  // times a bot says it in one room at most, so the "ready" sound can never go on and on
-)
-
-func roomReadyMsg(slot, serial int) []byte {
-	m := append([]byte{0xdd, 0, 0, 0, 5}, msgpack.Marshal([]any{0, msgpack.Bin{1}, 4, serial, 0})...)
-	return append(append(m, roomReadyPat...), 0xc3, byte(slot))
-}
-
-// sayReady tells the room's owner, after delay seconds, that this bot is ready, and again while not confirmed.
-func (h *Handler) sayReady(c *Ctx, st *botState, delay float64) {
-	c.Schedule(delay, func() []byte {
-		if st.roomReady || st.roomReadyN >= roomReadyTries || st.roomReadyAll >= roomReadyMax || st.stageSeen ||
-			time.Since(st.roomReadySent).Seconds() < roomReadyGap-0.2 {
-			return nil
-		}
-		st.roomReadyN++
-		st.roomReadyAll++
-		st.roomReadySent = time.Now()
-		st.serial = (st.serial + 1) & 0xffff
-		h.sayReady(c, st, roomReadyGap)
-		return h.sendReliable(c, st, roomReadyMsg(st.slot, st.serial), 0x31, "PrivateMatchReady")()
-	})
-}
-
-// roomReadiness reads what the owner says about who is ready: its confirmation of this bot, and a cleared flag
-// (a change in the room), after which the bot says it again.
-func (h *Handler) roomReadiness(c *Ctx, st *botState, plain []byte) {
-	if !c.Room || st.slot <= 0 || st.slot > 7 {
-		return
-	}
-	said, ready := false, false
-	for rest := plain; ; {
-		i := bytes.Index(rest, roomReadyPat)
-		if i < 0 || i+len(roomReadyPat)+2 > len(rest) {
-			break
-		}
-		rest = rest[i+len(roomReadyPat):]
-		if int(rest[1]) == st.slot && (rest[0] == 0xc3 || rest[0] == 0xc2) {
-			said, ready = true, rest[0] == 0xc3
-		}
-	}
-	if i := bytes.LastIndex(plain, playGround); i >= 0 && i+len(playGround)+2 <= len(plain) {
-		bits := plain[i+len(playGround)+1:]
-		if bits[0] == 0xcc && len(bits) > 1 {
-			bits = bits[1:]
-		}
-		said, ready = true, bits[0]&(1<<st.slot) != 0
-	}
-	switch {
-	case !said:
-	case ready:
-		if !st.roomReady {
-			h.log("hostbot", "bot %d (slot %d) is ready in the room", c.BotNumber, st.slot)
-		}
-		st.roomReady, st.roomReadyN = true, 0
-	case st.stageSeen:
-	case st.roomReady || st.roomReadyN >= roomReadyTries:
-		h.log("hostbot", "bot %d (slot %d) is not ready in the room: says it again", c.BotNumber, st.slot)
-		st.roomReady, st.roomReadyN = false, 0
-		h.sayReady(c, st, 0.4)
-	}
 }
 
 func stageMsg(stage, serial int) []byte {
@@ -711,7 +625,6 @@ func (h *Handler) handleMsg(c *Ctx, st *botState, plain []byte, script map[strin
 			h.startStream(c, st, syn)
 		}
 	}
-	h.roomReadiness(c, st, plain)
 	if i := bytes.Index(plain, readyToStart); i >= 0 && i+len(readyToStart) < len(plain) && !st.stageSeen {
 		st.stageSeen = true
 		got, want := int(plain[i+len(readyToStart)]), wantedStage(script)
