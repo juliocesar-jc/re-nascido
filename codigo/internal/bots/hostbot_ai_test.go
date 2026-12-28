@@ -173,7 +173,7 @@ func TestHostbotFullBodySkillIsCommitted(t *testing.T) {
 	st.char = &ch
 	st.charID = []byte{1, 2, 3, 4}
 	st.kind = "survivor"
-	st.variant = "Claire" // FirstAid (slot 1) is full-body and usable without line of sight
+	st.variant = "Chris" // Tough (slot 2) is full-body and usable without line of sight
 	st.winTarget = netid.ID("RPC", bodyName)
 	st.brain = brain.New(brain.Defaults(), navs)
 	_ = navs

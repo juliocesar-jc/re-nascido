@@ -34,13 +34,14 @@ var errOS = errors.New("not available on this OS")
 
 func launchSteam(string) error { return errOS }
 
-func ForgetInstaller()                                          {}
-func ProgramDir() string                                        { return "" }
-func InstalledVersion() string                                  { return "" }
-func InstallSelf(string, string, time.Duration) (string, error) { return "", errOS }
-func ForgetSelf(string)                                         {}
-func Open(string, ...string) error                              { return errOS }
-func SteamOpen() bool                                           { return false }
-func CloseSteam() (func(), error)                               { return nil, errOS }
-func SteamName() string                                         { return "" }
-func Places() []string                                          { return nil }
+func ForgetInstaller()                                                  {}
+func ProgramDir() string                                                { return "" }
+func InstalledVersion() string                                          { return "" }
+func InstalledBuild() string                                            { return "" }
+func InstallSelf(string, string, string, time.Duration) (string, error) { return "", errOS }
+func ForgetSelf(string)                                                 {}
+func Open(string, ...string) error                                      { return errOS }
+func SteamOpen() bool                                                   { return false }
+func CloseSteam() (func(), error)                                       { return nil, errOS }
+func SteamName() string                                                 { return "" }
+func Places() []string                                                  { return nil }

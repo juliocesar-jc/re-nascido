@@ -23,6 +23,14 @@ import (
 // builds may override it with -ldflags -X so the tag and the binary can never disagree.
 var Version = "1.0.0-rc6"
 
+// Built is when this file was built, as yyyyMMddHHmm in UTC; "" in a build made by hand. Two files of one version
+// can differ (a test file and the final one of the same release): the later one is the one to keep.
+var Built = ""
+
+// NewerBuild tells whether this file was built after the installed one of the same version, whose mark is
+// installed ("" when it was installed before files had one).
+func NewerBuild(installed string) bool { return Built != "" && Built > installed }
+
 const (
 	Asset   = "RE-NASCIDO.exe"
 	page    = "https://api.github.com/repos/juliocesar-jc/re-nascido/releases?per_page=20"

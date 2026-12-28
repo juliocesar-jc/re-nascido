@@ -119,6 +119,7 @@ type botState struct {
 	skillOrder        uint16  // survivor: precede bit currently being held
 	skillBits         uint16  // survivor: St8c skillBits currently being held
 	skillFullBody     bool
+	cloakBit          uint16
 	skillReady        [2]float64 // survivor: per-slot cooldown ready time
 	skillTurn         int        // survivor: prefers alternating slots
 	mood              brain.Personality
@@ -931,8 +932,11 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 	if v, ok := syn["creature_ultimate_bits"].(float64); ok && v >= 0 && v < 65536 {
 		bowUlt = uint16(v)
 	}
-	bowHeavy := uint16(usercmd.BowActHeavyAttack)
-	if v, ok := syn["creature_heavy_bits"].(float64); ok && v >= 0 && v < 65536 {
+	// No creature has a "heavy" attack: the control table of each one (BOWPlayerControlActionTable) maps only the
+	// attack (0x4), the skill (0x10) and the ultimate (0x20). A press of 0x8 asked the game for nothing while the
+	// bot stood still for it, and it was the creature bots' most frequent move. 8, the old default, counts as off.
+	bowHeavy := uint16(0)
+	if v, ok := syn["creature_heavy_bits"].(float64); ok && v >= 0 && v < 65536 && uint16(v) != usercmd.BowActHeavyAttack {
 		bowHeavy = uint16(v)
 	}
 	aiLevel := cfg.AILevel
@@ -1294,7 +1298,9 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 				// Finish an active character skill first: bump PrecedeID while clearing the bits so the host accepts the
 				// transition instead of latching the old order (the old bot pulse never bumped the end).
 				if st.skillSlot != 0 && (t >= st.skillUntil || act.Rolling || act.RollEdge) {
-					cs.seq++
+					if st.skillOrder != 0 {
+						cs.seq++
+					}
 					h.log("hostbot", "bot %d survivor skill end (slot %d seq %d)", c.BotNumber, st.skillSlot, cs.seq)
 					st.skillSlot, st.skillOrder, st.skillBits, st.skillFullBody = 0, 0, 0, false
 					// Give the host a clean released frame (St8c=0, PrecedeID bumped) before another skill starts;
@@ -1331,12 +1337,14 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 						st.skillT0 = t
 						if def.name == "Stealth" {
 							st.stalkUntil = t + def.hold + def.active
-							st.cloakUntil = t + def.hold + def.active
+							st.cloakUntil, st.cloakBit = t+def.hold+def.active, skillActiveBit(def.slot)
 						} else if def.melee {
 							st.stalkUntil = 0 // the ambush is done (or the blade went first)
 							st.cloakUntil = 0
 						}
-						cs.seq++
+						if sel.order != 0 {
+							cs.seq++ // a new order; a skill without a motion of its own goes by its bits alone
+						}
 						skillOrder, skillBits, skillFullBody = st.skillOrder, st.skillBits, st.skillFullBody
 						h.log("hostbot", "bot %d survivor skill %s (slot %d %s bits %#x order %#x) state=%s dist=%.1f dir=%s seq=%d",
 							c.BotNumber, def.name, def.slot, def.motion, skillBits, skillOrder, st.brain.State, distFoe, st.moodName, cs.seq)
@@ -1438,7 +1446,7 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 					// Stealth lasts on the host only while the client keeps reporting it active
 					// (SurvivorStealth.updateRemote ends it on the first frame without the bit). Dropping the bit
 					// with the button, 0.75 s in, cut the cloak off in the middle of its own start.
-					outSkillBits |= skillActiveBit(1)
+					outSkillBits |= st.cloakBit // the Active bit of Stealth's own slot: the other one is the blade's
 				}
 				cmd.St86, cmd.St88, cmd.Seq8a, cmd.St8c = st86, st88, uint8(cs.seq), outSkillBits
 				cmd.V90, cmd.V94 = uint32(cs.ammo)<<24|0x000223, cs.v94

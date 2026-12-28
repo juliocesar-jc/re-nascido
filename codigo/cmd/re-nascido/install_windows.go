@@ -103,7 +103,9 @@ func installSelf(port int) {
 			}
 			open(installed)
 		}
-		if have == update.Version { // already installed: let the installed launcher focus itself or start
+		// Already installed: let the installed launcher focus itself or start. Not when this file is a later build
+		// of the same version: opening the installed one then ran the old program, with nothing to tell the person.
+		if have == update.Version && !update.NewerBuild(setup.InstalledBuild()) {
 			open(installed)
 		}
 	}
@@ -112,7 +114,7 @@ func installSelf(port int) {
 	}
 	exe, err := os.Executable()
 	if err == nil {
-		installed, err = setup.InstallSelf(exe, update.Version, time.Minute) // the firewall helper of 1.0.0 RC stays a while after it
+		installed, err = setup.InstallSelf(exe, update.Version, update.Built, time.Minute) // the firewall helper of 1.0.0 RC stays a while after it
 	}
 	if err != nil {
 		if errors.Is(err, os.ErrPermission) {
