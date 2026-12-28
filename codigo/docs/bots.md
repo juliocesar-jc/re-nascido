@@ -97,6 +97,10 @@ and, for creatures, **chase**.
   peeking back out draws fire at once. Bursts of `burst` shots at `fire_rate`, then `burst_pause`; trigger
   discipline shortens bursts at long range or against fast movers, caps the burst when the magazine is low so a
   spray does not empty the gun, and varies burst length/pause with mood/impulse for human unpredictability.
+- **Human error**: the `reaction` delay is scaled by `surprise` (0.85 for a target in front, up to 1.6 from behind,
+  up to +25% far away, 0.7 for somebody who has just hit the bot), and spread and miss chance are scaled by
+  `aimStrain` (distance beyond `far`, a target running across the line of fire, the first burst after finding
+  someone; steadier from the fourth burst on the same target). Both apply at every difficulty.
 - **Reload**: handled in hostbot exactly like a real client (see protocol.md); the brain stops firing while
   reloading, seeks a reachable spot that breaks line of sight to the target (`Map.Spots` + `Map.LOS`) and holds
   cover while the magazine refills; without a grid or cover it backs away to a safe direction. When the magazine

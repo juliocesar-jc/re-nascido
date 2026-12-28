@@ -886,7 +886,7 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 			p := b.social.p
 			mood := 1 - 0.18*(p.Impulse-0.5) - 0.12*(p.Patience-0.5) - 0.18*math.Min(1, b.RageAt(b.target))
 			mood = math.Max(0.55, math.Min(1.3, mood))
-			s := now + uniform(lo, hi)*mood
+			s := now + uniform(lo, hi)*mood*b.surprise(now, hx, hz, dist)
 			b.seenSince = &s
 			b.settle = 0
 		}
