@@ -3,7 +3,7 @@
 # Gera: logo\RE-NASCIDO-icone.png, logo\RE-NASCIDO.ico, o ícone da aba em page.html e o .syso do servidor (precisa do Node).
 $ErrorActionPreference = 'Stop'
 $raiz = Split-Path $PSScriptRoot
-$srv = "$raiz\terceiros\reverse-offline"
+$srv = "$raiz\codigo"
 Add-Type -AssemblyName System.Drawing
 
 $logo = New-Object Drawing.Bitmap "$raiz\logo\RE-NASCIDO-logo-branca.png"
@@ -63,6 +63,6 @@ $b64 = [Convert]::ToBase64String($png[32])
 [IO.File]::WriteAllText($pag, $re.Replace($t, ('${1}' + $b64 + '${2}')), (New-Object Text.UTF8Encoding $false))
 
 $logo.Dispose()
-& node "$PSScriptRoot\gerar-icone.js" "$raiz\logo\RE-NASCIDO.ico" "$srv\cmd\reverse-offline\icone_windows_amd64.syso"
+& node "$PSScriptRoot\gerar-icone.js" "$raiz\logo\RE-NASCIDO.ico" "$srv\cmd\re-nascido\icone_windows_amd64.syso"
 if ($LASTEXITCODE) { throw 'O gerar-icone.js falhou.' }
 'Ícones refeitos.'

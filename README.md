@@ -15,10 +15,6 @@ Com amigos pelo Radmin VPN ou sozinho contra bots.
 
 </div>
 
-> **Este projeto existe por causa do [reverse-offline](https://github.com/Ryan6795/reverse-offline), de [Ryan6795](https://github.com/Ryan6795).** O servidor, os bots e o estudo de como o jogo conversa com a rede são a base que ele fez e liberou com licença MIT. O RE:NASCIDO coloca por cima o launcher, o modo amigos, o painel no jogo e o visual. Obrigado, Ryan!
->
-> *This project is built on [reverse-offline](https://github.com/Ryan6795/reverse-offline) by [Ryan6795](https://github.com/Ryan6795) (MIT). The server, the bots and the protocol research are his work.*
-
 <div align="center">
 <img src="docs/midia/launcher.gif" alt="O launcher em uso: menu, hospedar, aceitar um amigo e entrar no jogo de alguém" width="800">
 </div>
@@ -70,7 +66,7 @@ Projeto de fã, sem ligação com a Capcom. **O jogo não vem aqui.**
 
 ### Baixar
 
-**[RE-NASCIDO.exe](https://github.com/juliocesar-jc/re-nascido/releases/download/v1.0.0-rc5/RE-NASCIDO.exe)** (versão 1.0.0 RC5) · [Notas da versão](https://github.com/juliocesar-jc/re-nascido/releases/tag/v1.0.0-rc5) · [Changelog](CHANGELOG.md)
+**[RE-NASCIDO.exe](https://github.com/juliocesar-jc/re-nascido/releases/download/v1.0.0-rc6/RE-NASCIDO.exe)** (versão 1.0.0 RC6) · [Notas da versão](https://github.com/juliocesar-jc/re-nascido/releases/tag/v1.0.0-rc6) · [Changelog](CHANGELOG.md)
 
 É um arquivo só, para quem hospeda e para quem entra. Abra, e ele se instala na sua conta do Windows, sem pedir administrador, e cria o atalho **RE-NASCIDO**. Depois disso, o arquivo baixado pode ser apagado.
 
@@ -107,6 +103,8 @@ A partida começa sozinha quando quem hospeda e todos os amigos com o jogo abert
 <br>
 
 Quem hospeda cria uma sala em **Partida com Senha**. A senha aparece sozinha no launcher e no F8 de todos. Os amigos escolhem **Partida com Senha > Entrar na Sala**, clicam no campo da senha e apertam **Ctrl+V**: o RE:NASCIDO digita a senha.
+
+Na Partida com Senha só jogam pessoas. Bots nunca entram nela, seja qual for a opção escolhida, e é preciso ter pelo menos 2 pessoas para começar.
 
 </details>
 
@@ -155,14 +153,14 @@ Pode trocar entre o controle, o teclado e o mouse a qualquer momento.
 | **Duração** | De 1 a 30 minutos. O padrão do jogo é 5, e mudar é experimental |
 | **Nomes e personagens** | Abre a aba Bots, em Opções |
 
-A quantidade de bots, o mapa e a duração valem só para o jogo com bots.
+A quantidade de bots, o mapa e a duração valem só para o jogo com bots. Os bots entram na **Partida Padrão**, nunca em **Partida com Senha**.
 
 ### Hospedar para amigos
 
 | Item | O que faz |
 |---|---|
 | **Rede** | Em qual rede o servidor abre. A VPN ligada vem escolhida; a rede de casa só é usada se você escolher |
-| **Completar com bots** | Preenche a partida até 6 lugares, sem depender da quantidade escolhida em Jogar com bots. Vem ligado. O lugar de um amigo fica guardado por 2 minutos; depois um bot completa, e sai se o amigo chegar antes de a partida começar |
+| **Completar a Partida Padrão com bots** | Vale só para a Partida Padrão: os bots ocupam os lugares que sobrarem, junto com você e os seus amigos. Nenhum amigo fica de fora por causa deles. Em Partida com Senha nunca entram bots, só pessoas. Desligado, só pessoas jogam. Vem desligado, e dá para ligar e desligar a qualquer momento, mesmo com o servidor aberto. Uma partida que já começou não muda |
 | **Dificuldade** | A mesma de Jogar com bots, com os ajustes logo abaixo na Personalizada |
 | **Amigos** | Abre a lista de quem você conhece |
 
@@ -190,11 +188,12 @@ A lista se preenche sozinha, com quem você já aceitou e com quem já recebeu v
 
 - **Seu nome:** o que seus amigos veem na lista de servidores e dentro do jogo.
 - **Origem do jogo:** **Steam** acha o jogo sozinha. **Externo** usa a pasta que você escolher, e reconhece o programa do jogo mesmo com outro nome.
-- **Visual do RE:NASCIDO:** a logo e o menu dentro do jogo. Dá para tirar e colocar.
+- **Visual do RE:NASCIDO:** a logo e o menu dentro do jogo. É só aparência, vem ligado, e dá para tirar e colocar.
+- **Pular a abertura do jogo:** passa sozinho pelas logos e pelo aviso da abertura e já entra no menu. Vem desligado.
 - **Colocar a conta no máximo:** opcional. Leva o Passe de Batalha ao nível 120 e os pontos a 999.999, libera todos os itens, também os do Passe Premium e dos pacotes que eram vendidos à parte, todas as moedas RE (de sobreviventes e criaturas) no nível máximo, e a conquista do nível 10 do Passe. O seu progresso de antes fica guardado, e **Voltar ao meu progresso** traz tudo de volta.
 - **Conquistas:** as 12 do jogo, para liberar todas ou só as que você quiser. Na Steam, são as do seu perfil: a Steam precisa estar aberta, e o launcher pergunta antes de mudar. No Externo, as que você ganha jogando aparecem no canto da tela, com um som, e ficam guardadas neste PC; o launcher acompanha o save do jogo e a lista da emulação, então o que o jogo marca como concluído aparece aqui e o que você muda aqui vale no jogo. **Ver um exemplo do aviso** mostra como fica.
 
-O Passe Premium e os pacotes que eram vendidos à parte ficam liberados sempre que o jogo abre pelo launcher, mesmo sem a conta no máximo. Eles saíram da loja e não dá mais para comprar.
+O Passe Premium e os pacotes que eram vendidos à parte ficam liberados sempre que o jogo abre pelo launcher, mesmo sem a conta no máximo, e continuam liberados até você fechar o jogo, também depois de uma queda de conexão. Eles saíram da loja e não dá mais para comprar.
 
 ![Página Conquistas](docs/midia/conquistas.jpg)
 
@@ -325,7 +324,7 @@ O servidor precisa estar ligado antes, e o jogo precisa ser aberto pelo launcher
 <details>
 <summary><b>"O Windows protegeu o computador"</b></summary>
 
-O programa não é assinado, então o aviso é esperado. Só continue se quem te convidou mandou o arquivo: **Mais informações > Executar assim mesmo**.
+O Windows mostra esse aviso para todo programa novo que não tem uma assinatura digital paga, e o RE:NASCIDO é um deles. Se você baixou o arquivo desta página, clique em **Mais informações** e depois em **Executar assim mesmo**. O aviso só aparece na primeira vez. Se o arquivo veio de outro lugar, apague e baixe daqui.
 </details>
 
 <details>
@@ -341,7 +340,7 @@ Não libere nem crie exceção. Avise quem te mandou ou abra uma issue.
 - **Firewall.** O Windows pede permissão uma vez, e a regra vale só para este programa, em quatro portas (TCP 5080 e 5071, UDP 5070 e 5071), e só para redes locais e VPNs. Ela sai quando você remove o RE:NASCIDO.
 - **Atualizações conferidas.** O launcher consulta as versões na página do projeto no GitHub, sem mandar nada sobre você, e só abre um arquivo baixado se ele for idêntico ao publicado.
 - **Sem segredos nos registros.** Tíquetes da Steam e tokens não são anotados.
-- **O jogo fica intacto.** Nenhum arquivo original muda e nada é colocado dentro do processo dele. O servidor apenas lê a posição dos jogadores, para os bots saberem onde você está.
+- **Os arquivos do jogo ficam intactos.** Nenhum arquivo original muda. Com o jogo aberto, o programa lê a posição dos jogadores, para os bots saberem onde você está, e troca duas instruções na memória do jogo, para ele não apagar o Passe Premium e os pacotes quando volta à tela de título. Isso não fica gravado em lugar nenhum: fechar o jogo desfaz.
 
 <details>
 <summary><b>O que o programa muda no seu PC</b></summary>
@@ -353,7 +352,7 @@ Não libere nem crie exceção. Avise quem te mandou ou abra uma issue.
 - **Origem Steam:** se uma versão antiga deixou um endereço nas opções de inicialização do jogo, ele sai. A Steam só fecha com a sua permissão, e uma cópia do arquivo dela é guardada ao lado, em `localconfig.vdf.antes-do-RE-NASCIDO`.
 - **Só para quem hospeda:** a regra do Firewall do Windows. É o único momento que pede administrador, além de tirar essa regra.
 - **Origem Externo, com a emulação Goldberg:** coloca a lista de conquistas em `steam_settings`, se não houver uma, e desliga só o aviso de conquista da emulação, para não aparecerem dois. O arquivo de antes fica ao lado, e tudo volta quando você remove o programa.
--- **Só se você escolher "Colocar a conta no máximo":** muda os pontos, o nível, os itens e as moedas RE no seu progresso, e guarda o de antes em `conta-guardada`.
+- **Só se você escolher "Colocar a conta no máximo":** muda os pontos, o nível, os itens e as moedas RE no seu progresso, e guarda o de antes em `conta-guardada`.
 
 Quem já usava "Hospedar" e "Instalar Mod" só precisa abrir o arquivo novo: ele aproveita os ajustes, a lista de amigos e o visual, e troca o atalho.
 
@@ -403,7 +402,21 @@ flowchart LR
 
 O jogo aceita outro servidor por uma opção de inicialização dele mesmo, `/Rebe/HjmUriStr:http://<ip>:5080`. É ela que o launcher usa.
 
-Para ir mais fundo, veja [arquitetura](terceiros/reverse-offline/docs/architecture.md), [protocolo](terceiros/reverse-offline/docs/protocol.md), [bots](terceiros/reverse-offline/docs/bots.md) e [navegação](terceiros/reverse-offline/docs/navigation.md), em inglês.
+Para ir mais fundo, veja [arquitetura](codigo/docs/architecture.md), [protocolo](codigo/docs/protocol.md), [bots](codigo/docs/bots.md) e [navegação](codigo/docs/navigation.md), em inglês.
+
+## Política de assinatura de código (Code signing policy)
+
+O pedido de assinatura digital gratuita para projetos de código aberto está em andamento. **Enquanto ele não for aprovado, o `RE-NASCIDO.exe` não é assinado**, e o Windows mostra o aviso descrito em [Algo não funciona?](#algo-não-funciona). Depois de aprovado, vale o que está abaixo.
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+- **De onde vem o arquivo assinado:** só do código deste repositório, montado pelo GitHub com [`assinar.yml`](.github/workflows/assinar.yml), que roda o mesmo `montar-tudo.ps1` descrito em [Montar](#montar). Nenhum arquivo montado em outro lugar é assinado.
+- **Aprovação:** cada versão é aprovada à mão antes de ser assinada.
+- **Quem faz o quê (team roles):**
+  - Autores e revisores (committers and reviewers): [juliocesar-jc](https://github.com/juliocesar-jc), dono do repositório. Toda mudança de outra pessoa entra por pull request e é revisada por ele.
+  - Aprovadores (approvers): [juliocesar-jc](https://github.com/juliocesar-jc).
+- **Privacidade (privacy policy):** este programa não envia nenhuma informação a outros sistemas em rede, a não ser quando pedido por quem o instala ou usa (*this program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it*). Em detalhe: ele consulta a página do projeto no GitHub para saber se há versão nova, sem mandar nada sobre você, e conversa com os PCs dos amigos que você mesmo aceitou, na sua rede ou VPN, para a partida acontecer. Não há coleta de dados nem telemetria.
+- **O que ele muda no PC e como remover:** está em [Segurança](#segurança). O launcher remove tudo em Opções > Sistema.
 
 ## Montar
 
@@ -417,13 +430,15 @@ powershell -ExecutionPolicy Bypass -File .\montar-tudo.ps1
 
 Ele testa, compila e deixa o `RE-NASCIDO.exe` em `prontos`. Não baixa nada e não mexe na Steam nem no jogo. O GitHub roda o mesmo script a cada envio.
 
+Para montar uma versão com número, acrescente `-Tag v1.0.0-rc6`: o número também é gravado nas informações do arquivo, e para isso é preciso ter o Node instalado.
+
 Para refazer a logo e os textos dentro do jogo também são necessários Node 22.15 ou mais novo, ffmpeg e o jogo instalado pela Steam.
 
 ### O que tem aqui
 
 | Pasta | O que é |
 |---|---|
-| `terceiros/reverse-offline` | O servidor, os bots e o launcher (Go) |
+| `codigo` | O servidor, os bots e o launcher (Go) |
 | `mod-visual/fonte` | O que gera a logo e os textos dentro do jogo (Node) |
 | `docs/midia` | As imagens e animações desta página |
 | `logo`, `banner` | A marca do projeto |
@@ -437,6 +452,6 @@ Para refazer a logo e os textos dentro do jogo também são necessários Node 22
 
 ## Créditos
 
-- **[Ryan6795](https://github.com/Ryan6795)**, pelo [reverse-offline](https://github.com/Ryan6795/reverse-offline): o servidor, os bots e a engenharia reversa do protocolo. O servidor daqui é uma versão modificada, com licença MIT. Este crédito e o arquivo [`LICENSE`](terceiros/reverse-offline/LICENSE) precisam ficar.
-- As fontes Cutive, Saira, Hind e Special Elite, com as licenças em [`fonts`](terceiros/reverse-offline/internal/launcher/fonts).
+- O código do RE:NASCIDO é aberto, com licença MIT: veja o arquivo [`LICENSE`](codigo/LICENSE).
+- As fontes Cutive, Saira, Hind e Special Elite, com as licenças em [`fonts`](codigo/internal/launcher/fonts).
 - Resident Evil e Resident Evil Re:Verse são marcas da Capcom. Este é um projeto de fã, sem ligação com ela.
