@@ -58,6 +58,8 @@ type Lobby struct {
 	Sig          Signaling
 	PresenceFile string  // "" = not kept
 	guestsAt     float64 // when Guests changed
+	invited      int     // people really let in (Guests is never under one while the server is open to friends)
+	invitedKnown bool
 
 	mu           sync.Mutex
 	conns        map[string]map[*Conn]bool

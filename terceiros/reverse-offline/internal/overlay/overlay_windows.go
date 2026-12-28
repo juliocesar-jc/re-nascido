@@ -211,6 +211,7 @@ type Overlay struct {
 	pending []string
 	byPad   bool     // the controller was the last thing used
 	mouse   [2]int32 // where it was; x < 0 = not known
+	placed  [4]int32 // where the panel was last put and how big: x, y, width, height
 
 	wonNow   Won
 	wonAt    time.Time // when it began to rise, zero = none is on the screen
@@ -323,7 +324,7 @@ func (o *Overlay) run() {
 		return h
 	}
 	const topmost, toolWindow, layered, transparent, noActivate = 0x8, 0x80, 0x80000, 0x20, 0x08000000
-	o.main = make1("RENascidoOverlay", syscall.NewCallback(mainProc), topmost|toolWindow|layered, 244)
+	o.main = make1("RENascidoOverlay", syscall.NewCallback(mainProc), topmost|toolWindow|layered, 255) // solid: nothing of the game shows through
 	// the notice never takes the focus nor the mouse
 	o.note = make1("RENascidoAviso", syscall.NewCallback(noteProc), topmost|toolWindow|layered|transparent|noActivate, 232)
 	o.won = make1("RENascidoConquista", syscall.NewCallback(wonProc), topmost|toolWindow|layered|transparent|noActivate, 250)
@@ -372,7 +373,12 @@ func llKeyboardProc(code int32, wParam, lParam uintptr) uintptr {
 				}
 			} else if vk == vkV && !o.shown && held(vkControl) && !o.typing.Load() {
 				if fg, _, _ := pGetForeground.Call(); fg != 0 && fg == findGameWindow() {
-					pPostMessage.Call(o.main, wmPassword, 0, 0) // the game gets the key too: it does nothing with it in its menus
+					// The game must not get this V: its password box would write it in front of the password.
+					// In a match there is nothing to type, and the key goes on to the game as it is.
+					if s, _, _ := o.state(); s.Game && !s.InMatch {
+						pPostMessage.Call(o.main, wmPassword, 0, 0)
+						return 1
+					}
 				}
 			} else if o.shown && panelKey(vk) {
 				// Windows may refuse to give us the keyboard while the game is loading: take these keys from here
@@ -706,6 +712,7 @@ func (o *Overlay) show() {
 	// First onto that monitor, so its scale is the one used for the size.
 	pSetWindowPos.Call(o.main, topmostPos, uintptr(at.L), uintptr(at.T), 10, 10, posNoAct)
 	o.scale = o.dpi(o.main)
+	o.placed = [4]int32{}
 	o.shown, o.mouse = true, [2]int32{-1, -1}
 	o.open.Store(true)
 	o.redraw()
@@ -742,13 +749,20 @@ func (o *Overlay) redraw() {
 		target = o.main
 	}
 	at := o.screen(target)
-	// Move first onto that monitor, so the scale is the one this monitor uses, before laying out.
-	pSetWindowPos.Call(o.main, topmostPos, uintptr(at.L), uintptr(at.T), 10, 10, posNoAct)
+	// Move first onto that monitor, so the scale is the one this monitor uses, before laying out. Only when it is
+	// not there yet: shrinking a window that is on the screen and growing it back is seen as a blink.
+	if o.screen(o.main) != at {
+		pSetWindowPos.Call(o.main, topmostPos, uintptr(at.L), uintptr(at.T), 10, 10, posNoAct)
+		o.placed = [4]int32{}
+	}
 	o.scale = o.dpi(o.main)
 	h := o.layout(s)
 	w := o.px(panelWidth)
 	x, y := at.R-w-o.px(48), at.T+(at.B-at.T-h)/2
-	pSetWindowPos.Call(o.main, topmostPos, uintptr(x), uintptr(y), uintptr(w), uintptr(h), posNoAct)
+	if to := [4]int32{x, y, w, h}; to != o.placed { // same place and size: leave the window alone
+		pSetWindowPos.Call(o.main, topmostPos, uintptr(x), uintptr(y), uintptr(w), uintptr(h), posNoAct)
+		o.placed = to
+	}
 	pInvalidate.Call(o.main, 0, 0)
 }
 

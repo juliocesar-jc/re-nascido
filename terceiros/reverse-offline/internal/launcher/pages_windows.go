@@ -93,27 +93,27 @@ func (u *ui) setupRows() []row {
 	case su.Game == "" && u.st.Finding:
 		r = append(r, row{kind: kNote, id: "finding", label: u.tr("finding"), desc: u.tr("ds_finding"), pic: art.Precinct, wait: true})
 	case su.External:
-		text := su.Game
-		if text == "" {
-			text = u.tr("btn_choose_folder")
+		label, text, about := u.tr("btn_choose_folder"), u.tr("folder_missing"), u.tr("ds_folder_first")
+		if su.Game != "" {
+			label, text, about = u.tr("btn_pick_folder"), su.Game, u.tr("ds_folder_chosen")
 		}
-		r = append(r, row{kind: kButton, id: "folder", label: u.tr("lbl_folder"), desc: u.tr("src_choose"), extra: su.Exe, pic: art.Precinct, text: text,
+		r = append(r, row{kind: kButton, id: "folder", label: label, desc: about, extra: su.Exe, pic: art.Precinct, text: text,
 			act: func() { u.source(true, true) }})
 	case su.Game == "":
 		r = append(r, row{kind: kButton, id: "install", label: u.tr("btn_steam_install"), desc: u.tr("hint_install"), act: u.steamInstall})
 	}
-	look := u.onOff("visual", "lbl_visual", "ds_visual", &u.visual)
-	look.set, look.pic = func(i int) { u.visual = i == 1 }, art.Heroes
 	ready, missing := su.Game != "", ""
 	switch {
 	case !ready && u.st.Finding:
 		missing = u.tr("ds_finding")
+	case !ready && su.External:
+		missing = u.tr("need_folder")
 	case !ready:
 		missing = u.backend(su.GameError)
 	case !s.named():
 		ready, missing = false, u.tr("need_name")
 	}
-	return append(r, look, row{label: u.tr("h_all_set")},
+	return append(r, row{label: u.tr("h_all_set")},
 		row{kind: kButton, id: "ready", label: u.tr("btn_ready"), desc: u.tr("ds_ready"), extra: missing, pic: art.Heroes, off: !ready, act: u.prepare})
 }
 
@@ -153,7 +153,7 @@ func (u *ui) prepare() { u.getReady(false) }
 
 func (u *ui) getReady(mayCloseSteam bool) {
 	body := u.set.body()
-	body["visual"], body["closesteam"] = u.visual, mayCloseSteam
+	body["visual"], body["closesteam"] = true, mayCloseSteam // our look comes with it; Options takes it out
 	u.do("prepare", body, u.tr("preparing"), func(r map[string]any) {
 		if ask, _ := r["closesteam"].(bool); ask {
 			u.ask(u.tr("confirm_steam"), func() { u.getReady(true) })
@@ -243,8 +243,11 @@ func (u *ui) openRows() []row {
 				act: func() { u.openFriend(g.ID, "", "host") }})
 		}
 	}
+	bots := u.onOff("fbots", "lbl_fill_bots", "ds_fill_bots", &u.set.FriendBots) // changed with the server open
+	bots.pic = art.Fight
+	r = append(r, row{label: u.tr("h_bots_section")}, bots)
 	if u.set.FriendBots {
-		r = append(append(r, row{label: u.tr("h_bots_section")}), u.levelRows()...)
+		r = append(r, u.levelRows()...)
 	}
 	r = append(r, row{label: u.tr("h_server")})
 	if !st.Game {

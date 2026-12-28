@@ -33,7 +33,10 @@ func (p *Panel) prepare(s Settings, look, mayCloseSteam bool) (map[string]any, e
 	if old && setup.SteamOpen() && !mayCloseSteam {
 		return needSteamClosed, nil
 	}
-	if err := p.visual(game, look); err != nil {
+	done := "Tudo pronto."
+	if err := p.visual(game, look); errors.Is(err, setup.ErrOtherMod) {
+		done += " O visual do RE:NASCIDO ficou de fora, porque já existe outro mod no lugar dele." // the game plays the same
+	} else if err != nil {
 		return nil, err
 	}
 	if old {
@@ -57,7 +60,7 @@ func (p *Panel) prepare(s Settings, look, mayCloseSteam bool) (map[string]any, e
 		return nil, err
 	}
 	setup.ForgetInstaller()
-	return map[string]any{"msg": "Tudo pronto."}, nil
+	return map[string]any{"msg": done}, nil
 }
 
 // visual puts our look in the game or takes it out.

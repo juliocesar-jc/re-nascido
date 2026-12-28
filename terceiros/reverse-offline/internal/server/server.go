@@ -87,7 +87,13 @@ func (s *Server) Room() lobby.Room { return s.lb.Room() }
 
 // Guests says how many people from other PCs are in now. While the server is open to them there is always a place
 // for one, so bots never fill the room before the first friend arrives.
-func (s *Server) Guests(n int) { s.lb.SetGuests(max(n, 1)) }
+func (s *Server) Guests(n int) {
+	s.lb.SetGuests(max(n, 1))
+	s.lb.SetInvited(n)
+}
+
+// Bots changes how many bots there are with the server running (lobby.SetBots).
+func (s *Server) Bots(n int) { s.lb.SetBots(n) }
 
 // Drop ends the connections of an address that may no longer be here.
 func (s *Server) Drop(ip string) { s.http.Drop(ip) }

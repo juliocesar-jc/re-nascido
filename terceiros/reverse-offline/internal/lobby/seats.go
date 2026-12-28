@@ -35,10 +35,34 @@ func (l *Lobby) coming(s *Session, owner string) int {
 	if s != nil {
 		since = max(since, float64(s.Created))
 	}
-	if late := l.Guests - known; late > 0 && (known == 0 && kept(l.guestsAt) || now()-since < friendsWait) {
+	expected := l.Guests
+	if l.invitedKnown {
+		expected = l.invited
+	}
+	if late := expected - known; late > 0 && (known == 0 && kept(l.guestsAt) || now()-since < friendsWait) {
 		n += late
 	}
 	return n
+}
+
+// expecting reports that a friend may still play the next public match: one has the game open and is in no match, or
+// one who was let in has not opened it yet and seatWait has not gone by.
+func (l *Lobby) expecting() bool {
+	known := 0
+	for a := range l.heard {
+		if IsBot(a) || a == HostAccount {
+			continue
+		}
+		known++
+		if l.online(a) && !l.inSession(a) {
+			return true
+		}
+	}
+	expected := l.Guests
+	if l.invitedKnown {
+		expected = l.invited
+	}
+	return expected > known && now()-l.guestsAt < seatWait
 }
 
 // people counts the seats of s that are not of bots.
@@ -61,13 +85,21 @@ func (s *Session) spareBot() string {
 	return ""
 }
 
-// balance keeps every open room full and with a seat for each person who may still come.
+// balance keeps every open room of this PC's player full and with a seat for each person who may still come, while
+// nobody from another PC is in it. When one comes in, or bots are turned off, every bot leaves (see mixed).
 func (l *Lobby) balance() {
-	if l.Bots == 0 || l.Guests == 0 {
+	if l.Guests == 0 {
 		return
 	}
 	for _, s := range l.sessionList() {
-		if !s.private() || s.JoinDisabled || !s.allJoined() || !s.reservedHas(HostAccount) && !l.online(HostAccount) {
+		if !s.private() || s.JoinDisabled || !s.allJoined() {
+			continue
+		}
+		if l.Bots == 0 || s.mixed() || !s.reservedHas(HostAccount) {
+			for s.spareBot() != "" {
+				l.leaveSession(s, s.spareBot(), "")
+			}
+			s.emptySince = 0
 			continue
 		}
 		free := s.Capacity - len(s.Reserved) - l.coming(s, "")

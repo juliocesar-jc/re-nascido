@@ -18,14 +18,17 @@ func TestFriendBots(t *testing.T) {
 	}
 }
 
-// It is on, also for the settings of a version where it was off by default, until someone turns it off; then it stays off.
+// It is off, also for the settings of the version that turned it on by itself, until someone turns it on; then it stays.
 func TestFriendBotsSaved(t *testing.T) {
 	root := t.TempDir()
 	os.MkdirAll(filepath.Join(root, "config"), 0o755)
 	p := &Panel{Root: root}
-	os.WriteFile(p.r().PanelSettings(), []byte(`{"mode":"host","bots":4,"friend_bots":false}`), 0o644) // saved by an older version
-	if !p.load().FriendBots {
-		t.Error("still off")
+	if defaults().FriendBots {
+		t.Error("on for someone new")
+	}
+	os.WriteFile(p.r().PanelSettings(), []byte(`{"rev":1,"mode":"host","bots":4,"friend_bots":true}`), 0o644) // saved by RC5
+	if p.load().FriendBots {
+		t.Error("still on")
 	}
 	for _, v := range []bool{true, false} {
 		p.apply(p.clean(map[string]any{"friend_bots": v})) // the settings are written before the bot template is needed
