@@ -687,8 +687,9 @@ func (b *Brain) trackHost(now, hx, hy, hz float64) {
 
 // fullLead is the `lead` setting of the best difficulty: the one that makes up for all of the delay.
 const (
-	fullLead  = 0.29
-	shotDelay = 0.03 // s from the bot's command to the host casting the ray
+	pressureWalk = 5.0 // m before the reach of its close-range skill where a bot stops running and walks in firing
+	fullLead     = 0.29
+	shotDelay    = 0.03 // s from the bot's command to the host casting the ray
 )
 
 // leadTime is how far ahead of the target's last known position the bot aims, in seconds. Guns here hit the instant
@@ -1063,8 +1064,10 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 				b.rollT0, b.path = nil, nil
 			}
 		case now < b.strafeTill:
+			// a sidestep at a run, gun down: firing at that pace slides the body over the ground
 			b.stepTo(b.pos[0]+math.Sin(b.strafeDir), b.pos[2]+math.Cos(b.strafeDir), dt, b.c.Speed)
-			moving, b.path, b.State = true, nil, "dodge"
+			moving, b.path, b.State, holdFire = true, nil, "dodge", true
+			b.moveYaw = b.strafeDir
 		case b.Reloading:
 			// reloading: get behind cover instead of standing in the open
 			b.State = "reload"
@@ -1198,8 +1201,10 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 						b.nextPlan = now + uniform(0.25, 0.5)
 						b.path = b.plan(nav.Vec{hx, hy, hz})
 					}
-					speed = math.Min(b.c.Speed, b.c.AimSpeed*1.5)
-
+					// From afar it runs in with the gun down; the last stretch it walks in firing.
+					if speed = b.c.AimSpeed; dist > b.CloseDist+pressureWalk {
+						speed, holdFire = b.c.Speed, true
+					}
 					moving = b.followPath(dt, speed)
 					if !moving && b.safeDir(look) {
 						b.stepTo(b.pos[0]+math.Sin(look), b.pos[2]+math.Cos(look), dt, speed)

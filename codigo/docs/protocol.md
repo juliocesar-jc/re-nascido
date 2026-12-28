@@ -194,8 +194,9 @@ condition state machines never run even if a Precede animation order was sent.
 
 This matches every captured value: aiming = HOLD + FOCUS_HOLD, the shot frame = HOLD_WHEEL + FOCUS_HOLD, moving =
 JOG, trigger = ATTACK, reload = RELOAD, roll = HOLD_DODGE. Walking while aiming has not been captured from a real
-client: the bots send HOLD_WALK + FOCUS_HOLD (0x0140), by analogy with the two captured aim values, with
-moveAngleTarget = the direction of travel and rotationY = the facing. `hold_walk_bits` in the script overrides it.
+client: the bots send HOLD_WALK + FOCUS_HOLD (0x0140) while the trigger is released, by analogy with the two
+captured aim values, with moveAngleTarget = the direction of travel and rotationY = the facing. With the trigger
+down they send the captured firing value (0x0120) and only walk: firing under 0x0140 showed as a T-pose in a match. `hold_walk_bits` in the script overrides it.
 
 Reload: when the magazine reaches 0 the client sets the reload flag for ~0.4 s and lowers the gun; the
 magazine shows 50 again ~1.35 s after the reload started. The host does not accept a magazine refill without it.
