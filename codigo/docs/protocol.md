@@ -70,6 +70,12 @@ and keeps the LZ state in sync.
 Messages are msgpack. Routed messages start with a header array `[0 (routed), bin destSlotMask, msgId,
 serial or joiner slot, 0, {...}]`; object messages start with a network object id.
 
+A member that is not the host reaches the others through the host: it sends a routed message with their slots in the
+mask, and the host hands it to each of them with the header `[1, senderSlot, senderToken]` in place. The first routed
+message to a player must introduce the sender to it: a sixth header field, the map `{destSlot: destToken}`
+(`96 00 c4 01 <mask> cd <msgId> cd <serial> 00 df 00 00 00 01 <slot> ce <token>`). The host passes nothing on to a
+player the sender was not introduced to this way, and says nothing about it.
+
 ### Network object ids
 `id = MurmurHash3_x86_32(UTF-16LE(prefix + name), seed 0xffffffff)` (`internal/netid`). Prefixes: `RPC` managers and
 RPC targets, `RPF` RemoteSlots (via.puppet RemotePrefab), `RGO` scene/game objects, also `RPA RPB RPQ RBF MPNP`.
@@ -87,6 +93,14 @@ Object records are `[objId, subop, ...]`. Base subops 0-5 (handler 0x1421cd2e0):
 `0 [10, 0xff, -1]`, the host claims with `[id, 2, 0, 0, 0, epoch]`, the joiner accepts with routed 0x204
 `[id, 3, 10, 0xff, 0, epoch]`, the host confirms `[id, 4, 0, epoch]`. RemotePrefab class subops start at 10
 (11 = instantiate). Unknown object ids are silently dropped by the receiver.
+
+**Requests among members.** A game that is not the host sends each request (subop 0) to every member of the match,
+not only to the host, and waits for all of them: whoever gets one answers with subop 1, routed 0x304 to the asker
+alone, `[id, 1, 10, 0xff, -1, 0]` ("not mine, and I do not want it"). Only when every member has answered does the
+asker accept the host's claims; until then the host sends it no instantiate, it never takes its body, its loading
+stays at the third phase (96% on the screen) and the host drops it after 60 s with `ReadyProgress(-1, slot)`.
+A bot gets those requests from the host, as `[1, askerSlot, askerToken] [id, 0, 10, 0xff, -1, 0]`, and has to answer
+every one (`internal/bots/guest.go`), introducing itself in the first answer as described above.
 
 ### Join and loading (you host)
 1. Index op1 → host assigns a slot.
