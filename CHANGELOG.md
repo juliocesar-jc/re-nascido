@@ -24,6 +24,7 @@
   - **Criaturas com a barra de energia de verdade:** as habilidades das criaturas gastam a mesma energia que gastam para uma pessoa e esperam a barra encher.
   - **Combos:** colada em você, a criatura emenda um ataque no outro. No Pesadelo ela não dá respiro enquanto você estiver ao alcance; no Fácil e no Médio sobra uma brecha entre os combos para fugir ou revidar.
   - **Criatura não larga a vítima:** fica em cima do mesmo alvo até ele morrer. Só desiste se o perder de vista por 6 segundos, ou para revidar em quem bate nela de perto.
+  - **Mira em quem se move:** os bots miravam até 1,4 metro à frente de quem corria, e o tiro neste jogo acerta na hora; só quem ficava parado levava tiro, e quanto maior a dificuldade, pior. Agora a mira antecipa só o atraso real, e a dificuldade diz quanto desse atraso o bot compensa.
   - **Tiro para matar no Difícil e no Pesadelo:** eles reagem mais rápido, sentem menos o alvo longe, correndo ou vindo de lado, e não cortam mais a rajada para 2 a 4 tiros de longe. No Pesadelo a pausa entre rajadas também é menor. Fácil e Médio não mudam.
   - **Hunk invisível de verdade:** a invisibilidade do bot acabava em menos de um segundo, no meio da própria animação. Agora dura o tempo do jogo, e termina quando ele atira ou usa a lâmina.
   - **Bot deslizando:** ao atirar andando, o bot informava ao jogo a postura de quem atira parado, e o corpo deslizava sem mexer as pernas. Agora ele informa a postura de andar com a arma erguida.

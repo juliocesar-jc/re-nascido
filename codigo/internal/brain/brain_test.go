@@ -521,3 +521,17 @@ func TestStalkHoldsFire(t *testing.T) {
 		t.Fatal("the same bot without Stealth never fires")
 	}
 }
+
+func TestLeadIsOnlyTheDelay(t *testing.T) {
+	b := New(Defaults(), nil)
+	b.hostPrev = &[4]float64{0, 0, 0, 10}
+	if l := b.leadTime(10.05, fullLead); l < 0.07 || l > 0.09 {
+		t.Fatalf("a perfect bot leads %.3f s on a 50 ms old position, want about 0.08", l)
+	}
+	if l := b.leadTime(10.05, 0.08); l > 0.03 {
+		t.Fatalf("an Easy bot leads %.3f s: it should trail behind a runner", l)
+	}
+	if l := b.leadTime(13, fullLead); l > 0.2 {
+		t.Fatalf("an old position makes the bot lead %.3f s", l)
+	}
+}
