@@ -94,10 +94,12 @@ type Settings struct {
 }
 
 // settingsRev 1: bots fill the match with friends. Until then it was off, and that was saved without anyone choosing it.
-const settingsRev = 1
+// settingsRev 2: off again, for everyone. A match with bots and someone from another PC stops at 96% of the loading,
+// and revision 1 had turned it on without anyone choosing it. Whoever wants the bots while alone turns it on.
+const settingsRev = 2
 
 func defaults() Settings {
-	return Settings{Rev: settingsRev, Mode: "host", Bots: maxBots, FriendBots: true, People: 1, Port: 5080, TU: httpapi.DefaultTU, OverlayKey: overlay.DefaultKey, OverlayPad: overlay.DefaultChord, PlayerName: "Player", BotNames: []string{"Bot 1", "Bot 2", "Bot 3", "Bot 4", "Bot 5"},
+	return Settings{Rev: settingsRev, Mode: "host", Bots: maxBots, FriendBots: false, People: 1, Port: 5080, TU: httpapi.DefaultTU, OverlayKey: overlay.DefaultKey, OverlayPad: overlay.DefaultChord, PlayerName: "Player", BotNames: []string{"Bot 1", "Bot 2", "Bot 3", "Bot 4", "Bot 5"},
 		BotChars: []string{"Random", "Random", "Random", "Random", "Random"},
 		Bot: map[string]any{"shoot": true, "fire_rate": 8.5, "burst": []any{5.0, 11.0}, "burst_pause": []any{0.38, 1.0},
 			"miss_chance": 0.05, "spread": 0.22, "shoot_range": 30.0, "reaction": []any{0.28, 0.68}, "speed": 3.9,
@@ -164,8 +166,8 @@ func (p *Panel) load() Settings {
 			}
 			s = saved
 			s.Bot = bot
-			if s.Rev < 1 {
-				s.FriendBots = true
+			if s.Rev < 2 {
+				s.FriendBots = false
 			}
 			s.Rev = settingsRev
 			if s.Port == 0 {
@@ -652,6 +654,19 @@ func (p *Panel) start(s Settings) string {
 	return started
 }
 
+// liveBots tells the server that is open to friends whether bots fill the matches, without restarting it.
+func (p *Panel) liveBots(s Settings) {
+	if p.onlineIP() == "" {
+		return
+	}
+	p.mu.Lock()
+	srv := p.srv
+	p.mu.Unlock()
+	if srv != nil {
+		srv.Bots(friendBots(s))
+	}
+}
+
 func (p *Panel) stop() string {
 	p.closeDoor()
 	p.mu.Lock()
@@ -736,7 +751,17 @@ func (p *Panel) setSource(external, pick bool, folder string) (string, error) {
 		if known := p.source().Exe; s.GameExe == "" {
 			s.GameExe = known // chosen in the installer
 		}
-		if _, err := (setup.Source{External: true, Exe: s.GameExe}).Dir(); pick || folder != "" || err != nil {
+		_, err := (setup.Source{External: true, Exe: s.GameExe}).Dir()
+		if err != nil && !pick && folder == "" {
+			// Only the choice changes: the folder is asked for by its own button, never by surprise.
+			s.Source, s.GameExe = setup.SourceExternal, ""
+			if err := p.apply(s); err != nil {
+				return "", err
+			}
+			p.useSource(s)
+			return "Agora escolha a pasta do jogo.", nil
+		}
+		if pick || folder != "" || err != nil {
 			if folder == "" {
 				if folder, err = setup.PickFolder(p.say(pickTitle)); err != nil {
 					return "", err
@@ -945,6 +970,9 @@ func (p *Panel) status() map[string]any {
 		st["since"] = float64(since.Unix())
 		var used Settings
 		if b, err := os.ReadFile(p.r().Logs("panel_started.json")); err == nil && json.Unmarshal(b, &used) == nil {
+			if p.onlineIP() != "" {
+				used.FriendBots = s.FriendBots // changed with the server open (liveBots)
+			}
 			st["restart_needed"] = needsRestart(used, s)
 		}
 	}
@@ -996,11 +1024,8 @@ func (p *Panel) Do(act string, body map[string]any) map[string]any {
 		if err := p.apply(s); err != nil {
 			return map[string]any{"error": err.Error()}
 		}
-		msg := "Salvo."
-		if p.running() {
-			msg += " Reinicie o servidor para aplicar."
-		}
-		return map[string]any{"msg": msg}
+		p.liveBots(s)
+		return map[string]any{"msg": "Salvo."}
 	case "start":
 		p.leave()
 		p.setOnline("")

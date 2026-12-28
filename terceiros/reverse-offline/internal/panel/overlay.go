@@ -36,7 +36,7 @@ func (p *Panel) overlayState() overlay.State {
 	s, room := p.load(), p.room()
 	st := overlay.State{Lang: p.Language(), Server: p.running(), Online: p.onlineIP() != "", Game: tracker.GameRunning(), Recorded: s.Mode == "joiner",
 		Room: room.Code, RoomPlayers: room.Players, Key: s.OverlayKey, Pad: s.OverlayPad, Quiet: s.OverlayQuiet, InMatch: p.inMatch(),
-		Match: overlay.Match{Bots: s.Bots, Stage: s.Stage, Minutes: s.MatchMin}}
+		Match: overlay.Match{Bots: s.Bots, Stage: s.Stage, Minutes: s.MatchMin}, FillBots: s.FriendBots}
 	if st.Online {
 		for _, g := range p.guests() {
 			name, _ := g["name"].(string)
@@ -69,6 +69,15 @@ func (p *Panel) overlayDo(action string, m overlay.Match) string {
 		return ""
 	case "restart":
 		body = map[string]any{"mode": p.load().Mode, "bots": m.Bots, "stage": m.Stage, "match_min": m.Minutes}
+	case "fbots":
+		on := !p.load().FriendBots
+		if e, _ := p.Do("save", map[string]any{"mode": p.load().Mode, "friend_bots": on})["error"].(string); e != "" {
+			return p.say(e)
+		}
+		if on {
+			return overlay.Tr(p.Language(), "Bots ligados. Eles jogam enquanto nenhum amigo estiver na partida.")
+		}
+		return overlay.Tr(p.Language(), "Bots desligados.")
 	case "start", "stop":
 	default:
 		return ""

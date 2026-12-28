@@ -16,7 +16,8 @@ func seatedBots(s *Session) (n int) {
 	return
 }
 
-// Bots and invited friends together: bots fill the private room of any of them and keep a seat for each person.
+// Bots and invited friends: bots fill the private room of this PC's player and keep a seat for each person who may
+// come. The room of a friend gets none: bots and someone from another PC never share a match.
 func TestFriendBots(t *testing.T) {
 	const friend, away = "player-26-1-2-3", "player-26-1-2-9"
 	for _, c := range []struct {
@@ -29,8 +30,8 @@ func TestFriendBots(t *testing.T) {
 		{HostAccount, 2, 1, 1},
 		{HostAccount, 5, 5, 0},
 		{HostAccount, 3, 0, 0},
-		{friend, 2, 5, 3}, // a room opened by a friend
-		{friend, 1, 5, 4},
+		{friend, 2, 5, 0}, // a room opened by a friend
+		{friend, 1, 5, 0},
 		{away, 2, 5, 0}, // the same, with the game closed on this PC
 	} {
 		h := newHarness(t, 1+c.guests, c.bots)
@@ -190,8 +191,8 @@ func TestAllocateRenewsExpiredDeadline(t *testing.T) {
 	}
 }
 
-// A public match while friends are invited brings together everyone who is around, with no password, and bots take
-// the seats left when this PC's player is in it.
+// A public match while friends are invited brings together everyone who is around, with no password and no bots: the
+// game of a guest never finishes loading a match that has them.
 func TestFriendsPublic(t *testing.T) {
 	const ana, beto = "player-26-1-2-3", "player-26-1-2-4"
 	for name, c := range map[string]struct {
@@ -203,8 +204,8 @@ func TestFriendsPublic(t *testing.T) {
 		quiet        int // seconds since the last one began to search
 	}{
 		"two":                      {1, 0, []string{HostAccount, ana}, nil, []string{ana, HostAccount}, 2, 2, 0},
-		"with bots":                {1, 4, []string{HostAccount, ana}, nil, []string{ana, HostAccount}, 2, 6, 0},
-		"three and some bots":      {2, 2, []string{HostAccount, ana, beto}, nil, []string{ana, HostAccount, beto}, 3, 5, 0},
+		"with bots":                {1, 4, []string{HostAccount, ana}, nil, []string{ana, HostAccount}, 2, 2, 0},
+		"three and some bots":      {2, 2, []string{HostAccount, ana, beto}, nil, []string{ana, HostAccount, beto}, 3, 3, 0},
 		"one is not looking yet":   {2, 0, []string{HostAccount, ana, beto}, nil, []string{ana, HostAccount}, 0, 0, 0},
 		"one has not opened yet":   {2, 0, []string{HostAccount, ana}, nil, []string{ana, HostAccount}, 0, 0, 0},
 		"one closed the game":      {2, 0, []string{HostAccount, ana, beto}, []string{beto}, []string{ana, HostAccount}, 2, 2, 0},
@@ -212,7 +213,7 @@ func TestFriendsPublic(t *testing.T) {
 		"friends without the host": {2, 4, []string{ana, beto, HostAccount}, []string{HostAccount}, []string{ana, beto}, 2, 2, 0},
 		"one is still opening it":  {2, 0, []string{HostAccount, ana}, nil, []string{ana, HostAccount}, 0, 0, 40},
 		"one never opened it":      {2, 0, []string{HostAccount, ana}, nil, []string{ana, HostAccount}, 2, 2, 61},
-		"one stays in the menu":    {2, 4, []string{HostAccount, ana, beto}, nil, []string{ana, HostAccount}, 2, 6, 61},
+		"one stays in the menu":    {2, 4, []string{HostAccount, ana, beto}, nil, []string{ana, HostAccount}, 2, 2, 61},
 		"alone for long":           {1, 4, []string{HostAccount}, nil, []string{HostAccount}, 0, 0, 600},
 	} {
 		h := newHarness(t, 2, c.bots)
@@ -285,8 +286,9 @@ func TestFriendsSearchLasts(t *testing.T) {
 	}
 }
 
-// A room changes while people come and go: bots never keep a person out, and never leave a seat empty for someone who
-// is not coming.
+// A room changes while people come and go: bots fill it while this PC's player is alone in it, all of them leave when
+// someone from another PC comes in, and they come back when that person leaves. Turning them off or on is for the
+// room that is open, with the server running.
 func TestBotsGiveWay(t *testing.T) {
 	const ana, beto = "player-26-1-2-3", "player-26-1-2-4"
 	h := newHarness(t, 2, 5)
@@ -326,7 +328,7 @@ func TestBotsGiveWay(t *testing.T) {
 		h.l.tick()
 		h.l.mu.Lock()
 		defer h.l.mu.Unlock()
-		if s.people() != people || seatedBots(s) != bots || !s.allJoined() || !s.Allocated {
+		if s.people() != people || seatedBots(s) != bots || !s.allJoined() || !s.Allocated && len(s.Reserved) > 1 {
 			t.Errorf("%s: %v, want %d people and %d bots", what, s.Reserved, people, bots)
 		}
 	}
@@ -343,31 +345,83 @@ func TestBotsGiveWay(t *testing.T) {
 	later()
 	seats("the friend stays in the menu", 1, 5)
 	enter(ana, 5)
-	seats("and came", 2, 4)
+	seats("and came", 2, 0)
 	h.l.SetGuests(2) // someone else was let in
-	seats("another was let in", 2, 3)
+	seats("another was let in", 2, 0)
 	h.connect(beto)
 	enter(beto, 6)
-	seats("and came too", 3, 3)
-	h.l.HubDisconnect(h.conns[beto])
-	seats("one closed the game", 2, 4)
-	enter(beto, 7) // back before anyone noticed
-	seats("back", 3, 3)
-	if _, err := h.l.Handle(HostAccount, "DELETE", "/v1/gameSession/members", nil, func(k string) string {
-		return map[string]string{"X-Be-Session-Id": id, "X-Be-Account-Id": "bot-1"}[k]
-	}, nil); err != nil {
-		t.Fatal(err)
+	seats("and came too", 3, 0)
+	leave := func(a string) {
+		t.Helper()
+		if _, err := h.l.Handle(HostAccount, "DELETE", "/v1/gameSession/members", nil, func(k string) string {
+			return map[string]string{"X-Be-Session-Id": id, "X-Be-Account-Id": a}[k]
+		}, nil); err != nil {
+			t.Fatal(a, err)
+		}
 	}
-	h.l.Handle(HostAccount, "DELETE", "/v1/gameSession/members", nil, func(k string) string {
-		return map[string]string{"X-Be-Session-Id": id, "X-Be-Account-Id": "bot-2"}[k]
-	}, nil)
-	h.l.Handle(HostAccount, "DELETE", "/v1/gameSession/members", nil, func(k string) string {
-		return map[string]string{"X-Be-Session-Id": id, "X-Be-Account-Id": "bot-3"}[k]
-	}, nil)
-	seats("the host sent three away", 3, 2)
+	leave(beto)
+	seats("one left, the other is still here", 2, 0)
+	leave(ana)
+	later()
+	seats("alone again", 1, 5)
+	h.l.SetBots(0)
+	seats("bots turned off with the server running", 1, 0)
+	h.l.SetBots(5)
+	seats("and on again", 1, 5)
 	h.l.mu.Lock()
 	s.JoinDisabled = true
 	h.l.mu.Unlock()
-	h.l.HubDisconnect(h.conns[beto])
-	seats("nobody comes in during the match", 2, 2)
+	h.l.SetBots(0)
+	seats("the match began: it keeps the bots it has", 1, 5)
+}
+
+// This PC's player, searching with the server open to friends and nobody around nor about to come, plays against bots
+// instead of waiting for nobody.
+func TestHostAloneGetsBots(t *testing.T) {
+	const ana = "player-26-1-2-3"
+	for name, c := range map[string]struct {
+		invited, bots int
+		open          []string
+		aged          bool // long after the server was opened and after anyone came
+		seat          int  // 0 = it must wait
+	}{
+		"nobody was let in":           {0, 5, []string{HostAccount}, false, 6},
+		"someone was let in just now": {1, 5, []string{HostAccount}, false, 0},
+		"and never came":              {1, 5, []string{HostAccount}, true, 6},
+		"a friend is in the menu":     {1, 5, []string{HostAccount, ana}, false, 0},
+		"bots are off":                {0, 0, []string{HostAccount}, true, 0},
+		"fewer bots":                  {0, 2, []string{HostAccount}, false, 3},
+	} {
+		h := newHarness(t, 2, c.bots)
+		h.l.SetGuests(max(c.invited, 1))
+		h.l.SetInvited(c.invited)
+		h.l.FillWait = 15
+		for _, a := range c.open {
+			h.connect(a)
+			h.l.Seen(a)
+		}
+		if c.aged {
+			h.l.mu.Lock()
+			h.l.guestsAt -= 10 * seatWait
+			for a := range h.l.came {
+				h.l.came[a] -= 10 * seatWait
+			}
+			h.l.mu.Unlock()
+		}
+		if _, err := h.l.Handle(HostAccount, "POST", ticketPath, nil, func(string) string { return "" }, ticketBody(HostAccount, "eu")); err != nil {
+			t.Fatal(name, err)
+		}
+		h.l.tick()
+		h.l.mu.Lock()
+		if n := len(h.l.sessions); (n == 1) != (c.seat > 0) {
+			t.Errorf("%s: %d matches", name, n)
+		}
+		for _, s := range h.l.sessions {
+			if len(s.Reserved) != c.seat || s.people() != 1 || s.mixed() {
+				t.Errorf("%s: %v", name, s.Reserved)
+			}
+		}
+		h.l.mu.Unlock()
+		h.l.Close()
+	}
 }
