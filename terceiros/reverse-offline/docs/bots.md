@@ -15,8 +15,12 @@ join messages, loading answers, ownership acceptances and an input stream.
    and `SurvivorReady`, then starts its input stream.
 4. **Playing**: an 80 Hz tick reads the tracker's latest positions, asks the brain what to do, builds a
    5-command input window and sends it. Logs include `foe=<slot>` when a target is chosen; with no target a bot roams.
-5. **Death and respawn**: when the host claims a new body for the bot, the stream switches to it. Bodies
-   alternate survivor → creature → survivor; a new survivor body gets a full magazine.
+5. **Death, transformation and respawn**: every body creation record carries `Character/Player/<variant>` or
+   `Character/BOW/<variant>`; the bots use that prefab as the authoritative form (survivor or creature and which
+   character/bioweapon), never spawn-number parity. When the host claims a new body the stream switches to it, old
+   target/aim/skill state is reset, a new survivor gets a full magazine, and the bot's grudges/mood stay with it — it
+   is the same person in another body. Tracked body names refresh every 400 ms and a creation record updates the
+   form immediately, even while the tracker still shows the previous name.
 
 All bots share one process. Bot state is keyed by (your peer, bot peer).
 
@@ -35,13 +39,25 @@ strafing and holding a spot), **flank** (relocate to another spot in the band), 
 the magazine refills), **dodge** (roll or strafe), **search** (no target: walk reachable spots and look around)
 and, for creatures, **chase**.
 
-- **Targets** (`target.go`): every 1-2 s a bot picks who to go after among everyone in the match, people and bots.
-  Bodies carry their kind (`Survivor` or `Creature`, tracked in `internal/bots/kinds.go` from body spawn changes and
-  from the bot's own state). Survivor bots score targets as before (closest, bonus for the current target and those
-  in sight, cost for each other bot on them; someone who just came back is left alone for 5 s). Creature bots only
-  target survivors and ignore other creatures; if the current target turns into a creature they switch at once.
-  A survivor also gives a creature within ~6 m priority over a distant survivor, and a far target beyond `catchup`
-  makes the bot sprint toward the fight with the gun down. Below, "you" is that target.
+- **Targets** (`target.go`): every 1-2 s a bot scores everyone in the match, people and bots, survivor or creature.
+  A transformed player is still the same opponent: transforming into a creature never gets respawn grace, and a
+  target whose body changes form in the same slot is tracked and re-scored immediately. Creatures can hurt and be
+  hurt by other creatures in RE:Verse, so creature bots do not ignore transformed players or other bioweapons; a
+  body within ~4.2 m interrupts the choice lock and wins over distant targets. Survivor respawns keep a short 2 s
+  safety window, creatures get none. Creature urgency fades over ~16 m; a grudge can tilt the choice between
+  similar targets, but its bounded bonus never makes a bot run past someone right in front of it. Beyond
+  `catchup` a survivor sprints with the gun down. Below, "you" is the chosen target.
+- **Mood, grudges and rage** (`internal/bots/social.go`): a bot is one entity across survivor/creature forms and
+  matches of a launcher session. Deaths are blamed on the most recent player aiming at the bot (or its last fight
+  target) and accumulate a per-slot grudge that survives the victim transforming and the bot changing bodies.
+  Fat Molded Self Destruct deaths are treated as self-inflicted and do not blame a bystander. Rage grows with deaths,
+  improves focus/aim and skill eagerness against that player, pushes movement/aggression and adds impulsive
+  mistakes; it is bounded so closer visible threats still take priority. The mood changes every few seconds like
+  an unpredictable person (calm, aggressive, vengeful, cautious, unpredictable, hot-headed, strategist), scaled by
+  AI level; each mood adjusts target choice, fight distance (aggressive/hot moods close in, patient/cautious ones
+  hold distance), strafing/relocation, roll chance, burst length/pauses, aim/lead/spread, reaction time and skill
+  cadence. Nightmare bots also coordinate pressure more, close in for ready melee skills, and vary flank angles
+  instead of repeating one clock position.
 - **Navigation**: paths come from the map's walkability grid (`internal/nav`): A* over 0.5 m cells, straightened.
   When the game holds the bot back (its commanded position and the position your game resolved drift apart for
   0.4 s), the bot snaps to the real position, blocks that cell for 20 s and re-plans. Maps without a grid fall
@@ -51,30 +67,63 @@ and, for creatures, **chase**.
   and doesn't cross the map. With `roam_chance` a survivor instead occasionally relocates 18-35 m away from a
   visible target for 12-25 s. With no target at all, both survivors and creatures visit reachable spots (or trail
   nodes) and look around instead of standing still.
-- **Creatures**: a creature always chases its survivor target at `creature_speed` (the start phase of the gait
-  covers 1.4 m/s) and stops at `creature_follow` m to strike. It cycles normal, special and ultimate attacks
-  (`creature_attack_bits`, `creature_skill_bits`, `creature_ultimate_bits`) according to `skill_chance`, with
-  cooldowns, instead of only walking or only attacking when a timer allows it.
+- **Creatures** (`internal/bots/creatures.go`): controls follow the real game: R2 = normal attack, **R1 = Active
+  Skill 2 (`SPECIAL_SKILL` 0x10)** and **L1 = Active Skill 1 (`ULTIMATE_SKILL` 0x20)**. Each BOW has its own
+  honest walk speed, ability ranges and use rules:
+  - Fat Molded: R1 Enrage (self-buff, can start while approaching, no movement root), second R1 while enraged leaps
+    at 2.0-4.6 m; L1 Self Destruct is a point-blank suicide blast (2.2 m), only used on Hard/Nightmare after
+    fighting enraged for a moment, never at range.
+  - Hunter Gamma: R1 Acid Spray (medium-range projectile at 8 m with `LookAt`/aim ray); L1 Devour only in melee
+    reach (2.2 m).
+  - Jack Baker: R1 Chainsaw Whirlwind (forward spin at 4.5 m); L1 Welcome to the Family punch in melee (2.1 m).
+  - Super Tyrant: R1 Leaping Strike (5.5 m leap) and L1 Dashing Strike (7 m dash) are gap closers used from their
+    real ranges, then melee/heavy attacks take over.
+  - Nemesis: R1 Rocket Launcher (hold ~0.85 s with `LookAt` aim, release to fire; long range 28 m); L1 Pursuing
+    Tentacles at medium range (8 m) with `LookAt` aim.
+  - Lycan/default: conservative close pounce/frenzy at 2.8-4.2 m; unknown bioweapons never swing beyond melee.
+  No action starts without its real range, line of sight/close proximity and facing (ranged skills use the aim ray
+  instead of body facing). A held normal/heavy/dash/leap/projectile action turns the brain `Rooted`/stops chasing
+  and is cancelled if the target dies, switches, goes up another floor, hides behind cover or leaves the action's
+  range. A `0.12 s` recovery plus walk-start/stop hysteresis with a 0.35 m deadband around `creature_follow` stops
+  the walk cycle from flipping every tick (the old "shaking in place" look). Ranged/gap skills stop the chase at
+  their real range while ready; buffs and Self Destruct do not. Hard/Nightmare also use `HEAVY_ATTACK` (`0x8`) in
+  melee reach; Easy/Medium do not. Normal attacks obey `creature_attack_pause`.
 - **Shooting**: only with line of sight on the grid, within `shoot_range`, after a `reaction` delay and outside
-  a 5 s grace period after the target respawns. With `move_shoot` (default) a bot keeps walking its path while the gun
+  a 2 s grace period after the target respawns (never after a creature transformation). With `move_shoot` (default) a bot keeps walking its path while the gun
   is up, at `aim_speed` instead of `speed`; without `move_shoot` it stands still to shoot and does not strafe in
   the band. One aim offset per burst (`miss_chance` of them clear misses 1.2-2.2 m beside the
   target, otherwise within `spread`), eased toward at `aim_track` and led `lead` s ahead of where the target is
   moving. The aim stays on the target between bursts; after losing sight a bot stays alert for `memory` s, so
-  peeking back out draws fire at once. Bursts of `burst` shots at `fire_rate`, then `burst_pause`.
+  peeking back out draws fire at once. Bursts of `burst` shots at `fire_rate`, then `burst_pause`; trigger
+  discipline shortens bursts at long range or against fast movers, caps the burst when the magazine is low so a
+  spray does not empty the gun, and varies burst length/pause with mood/impulse for human unpredictability.
 - **Reload**: handled in hostbot exactly like a real client (see protocol.md); the brain stops firing while
   reloading, seeks a reachable spot that breaks line of sight to the target (`Map.Spots` + `Map.LOS`) and holds
   cover while the magazine refills; without a grid or cover it backs away to a safe direction. When the magazine
   drops to `reload_threshold` or less with nobody to shoot, the target out of sight or out of range, it starts the
-  reload during that lull instead of waiting to empty the gun in the open.
-- **Dodging**: when a human aims at a bot (facing within `aim_cone_deg`; the cone narrows with distance, from full
-  at 15 m to 3° at 40 m), it rolls (`roll_chance`) or strafes sideways onto walkable floor, at most every
-  `dodge_cooldown` s. A failed side-step does not consume the cooldown. In a fight, bots also strafe sideways in
-  the band.
-- **Skills**: with `skill_chance` a survivor pulses one of the four character skill orders (`Precede` bits
-  0x1000..0x8000) while standing in a fight (not while approaching, reloading, rolling or already pulsing a
-  skill); the host rejects the ones not currently executable, so the bot cycles through them (`survivor_skills`,
-  default true). Creatures prefer their special/ultimate attack when allowed and the cooldown has passed.
+  reload during that lull instead of waiting to empty the gun in the open. It also reloads **between bursts**
+  (when `precede ATTACK` is not held) if the target is not right in its face; close range keeps fighting until the
+  magazine is nearly dry (`reload_threshold/3`), then reloads at the burst pause.
+- **Dodging**: when a human/bot aims at a bot within 24 m (facing within `aim_cone_deg`; the cone narrows with
+  distance, from full at 15 m to 3° at 40 m), it rolls (`roll_chance`) or strafes sideways onto walkable floor, at
+  most every `dodge_cooldown` s (scaled slightly by caution/cunning). A failed side-step does not consume the
+  cooldown. Rolls are locked while a skill is active and cannot start while a roll animation is still moving, so a
+  dodge never cuts a skill/reload short or fights the animation. In a fight, bots also strafe sideways in the band.
+- **Skills** (`internal/bots/skills.go`): each character variant maps two active skills with their motion type
+  (full/upper body, melee/device/toggle range and hold); the bot can start skills in approach, fight, retreat or
+  push whenever a target is in range and visible, never while reloading/rolling/in mid-roll. Self-buffs/defensive
+  skills (range 0) work off line-of-sight; offensive/melee skills require aim/line-of-sight. The command sets both
+  the matching `Precede` order (`0x1000..0x8000`) and non-zero `St8c` skillBits (Active|Trigger edge, then Active,
+  released with a PrecedeID bump; full-body skills drop `FOCUS_HOLD` and aim ray). Full-body skills root the brain
+  movement and lock dodges until they finish; after a skill ends the bot sends one clean released frame
+  (PrecedeID bump + `0.16 s` grace) before chaining another, avoiding conflicting animation orders. Aggressive
+  Hard/Nightmare bots with a ready close skill (`Kick`, `HiddenBlade`, `HotDogger`, `ChargeFist`, `Charge`, etc.)
+  press into its range (`WantClose`/pressure) and pick it over a self-buff at close range. Per-slot reuse is longer
+  than the global cadence so the two skills alternate; cadence scales from ~30-60 s on Easy to ~1-2.2 s global
+  (~2-4 s per slot) on Nightmare and shortens with rage/SkillLove; `skill_chance` multiplies it and is
+  configurable. Full-body skill start suppresses this tick's movement too; upper-body skills keep aiming/moving.
+  Survivor command conflicts are also removed at the firing stance: `HOLD_WHEEL|FOCUS_HOLD` is kept for the whole
+  burst (not toggled only on shot frames), so high Nightmare fire rates no longer make the gun/body stutter.
 - **Height**: from the position your game resolved, otherwise from the grid's floor.
 
 ## Characters
@@ -99,13 +148,15 @@ different learned characters; the panel can pin one per bot (`bot_characters` in
 | `creature_attack_bits` | 4 | creature normal attack input (4 = normal attack, 0 = never attack) |
 | `creature_skill_bits` | 16 (0x0010) | creature special skill input bit |
 | `creature_ultimate_bits` | 32 (0x0020) | creature ultimate input bit |
+| `creature_heavy_bits` | 8 (0x0008) | creature heavy attack bit (used on Hard/Nightmare) |
+| `ai_level` | 2 | 0 Easy, 1 Medium, 2 Hard, 3 Nightmare; scales tactics (pressure/flank/close-skill push), mood intensity, skill cadence, ability use and trigger discipline rather than just raw aim |
 | `creature_attack_range` | 1.9 | m: press the attack when this close to the target |
-| `creature_speed` | 4.2 | m/s of the creature's walk loop (its start phase covers 1.4 m/s) |
+| `creature_speed` | per BOW profile | override walk-loop speed, m/s (profile speeds: Fat Molded 3.10, Hunter 4.25, Jack 3.80, Super Tyrant 4.15, Nemesis 3.45, Lycan 4.35, default 3.90; start phase 1.4 m/s) |
 | `creature_follow` | 1.3 | m: distance at which the creature stops and strikes |
-| `creature_attack_pause` | [0.8, 1.5] | s between normal attacks |
+| `creature_attack_pause` | [0.8, 1.5] | s between normal attacks (scaled by difficulty; skills have their own cooldowns) |
 | `survivor_skills` | true | survivor bots try their character skills in combat |
-| `skill_chance` | 0.85 | chance/weight for using special attacks and skills |
-| `reload_threshold` | 12 | start a reload during a lull when the magazine is this low (0 = off) |
+| `skill_chance` | 0.95 | scaling factor for using special attacks and skills (multiplies the cooldown gap) |
+| `reload_threshold` | 12 | lull reload threshold; also enables tactical reload between bursts at low ammo and caps low-magazine bursts (0 = off) |
 | `fire_rate` | 8 | shots per second within a burst |
 | `burst` | [5, 10] | shots per burst (min, max) |
 | `burst_pause` | [0.4, 1.0] | seconds between bursts |

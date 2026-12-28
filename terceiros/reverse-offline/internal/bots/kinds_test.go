@@ -14,79 +14,88 @@ func kindsOf(bodies []brain.Body) map[int]brain.Kind {
 	return m
 }
 
-// Survivors and creatures are told apart per body: humans start as survivors and alternate on every new body;
-// bots carry their own state, which is never overridden by the name heuristics.
-func TestOthersKinds(t *testing.T) {
-	const host, game = uint32(7), uint32(9)
-	h := NewHandler(t.TempDir(), nil, nil)
-	h.slots[[2]uint32{host, 11}] = 1
-	h.slots[[2]uint32{host, 12}] = 2
-	h.states[[2]uint32{host, 11}] = &botState{slot: 1, kind: "survivor"}
-	h.states[[2]uint32{host, 12}] = &botState{slot: 2, kind: "creature"}
-	p := &Positions{Slots: map[int]SlotPos{
-		0: {Name: "obj_RemoteSlot_0002_1"},
-		1: {Name: "obj_RemoteSlot_0102_1"},
-		2: {Name: "obj_RemoteSlot_0202_1"},
-		3: {Name: "obj_RemoteSlot_0302_1"},
-	}}
-	got := kindsOf(h.others(p, host, game, 1))
-	if len(got) != 3 || got[0] != brain.Survivor || got[2] != brain.Creature || got[3] != brain.Survivor {
-		t.Fatalf("first look: %v", got)
+func formBytes(prefix, variant, body string) []byte {
+	b := []byte("Character/" + prefix + "/" + variant + "/Prefab/PREF_" + variant + "_x.pfb")
+	return append(append(b, 0x92, 0x00, 0xb6), append([]byte(body), 0xa0)...)
+}
+
+// The creation prefab is authoritative and is paired with its body name, including several records in one packet.
+func TestFormsIn(t *testing.T) {
+	raw := append(formBytes("BOW", "FatMolded", "obj_RemoteSlot_0002_13"), formBytes("Player", "Leon", "obj_RemoteSlot_0302_5")...)
+	forms := formsIn(raw)
+	if len(forms) != 2 {
+		t.Fatalf("forms: %+v", forms)
 	}
-	p.Slots[3] = SlotPos{Name: "obj_RemoteSlot_0302_2"} // friend died -> creature
-	if got = kindsOf(h.others(p, host, game, 1)); got[3] != brain.Creature {
-		t.Fatalf("friend as creature: %v", got)
+	if forms[0].slot != 0 || forms[0].name != "obj_RemoteSlot_0002_13" || forms[0].kind != brain.Creature || forms[0].variant != "FatMolded" {
+		t.Fatalf("first form: %+v", forms[0])
 	}
-	p.Slots[3] = SlotPos{Name: "obj_RemoteSlot_0302_3"} // friend respawned -> survivor
-	if got = kindsOf(h.others(p, host, game, 1)); got[3] != brain.Survivor {
-		t.Fatalf("friend as survivor: %v", got)
+	if forms[1].slot != 3 || forms[1].name != "obj_RemoteSlot_0302_5" || forms[1].kind != brain.Survivor || forms[1].variant != "Leon" {
+		t.Fatalf("second form: %+v", forms[1])
 	}
-	p.Slots[3] = SlotPos{Name: "obj_RemoteSlot_0302_1"} // new match, counter went back
-	if got = kindsOf(h.others(p, host, game, 1)); got[3] != brain.Survivor {
-		t.Fatalf("new match: %v", got)
-	}
-	p.Slots[0] = SlotPos{Name: "obj_RemoteSlot_0002_2"} // host died
-	if got = kindsOf(h.others(p, host, game, 1)); got[0] != brain.Creature {
-		t.Fatalf("host as creature: %v", got)
-	}
-	p.Slots[0] = SlotPos{Name: "obj_RemoteSlot_0001_9"} // new round: survivor again even though the counter grew
-	if got = kindsOf(h.others(p, host, game, 1)); got[0] != brain.Survivor {
-		t.Fatalf("host new round: %v", got)
-	}
-	p.Slots[0] = SlotPos{Name: "obj_RemoteSlot_0002_10"} // and then dies again
-	if got = kindsOf(h.others(p, host, game, 1)); got[0] != brain.Creature {
-		t.Fatalf("host after dying in new round: %v", got)
-	}
-	p.Slots[2] = SlotPos{Name: "obj_RemoteSlot_0202_5"} // bot state wins over the name counter
-	if got = kindsOf(h.others(p, host, game, 1)); got[2] != brain.Creature {
-		t.Fatalf("bot kind: %v", got)
-	}
-	h.states[[2]uint32{host, 12}].kind = "survivor"
-	p.Slots[2] = SlotPos{Name: "obj_RemoteSlot_0202_6"}
-	if got = kindsOf(h.others(p, host, game, 1)); got[2] != brain.Survivor {
-		t.Fatalf("bot kind after respawn: %v", got)
-	}
-	if n := spawnNumber("obj_RemoteSlot_0302_42"); n != 42 {
-		t.Fatalf("spawn number: %d", n)
+	if slot, group, n, ok := parseBodyName("obj_RemoteSlot_0302_5"); !ok || slot != 3 || group != 2 || n != 5 {
+		t.Fatalf("parseBodyName: %d %d %d %v", slot, group, n, ok)
 	}
 }
 
-// A person who takes the seat of a bot that left must not be marked as a bot or keep the bot's creature kind.
-func TestBotGoneClearsSlot(t *testing.T) {
-	const host, game, botNonce = uint32(7), uint32(9), uint32(12)
+// Form comes from the prefab record, not from spawn-number parity: a first observation already BOW is a creature,
+// a tracker lagging behind the creation name still reports the new form, and a human in a freed bot slot is a
+// survivor unless their own prefab says otherwise.
+func TestOthersUsesAuthoritativeForms(t *testing.T) {
+	const host, game = uint32(7), uint32(9)
 	h := NewHandler(t.TempDir(), nil, nil)
-	h.slots[[2]uint32{host, botNonce}] = 2
-	h.states[[2]uint32{host, botNonce}] = &botState{slot: 2, kind: "creature"}
-	h.kinds[bodyKindKey{host: host, game: game, slot: 2}] = bodyKindSeen{name: "obj_RemoteSlot_0202_3", kind: brain.Creature, n: 3}
-	p := &Positions{Slots: map[int]SlotPos{2: {Name: "obj_RemoteSlot_0202_4"}}}
-	before := h.others(p, host, game, 0)
-	if len(before) != 1 || !before[0].Bot || before[0].Kind != brain.Creature {
-		t.Fatalf("while the bot is there: %+v", before)
+	p := &Positions{Slots: map[int]SlotPos{
+		0: {Name: "obj_RemoteSlot_0001_1"},
+		2: {Name: "obj_RemoteSlot_0202_1"},
+		3: {Name: "obj_RemoteSlot_0302_1"},
+	}}
+	h.observeForms(host, game, formBytes("BOW", "SuperTyrant", "obj_RemoteSlot_0002_2"))
+	h.observeForms(host, game, formBytes("Player", "Jill", "obj_RemoteSlot_0202_2"))
+	h.observeForms(host, game, formBytes("BOW", "JackBaker", "obj_RemoteSlot_0302_2"))
+	got := kindsOf(h.others(p, host, game, 1))
+	if len(got) != 3 || got[0] != brain.Creature || got[2] != brain.Survivor || got[3] != brain.Creature {
+		t.Fatalf("forms: %v", got)
 	}
-	h.BotGone(botNonce)
-	// a person enters the same slot with the next body name; the old bot's kind must not leak over
-	got := h.others(p, host, game, 0)
-	if len(got) != 1 || got[0].Bot || got[0].Kind != brain.Survivor {
-		t.Fatalf("person in the bot's old slot: %+v", got)
+	bodies := h.others(p, host, game, 1)
+	for _, b := range bodies {
+		switch b.Slot {
+		case 0:
+			if b.Name != "obj_RemoteSlot_0002_2" || b.Variant != "SuperTyrant" {
+				t.Errorf("tracker lag form: %+v", b)
+			}
+		case 2:
+			if b.Name != "obj_RemoteSlot_0202_2" || b.Variant != "Jill" {
+				t.Errorf("survivor form: %+v", b)
+			}
+		}
+	}
+	// A bot's own state (updated from its prefab) wins, and BotGone clears it for the next person in the slot.
+	h.slots[[2]uint32{host, 12}] = 2
+	st := &botState{slot: 2, kind: "creature", variant: "Nemesis"}
+	h.states[[2]uint32{host, 12}] = st
+	if got = kindsOf(h.others(p, host, game, 1)); got[2] != brain.Creature {
+		t.Fatalf("bot kind: %v", got)
+	}
+	// A player takes the bot seat with a new body and prefab.
+	p.Slots[2] = SlotPos{Name: "obj_RemoteSlot_0202_3"}
+	h.observeForms(host, game, formBytes("Player", "Ada", "obj_RemoteSlot_0202_3"))
+	h.BotGone(12)
+	gotBodies := h.others(p, host, game, 1)
+	var slot2 *brain.Body
+	for i := range gotBodies {
+		if gotBodies[i].Slot == 2 {
+			slot2 = &gotBodies[i]
+		}
+	}
+	if slot2 == nil || slot2.Bot {
+		t.Fatalf("slot 2 after BotGone: %+v", slot2)
+	}
+	// Window text restored when fired from a human slot with no prefab: falls back to survivor safely.
+	p.Slots[2] = SlotPos{Name: "obj_RemoteSlot_0202_4"}
+	got = kindsOf(h.others(p, host, game, 1))
+	if got[2] != brain.Survivor {
+		t.Fatalf("fallback kind: %v", got)
+	}
+	if n := spawnNumber("obj_RemoteSlot_0302_42"); n != 42 {
+		t.Fatalf("spawn number: %d", n)
 	}
 }
