@@ -144,6 +144,7 @@ func TestPresenceFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(s.Close) // the port is a fixed one: a second run of this test needs it back
 	enter := func() net.Conn {
 		d := net.Dialer{LocalAddr: &net.TCPAddr{IP: net.ParseIP("127.0.0.3")}}
 		c, err := d.Dial("tcp4", "127.0.0.2:15080")
