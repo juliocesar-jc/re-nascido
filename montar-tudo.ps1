@@ -22,4 +22,11 @@ try {
   New-Item -ItemType Directory -Force $saida | Out-Null
   Passo 'Compilando o RE-NASCIDO.exe' { & $go build -trimpath -ldflags $ld -o "$saida\RE-NASCIDO.exe" ./cmd/re-nascido }
 } finally { Pop-Location }
+# O antivírus do Windows olha o arquivo pronto. Se acusar, não é para mandar: descubra o que mudou e conserte.
+$mp = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
+if (Test-Path $mp) {
+  Write-Host '== Passando o antivírus do Windows no arquivo' -ForegroundColor Red
+  $visto = & $mp -Scan -ScanType 3 -File "$saida\RE-NASCIDO.exe" -DisableRemediation 2>&1 | Out-String
+  if ($visto -notmatch 'found no threats') { Write-Host $visto; throw 'O antivírus do Windows acusou o RE-NASCIDO.exe. Não publique este arquivo.' }
+}
 Get-FileHash "$saida\RE-NASCIDO.exe" | ForEach-Object { $_.Hash.ToLower() + '  RE-NASCIDO.exe' }
