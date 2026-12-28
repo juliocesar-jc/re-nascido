@@ -1289,7 +1289,10 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 				reloadFlag := cs.reloadT0 >= 0 && t-cs.reloadT0 >= 0 && t-cs.reloadT0 < 0.4
 				var st86, st88 uint16 = usercmd.PetientIdle, 0
 				firing := act.Shot || act.Firing
-				aimWalk := act.Aim != nil && act.Moving && !firing
+				// Walking with the gun up is one stance whether the trigger is down or not: the shot itself travels
+				// in the precede bits and the shot counter. Sending the standing firing stance while the position
+				// moved made the body slide over the ground without moving its legs.
+				aimWalk := act.Aim != nil && act.Moving
 				if skillOn && skillFullBody {
 					// Full-body skills release FOCUS_HOLD; never send FOCUS_HOLD or SKILL_CANCEL alone (host crash states).
 					if act.Moving {
@@ -1299,12 +1302,12 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 					}
 				} else {
 					switch {
+					case aimWalk:
+						st86 = holdWalk
 					case firing:
 						// Keep the firing stance for the whole burst; toggling HOLD_WHEEL only on shot frames
 						// made the gun/body visibly stutter at high fire rates.
 						st86 = usercmd.PetientHoldWheel | usercmd.PetientFocusHold
-					case aimWalk:
-						st86 = holdWalk
 					case act.Aim != nil:
 						st86 = usercmd.PetientHold | usercmd.PetientFocusHold
 					case act.Moving:
