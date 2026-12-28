@@ -157,6 +157,53 @@ func keep(pid uint32) (msg string, ok bool) {
 	return "keeps its packs when it goes back to the title", true
 }
 
+// SkipLogos makes one open game go past its opening logos without showing them. ok is false when it is worth
+// trying again in a moment (the game is still loading). It only helps when done before the logos start, a few
+// seconds after the game opens; later it is harmless.
+func SkipLogos(pid uint32) (msg string, ok bool) {
+	const access = 0x0008 | 0x0010 | 0x0020 | 0x1000 // change, read and write its memory; ask about it
+	h, err := syscall.OpenProcess(access, false, pid)
+	if err != nil {
+		return "could not open it: " + err.Error(), false
+	}
+	defer syscall.CloseHandle(h)
+	base, _ := module(pid)
+	if base == 0 {
+		return "not loaded yet", false
+	}
+	done := 0
+	for _, s := range logoSpots { // look at both before touching either
+		mem := read(h, base+s.rva, len(s.code))
+		if mem == nil {
+			return "not loaded yet", false
+		}
+		switch logoLook(s, mem) {
+		case other:
+			return "this is not the game we know: the logos are left as they are", true
+		case keeping:
+			done++
+		}
+	}
+	if done == len(logoSpots) {
+		return "already skips its logos", true
+	}
+	b := []byte{jump}
+	for _, s := range logoSpots {
+		to := base + s.rva + uintptr(len(s.code)-2)
+		var wrote uintptr
+		r, _, e := pWriteMemory.Call(uintptr(h), to, uintptr(unsafe.Pointer(&b[0])), 1, uintptr(unsafe.Pointer(&wrote)))
+		if r == 0 || wrote != 1 {
+			return "could not write to its memory: " + e.Error(), false
+		}
+	}
+	for _, s := range logoSpots {
+		if logoLook(s, read(h, base+s.rva, len(s.code))) != keeping {
+			return "the change did not hold", false
+		}
+	}
+	return "skips its opening logos", true
+}
+
 // packsRVA is where the game we know keeps its pack manager, and loginAt is the number inside the manager that
 // leaves zero when the player goes past the title screen (the game then asks which packs the account has).
 const (

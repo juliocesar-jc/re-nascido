@@ -108,3 +108,41 @@ func TestOnlyTheTwoWipesChange(t *testing.T) {
 		t.Errorf("%d bytes changed", diff)
 	}
 }
+
+// The two jumps that show the logos are only touched when everything around them is the game we know.
+func TestLogoLook(t *testing.T) {
+	for _, s := range logoSpots {
+		n := len(s.code)
+		if s.code[n-2] != jumpIf || s.code[n-3] != 0xc0 || s.code[n-4] != 0x84 {
+			t.Fatalf("spot %#x does not end in test al,al; jz: % x", s.rva, s.code[n-4:])
+		}
+		mem := append([]byte{}, s.code...)
+		if logoLook(s, mem) != wiping {
+			t.Fatalf("spot %#x: the game as it comes is not recognised", s.rva)
+		}
+		mem[n-2] = jump
+		if logoLook(s, mem) != keeping {
+			t.Fatalf("spot %#x: our change is not recognised", s.rva)
+		}
+		mem[n-2] = 0x75
+		if logoLook(s, mem) != other {
+			t.Fatalf("spot %#x: another jump taken for ours", s.rva)
+		}
+		for i := 0; i < n; i++ {
+			if i == n-2 {
+				continue
+			}
+			mem = append([]byte{}, s.code...)
+			mem[i] ^= 0x01
+			if logoLook(s, mem) != other {
+				t.Fatalf("spot %#x: a different byte at %d was accepted", s.rva, i)
+			}
+		}
+		if logoLook(s, s.code[:n-1]) != other {
+			t.Fatalf("spot %#x: short memory accepted", s.rva)
+		}
+	}
+	if logoSpots[0].rva != 0xd1b140 {
+		t.Fatal("the jump that waits for the logos has to be changed first")
+	}
+}

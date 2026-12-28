@@ -4,10 +4,12 @@ import (
 	"time"
 
 	"renascido/internal/keeper"
+	"renascido/internal/logx"
 )
 
 // The game opens with a few logos and a notice about saving, one after another, and each goes away when the player
-// presses a key. For the player who asked (Options, "Pular a abertura do jogo") we press that key: Space, a few
+// presses a key. For the player who asked (Options, "Pular a abertura do jogo") the logos are not shown at all
+// (keeper.SkipLogos) and for the rest we press that key: Space, a few
 // times a second, only while the game is the window in front. Space also means "Jogar" on the title screen, and
 // in the menu it would pick the first item, so we stop the moment the game says the player is past the title
 // (keeper.PastTitle). While that cannot be told we press nothing: a game we do not know opens as it always did.
@@ -46,6 +48,18 @@ func (o *Overlay) skipIntro(pid uint32) {
 		return
 	}
 	defer o.skipping.Store(false)
+	// The logos first: the game is told not to show them at all, which has to happen in the few seconds before it
+	// gets to them. The key below still takes care of the notice and the title, and of the logos if this was late.
+	go func() {
+		for try := 0; try < 40 && gamePIDs()[pid]; try++ {
+			msg, ok := keeper.SkipLogos(pid)
+			if ok {
+				logx.Log("intro", "game %d: %s", pid, msg)
+				return
+			}
+			time.Sleep(150 * time.Millisecond)
+		}
+	}()
 	var game uintptr
 	for end := time.Now().Add(introWait); game == 0; time.Sleep(250 * time.Millisecond) {
 		if game = findGameWindow(); game == 0 && time.Now().After(end) {

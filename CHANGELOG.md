@@ -11,7 +11,7 @@
 - **Instalador com o jogo fora da Steam:** ao escolher Externo, aparece logo abaixo o botão para mostrar a pasta do jogo, e Instalar só libera depois que a pasta é escolhida.
 
 ### Adicionado
-- **Pular a abertura do jogo**, em Opções > Jogo: passa sozinho pelas logos e pelo aviso da abertura e já entra no menu, em cerca de 20 segundos em vez de 35. Vem desligada.
+- **Pular a abertura do jogo**, em Opções > Jogo: o jogo abre sem mostrar as logos, e o RE:NASCIDO passa sozinho pelo aviso da abertura e pela tela de título até o menu. Vem desligada. As logos são puladas na memória do jogo aberto, sem mexer em nenhum arquivo dele; se o jogo não for a versão que o programa conhece, elas são passadas uma a uma com a tecla, como antes.
 - **Completar a partida com bots** (antes "Bots com amigos") pode ser ligado e desligado a qualquer momento, com o servidor aberto, no launcher e no painel dentro do jogo (F8). Ligado, os bots ocupam os lugares que sobrarem, junto com você e os seus amigos, na Partida Padrão e na sala com senha; se a sala estiver cheia, um bot sai para o amigo entrar.
 
 ### Alterado
@@ -19,6 +19,16 @@
 - **Conta no máximo** deixa claro que é opcional e vem desligada.
 - **Mira dos bots mais humana**, em todas as dificuldades: erram mais de longe, contra quem corre de lado e no primeiro disparo depois de achar alguém, e firmam a mira depois de alguns disparos no mesmo alvo. Sair da vista deles faz a mira recomeçar.
 - **Bots reagem como gente:** mais rápido ao que está na frente, mais devagar a quem aparece de lado, por trás ou de longe, e na hora a quem acabou de acertá-los. Dá para ganhar o primeiro tiro de qualquer bot, também no Pesadelo, chegando por onde ele não está olhando.
+- **Bots que lutam como gente, em todas as dificuldades:**
+  - **Habilidades na recarga real do jogo:** os bots apertavam habilidade a cada 1 ou 2 segundos no Pesadelo, e cada uma os deixava parados por um instante. Agora cada habilidade só volta quando o jogo a recarrega (5 a 15 segundos, lidos dos dados do jogo). A dificuldade muda só o tempo que o bot leva para perceber que ela voltou.
+  - **Criaturas com a barra de energia de verdade:** as habilidades das criaturas gastam a mesma energia que gastam para uma pessoa e esperam a barra encher.
+  - **Combos:** colada em você, a criatura emenda um ataque no outro. No Pesadelo ela não dá respiro enquanto você estiver ao alcance; no Fácil e no Médio sobra uma brecha entre os combos para fugir ou revidar.
+  - **Criatura não larga a vítima:** fica em cima do mesmo alvo até ele morrer. Só desiste se o perder de vista por 6 segundos, ou para revidar em quem bate nela de perto.
+  - **Criatura parada atrás de parede:** ela parava na distância de uma habilidade mesmo sem ver o alvo, e ficava ali. Agora só para com o alvo à vista.
+  - **Golpe de perto:** com o chute, o soco, a lâmina ou a investida prontos, o bot vem para cima atirando, acerta e volta a atirar, em qualquer dificuldade.
+  - **Hunk furtivo:** fica invisível, para de atirar e vai buscar você com a lâmina. No Difícil e no Pesadelo ele dá a volta para chegar pelas costas.
+  - **Contra criatura:** o bot sobrevivente recua atirando e rola para fora do alcance quando ela encosta.
+  - **Alvos:** entre uma pessoa e um bot parecidos, o bot escolhe a pessoa. No máximo dois bots vão na mesma pessoa ao mesmo tempo, a não ser que ela esteja colada neles.
 - O projeto passa a ter nome próprio em tudo: código, pastas, textos do launcher e página do projeto.
 - O `RE-NASCIDO.exe` agora mostra nome, versão e licença em Propriedades > Detalhes.
 
