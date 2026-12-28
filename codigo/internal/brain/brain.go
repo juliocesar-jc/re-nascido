@@ -894,7 +894,7 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 			p := b.social.p
 			mood := 1 - 0.18*(p.Impulse-0.5) - 0.12*(p.Patience-0.5) - 0.18*math.Min(1, b.RageAt(b.target))
 			mood = math.Max(0.55, math.Min(1.3, mood))
-			s := now + uniform(lo, hi)*mood*b.surprise(now, hx, hz, dist)
+			s := now + uniform(lo, hi)*mood*b.surprise(now, hx, hz, dist)*b.quick()
 			b.seenSince = &s
 			b.settle = 0
 		}
@@ -1306,17 +1306,23 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 			n := b.c.Burst[0] + rand.IntN(max(1, b.c.Burst[1]-b.c.Burst[0]+1))
 			// Trigger discipline: short controlled bursts at long range or against fast movers; aggressive/hot
 			// bots occasionally let a slightly longer burst run. Never burn a whole magazine at a bad distance.
+			// How much of that discipline a bot has is its difficulty: the weaker ones tap at range, the
+			// Nightmare ones keep the trigger down like a person who wants the kill.
+			short, shorter := 0.55, 0.5
+			switch {
+			case b.c.AILevel >= 3:
+				short, shorter = 1, 0.8
+			case b.c.AILevel == 2:
+				short, shorter = 0.8, 0.75
+			}
 			if dist > b.c.Far {
-				n = max(1, int(math.Round(float64(n)*0.55)))
+				n = max(1, int(math.Round(float64(n)*short)))
 			}
 			if dist > b.c.Far*1.35 {
-				n = max(1, n/2)
+				n = max(1, int(math.Round(float64(n)*shorter)))
 			}
-			if math.Hypot(b.hostVel[0], b.hostVel[2]) > 3.2 && dist > b.c.Near {
+			if b.c.AILevel < 3 && math.Hypot(b.hostVel[0], b.hostVel[2]) > 3.2 && dist > b.c.Near {
 				n = max(1, n*2/3)
-			}
-			if b.c.AILevel >= 2 && dist > b.c.Far {
-				n = max(1, min(n, 2+rand.IntN(3)))
 			}
 			if rand.Float64() < 0.10+0.20*math.Max(0, persona.Impulse-0.5) {
 				n = max(1, n+rand.IntN(3)-1)
@@ -1361,8 +1367,11 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 				if b.burstLeft <= 0 {
 					pause := uniform(b.c.BurstPause[0], b.c.BurstPause[1])
 					pause *= 1 + 0.35*(persona.Patience-0.5) + 0.15*(0.5-persona.Impulse)
-					if dist > b.c.Far {
+					if dist > b.c.Far && b.c.AILevel < 2 {
 						pause *= 1.3 // calm down and let the next burst count at range
+					}
+					if b.c.AILevel >= 3 {
+						pause *= 0.7 // keeps the pressure on
 					}
 					if persona.Impulse > 0.65 && rand.Float64() < 0.25 {
 						pause *= 0.65 // hot-headed players re-peek early

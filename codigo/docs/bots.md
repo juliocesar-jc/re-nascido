@@ -110,6 +110,8 @@ and, for creatures, **chase**.
   Self Destruct do not. A creature that has stood at skill range for 0.6 s without the skill coming out
   (the choice was not taken, or the victim is in the gap between the skill's shortest reach and the normal
   attack's) goes in for the melee for the next 3 s instead of waiting there.
+- **Difficulty is how well a bot copes, not different rules**: the surprise and hard-shot penalties are scaled by `grip()` (1 on Easy and Medium, 0.6 on Hard, 0.3 on Nightmare), the reaction time by `quick()` (1, 1, 0.85, 0.6), and the long-range burst cut is 0.55 then 0.5 on Easy and Medium, 0.8 then 0.75 on Hard, none then 0.8 on Nightmare, whose pause between bursts is also 0.7 of the configured one.
+- **Stealth stays on while the bot says so**: the host ends a remote Stealth on the first command without the slot's active bit, so the bot keeps bit 0x1 set for the skill's hold plus active time and drops it when it fires or uses the blade.
 - **Creature skills cost what they cost a person**: a skill energy bar of 100 that refills per second (Fat Molded
   5, Nemesis 8, the others 10), a cost per skill (Fat Molded Enrage 60; Hunter acid 25, devour 40; Nemesis rocket
   50, tentacle 40; Jack, Super Tyrant and Lycan 50 each, the dearest value found, because their tables could not

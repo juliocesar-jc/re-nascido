@@ -95,6 +95,7 @@ type botState struct {
 	bowEnergyAt   float64
 	bowEnergySet  bool
 	stalkUntil    float64 // survivor: sneaking up on the target under Stealth until (stream seconds)
+	cloakUntil    float64 // survivor: Stealth is on until (stream seconds); the game reads it from the bot's skill bits
 
 	bowNextSkill      float64 // next time a special skill may be used (stream seconds)
 	bowNextUlt        float64 // next time the ultimate may be used
@@ -919,6 +920,7 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 				st.bowAtkNext, st.bowAtkCount, st.bowCombo = 0, 0, 0
 				st.bowNextSkill, st.bowNextUlt, st.bowNextHeavy = 0, 0, 0
 				st.bowEnergySet, st.stalkUntil = false, 0
+				st.cloakUntil = 0
 				st.bowHoldSince, st.bowHoldOff = 0, 0
 
 				st.bowEnrageUntil, st.bowEnrageAt, st.bowSelfDestructAt = 0, -99, -99
@@ -1241,8 +1243,10 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 						st.skillT0 = t
 						if def.name == "Stealth" {
 							st.stalkUntil = t + def.hold + def.active
+							st.cloakUntil = t + def.hold + def.active
 						} else if def.melee {
 							st.stalkUntil = 0 // the ambush is done (or the blade went first)
+							st.cloakUntil = 0
 						}
 						cs.seq++
 						skillOrder, skillBits, skillFullBody = st.skillOrder, st.skillBits, st.skillFullBody
@@ -1265,6 +1269,7 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 						cs.ammo = 50
 					}
 					cs.spread = max(6500, cs.spread-150)
+					st.cloakUntil = 0 // a shot gives the bot away
 					cs.shots++
 					cs.r = rand.IntN(64)
 					cs.low = (cs.shots<<12 | 0x200 | cs.r) & 0xffff
@@ -1340,6 +1345,12 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 				outSkillBits := skillBits
 				if skillOn && outSkillBits != 0 && t-st.skillT0 >= 0.12 {
 					outSkillBits &^= skillTriggerBit(st.skillSlot) // press edge already sent; keep Active while it runs
+				}
+				if t < st.cloakUntil {
+					// Stealth lasts on the host only while the client keeps reporting it active
+					// (SurvivorStealth.updateRemote ends it on the first frame without the bit). Dropping the bit
+					// with the button, 0.75 s in, cut the cloak off in the middle of its own start.
+					outSkillBits |= skillActiveBit(1)
 				}
 				cmd.St86, cmd.St88, cmd.Seq8a, cmd.St8c = st86, st88, uint8(cs.seq), outSkillBits
 				cmd.V90, cmd.V94 = uint32(cs.ammo)<<24|0x000223, cs.v94
