@@ -35,6 +35,10 @@ import (
 
 const app = "RVS-B-WW"
 
+// roomIdle is how long the game keeps a password room where nothing happens. Its own functions speak of 300 seconds;
+// here a friend may still have to open the game.
+const roomIdle = 15 * time.Minute
+
 // randomHex is n random bytes as text.
 func randomHex(n int) string {
 	b := make([]byte, n)
@@ -208,9 +212,11 @@ func (s *Server) respond(r *http.Request, body []byte) reply {
 			}
 			svc = append(svc, map[string]any{"name": n, "endpoint": ep, "apiTimeout": 30000})
 		}
+		// abandonedTimeout is used by the password room alone: how long its creator may wait for a friend, or sit on a
+		// ready room, before the game closes it as "inactive".
 		return ok(map[string]any{
 			"notificationTransportParameter": map[string]any{"reconnectRetryNum": 5, "reconnectWaitTime": 5000, "reconnectCapTime": 30000},
-			"gameSessionParameter":           map[string]any{"sureNotificationTimeout": map[string]any{"defaultTimeout": 60000}, "abandonedTimeout": 120000},
+			"gameSessionParameter":           map[string]any{"sureNotificationTimeout": map[string]any{"defaultTimeout": 60000}, "abandonedTimeout": roomIdle.Milliseconds()},
 			"matchmakingParameter":           map[string]any{"sureNotificationTimeout": map[string]any{"defaultTimeout": 60000}},
 			"authsessionParameter":           map[string]any{"gameServiceActivatedAfterOpenTime": 1},
 			"services":                       svc})

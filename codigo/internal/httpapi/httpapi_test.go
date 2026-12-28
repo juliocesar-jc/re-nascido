@@ -120,6 +120,17 @@ func TestTrailingSlash(t *testing.T) {
 	}
 }
 
+// Whoever creates a password room waits there for a friend; the game closes it when this time runs out.
+func TestRoomWaitsForFriend(t *testing.T) {
+	root := t.TempDir()
+	s := &Server{Root: root, Lobby: lobby.New(root, 2, 15, 0)}
+	w := httptest.NewRecorder()
+	s.ServeHTTP(w, request("GET", "/v1/selector/destination", nil))
+	if !strings.Contains(w.Body.String(), "\"abandonedTimeout\":900000") {
+		t.Error(w.Body.String())
+	}
+}
+
 // A friend's game must be told to reach the match on the address it used for the server, not on its own PC.
 func TestFriendGetsServerAddress(t *testing.T) {
 	root := t.TempDir()
