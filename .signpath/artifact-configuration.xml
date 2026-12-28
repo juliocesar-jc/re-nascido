@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Configuração do artefato no SignPath (Project > Artifact configurations). Esta é a cópia de referência:
+  o que vale é o que está colado lá. O GitHub entrega um ZIP com o RE-NASCIDO.exe dentro; só ele é assinado,
+  e só se o nome do produto e a versão gravados no arquivo forem os esperados.
+-->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file path="RE-NASCIDO.exe" product-name="RE:NASCIDO" product-version="${version}" file-version="${version}"
+             company-name="RE:NASCIDO" original-filename="RE-NASCIDO.exe">
+      <authenticode-sign />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>
