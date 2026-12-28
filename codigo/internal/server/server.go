@@ -85,8 +85,8 @@ func Start(o Options) (*Server, error) {
 // Room is the private lobby open right now, with its code.
 func (s *Server) Room() lobby.Room { return s.lb.Room() }
 
-// Guests says how many people from other PCs are in now. While the server is open to them there is always a place
-// for one, so bots never fill the room before the first friend arrives.
+// Guests says how many people from other PCs are in now. While the server is open to them it counts at
+// least one, so a public match waits for friends before bots fill it.
 func (s *Server) Guests(n int) {
 	s.lb.SetGuests(max(n, 1))
 	s.lb.SetInvited(n)
