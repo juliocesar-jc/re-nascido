@@ -1,15 +1,20 @@
 package overlay
 
-import "time"
+import (
+	"time"
 
-// The game opens with a few logos, one after another, and each goes away when the player presses a key. For the player
-// who asked (Options, "Pular a abertura do jogo") we press that key: Space, a few times a second, only while the game
-// is the window in front, from when its window appears until the logos are over. On the title screen Space does
-// nothing, so a tap too many is harmless.
+	"renascido/internal/keeper"
+)
+
+// The game opens with a few logos and a notice about saving, one after another, and each goes away when the player
+// presses a key. For the player who asked (Options, "Pular a abertura do jogo") we press that key: Space, a few
+// times a second, only while the game is the window in front. Space also means "Jogar" on the title screen, and
+// in the menu it would pick the first item, so we stop the moment the game says the player is past the title
+// (keeper.PastTitle). While that cannot be told we press nothing: a game we do not know opens as it always did.
 const (
 	vkSpace    = 0x20
 	introEvery = 300 * time.Millisecond
-	introFor   = 30 * time.Second // from when the window appears; the logos take less, even on a slow disk
+	introFor   = 75 * time.Second // from when the window appears; the opening takes about 30 s untouched
 	introWait  = 90 * time.Second // for the window to appear
 )
 
@@ -30,13 +35,13 @@ func (o *Overlay) watchIntro() {
 			}
 			seen[pid] = true
 			if s, _, _ := o.state(); s.SkipIntro {
-				go o.skipIntro()
+				go o.skipIntro(pid)
 			}
 		}
 	}
 }
 
-func (o *Overlay) skipIntro() {
+func (o *Overlay) skipIntro(pid uint32) {
 	if !o.skipping.CompareAndSwap(false, true) {
 		return
 	}
@@ -52,11 +57,15 @@ func (o *Overlay) skipIntro() {
 		scan = 0x39
 	}
 	for end := time.Now().Add(introFor); time.Now().Before(end); time.Sleep(introEvery) {
-		if len(gamePIDs()) == 0 {
+		if !gamePIDs()[pid] {
 			return
 		}
-		if front, _, _ := pGetForeground.Call(); front != game || o.open.Load() {
-			continue // the player is somewhere else: the key would go there
+		past, known := keeper.PastTitle(pid)
+		if past {
+			return
+		}
+		if front, _, _ := pGetForeground.Call(); !known || front != game || o.open.Load() {
+			continue // nothing to go by, or the player is somewhere else and the key would go there
 		}
 		if press(vkSpace, scan, false) {
 			time.Sleep(keyPause)

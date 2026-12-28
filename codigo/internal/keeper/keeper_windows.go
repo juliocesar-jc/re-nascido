@@ -1,6 +1,7 @@
 package keeper
 
 import (
+	"encoding/binary"
 	"strings"
 	"sync"
 	"syscall"
@@ -162,4 +163,38 @@ func keep(pid uint32) (msg string, ok bool) {
 		return "the change did not hold", false
 	}
 	return "keeps its packs when it goes back to the title", true
+}
+
+// packsRVA is where the game we know keeps its pack manager, and loginAt is the number inside the manager that
+// leaves zero when the player goes past the title screen (the game then asks which packs the account has).
+const (
+	packsRVA = 0x7c53780
+	loginAt  = 0x74
+)
+
+// PastTitle tells whether the player of an open game has gone past the title screen. known is false when that
+// cannot be told: the game is still loading, or it is not the game we know.
+func PastTitle(pid uint32) (past, known bool) {
+	h, err := syscall.OpenProcess(0x0010|0x1000, false, pid) // read its memory; ask about it
+	if err != nil {
+		return false, false
+	}
+	defer syscall.CloseHandle(h)
+	base, _ := module(pid)
+	if base == 0 || look(read(h, base+resetRVA, len(reset))) == other {
+		return false, false
+	}
+	p := read(h, base+packsRVA, 8)
+	if p == nil {
+		return false, false
+	}
+	mgr := uintptr(binary.LittleEndian.Uint64(p))
+	if mgr == 0 {
+		return false, true // the manager comes with the first logo
+	}
+	n := read(h, mgr+loginAt, 4)
+	if n == nil {
+		return false, false
+	}
+	return binary.LittleEndian.Uint32(n) != 0, true
 }
