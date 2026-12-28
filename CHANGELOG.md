@@ -1,6 +1,6 @@
 # Changelog
 
-## Em desenvolvimento (1.0.0 RC5)
+## 1.0.0 RC5 (27/12/2026)
 
 ### Bots, fúria e dificuldade
 - **Transformação corrigida:** a forma de cada corpo vem do prefab autoritativo (`Character/Player/...` ou `Character/BOW/...`) recebido junto da criação, não mais da paridade do nome/spawn. Um jogador transformado em criatura nunca recebe carência de renascimento, continua sendo alvo mesmo colado ao bot e mantém a fúria que o bot já tinha contra ele. Criaturas agora atacam **todos** os jogadores (humanos e transformados), inclusive quando estão ao lado; quem chega perto interrompe a trava de escolha de alvo.
