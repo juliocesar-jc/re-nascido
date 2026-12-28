@@ -66,7 +66,7 @@ Projeto de fã, sem ligação com a Capcom. **O jogo não vem aqui.**
 
 ### Baixar
 
-**[RE-NASCIDO.exe](https://github.com/juliocesar-jc/re-nascido/releases/download/v1.0.0-rc5/RE-NASCIDO.exe)** (versão 1.0.0 RC5) · [Notas da versão](https://github.com/juliocesar-jc/re-nascido/releases/tag/v1.0.0-rc5) · [Changelog](CHANGELOG.md)
+**[RE-NASCIDO.exe](https://github.com/juliocesar-jc/re-nascido/releases/download/v1.0.0-rc6/RE-NASCIDO.exe)** (versão 1.0.0 RC6) · [Notas da versão](https://github.com/juliocesar-jc/re-nascido/releases/tag/v1.0.0-rc6) · [Changelog](CHANGELOG.md)
 
 É um arquivo só, para quem hospeda e para quem entra. Abra, e ele se instala na sua conta do Windows, sem pedir administrador, e cria o atalho **RE-NASCIDO**. Depois disso, o arquivo baixado pode ser apagado.
 
@@ -158,7 +158,7 @@ A quantidade de bots, o mapa e a duração valem só para o jogo com bots.
 | Item | O que faz |
 |---|---|
 | **Rede** | Em qual rede o servidor abre. A VPN ligada vem escolhida; a rede de casa só é usada se você escolher |
-| **Completar com bots** | Preenche a partida até 6 lugares, sem depender da quantidade escolhida em Jogar com bots. Vem ligado. O lugar de um amigo fica guardado por 2 minutos; depois um bot completa, e sai se o amigo chegar antes de a partida começar |
+| **Bots enquanto espero os amigos** | Enquanto nenhum amigo estiver na sua partida, os bots jogam com você. Quando um amigo entra, os bots saem e a partida fica só entre vocês: bots e amigos de outro PC não jogam na mesma partida. Vem desligado, e dá para ligar e desligar a qualquer momento, mesmo com o servidor aberto |
 | **Dificuldade** | A mesma de Jogar com bots, com os ajustes logo abaixo na Personalizada |
 | **Amigos** | Abre a lista de quem você conhece |
 
@@ -186,11 +186,12 @@ A lista se preenche sozinha, com quem você já aceitou e com quem já recebeu v
 
 - **Seu nome:** o que seus amigos veem na lista de servidores e dentro do jogo.
 - **Origem do jogo:** **Steam** acha o jogo sozinha. **Externo** usa a pasta que você escolher, e reconhece o programa do jogo mesmo com outro nome.
-- **Visual do RE:NASCIDO:** a logo e o menu dentro do jogo. Dá para tirar e colocar.
+- **Visual do RE:NASCIDO:** a logo e o menu dentro do jogo. É só aparência, vem ligado, e dá para tirar e colocar.
+- **Pular a abertura do jogo:** passa sozinho pelas logos e pelo aviso da abertura e já entra no menu. Vem desligado.
 - **Colocar a conta no máximo:** opcional. Leva o Passe de Batalha ao nível 120 e os pontos a 999.999, libera todos os itens, também os do Passe Premium e dos pacotes que eram vendidos à parte, todas as moedas RE (de sobreviventes e criaturas) no nível máximo, e a conquista do nível 10 do Passe. O seu progresso de antes fica guardado, e **Voltar ao meu progresso** traz tudo de volta.
 - **Conquistas:** as 12 do jogo, para liberar todas ou só as que você quiser. Na Steam, são as do seu perfil: a Steam precisa estar aberta, e o launcher pergunta antes de mudar. No Externo, as que você ganha jogando aparecem no canto da tela, com um som, e ficam guardadas neste PC; o launcher acompanha o save do jogo e a lista da emulação, então o que o jogo marca como concluído aparece aqui e o que você muda aqui vale no jogo. **Ver um exemplo do aviso** mostra como fica.
 
-O Passe Premium e os pacotes que eram vendidos à parte ficam liberados sempre que o jogo abre pelo launcher, mesmo sem a conta no máximo. Eles saíram da loja e não dá mais para comprar.
+O Passe Premium e os pacotes que eram vendidos à parte ficam liberados sempre que o jogo abre pelo launcher, mesmo sem a conta no máximo, e continuam liberados até você fechar o jogo, também depois de uma queda de conexão. Eles saíram da loja e não dá mais para comprar.
 
 ![Página Conquistas](docs/midia/conquistas.jpg)
 
@@ -321,7 +322,7 @@ O servidor precisa estar ligado antes, e o jogo precisa ser aberto pelo launcher
 <details>
 <summary><b>"O Windows protegeu o computador"</b></summary>
 
-O programa não é assinado, então o aviso é esperado. Só continue se quem te convidou mandou o arquivo: **Mais informações > Executar assim mesmo**.
+O Windows mostra esse aviso para todo programa novo que não tem uma assinatura digital paga, e o RE:NASCIDO é um deles. Se você baixou o arquivo desta página, clique em **Mais informações** e depois em **Executar assim mesmo**. O aviso só aparece na primeira vez. Se o arquivo veio de outro lugar, apague e baixe daqui.
 </details>
 
 <details>
@@ -337,7 +338,7 @@ Não libere nem crie exceção. Avise quem te mandou ou abra uma issue.
 - **Firewall.** O Windows pede permissão uma vez, e a regra vale só para este programa, em quatro portas (TCP 5080 e 5071, UDP 5070 e 5071), e só para redes locais e VPNs. Ela sai quando você remove o RE:NASCIDO.
 - **Atualizações conferidas.** O launcher consulta as versões na página do projeto no GitHub, sem mandar nada sobre você, e só abre um arquivo baixado se ele for idêntico ao publicado.
 - **Sem segredos nos registros.** Tíquetes da Steam e tokens não são anotados.
-- **O jogo fica intacto.** Nenhum arquivo original muda e nada é colocado dentro do processo dele. O servidor apenas lê a posição dos jogadores, para os bots saberem onde você está.
+- **Os arquivos do jogo ficam intactos.** Nenhum arquivo original muda. Com o jogo aberto, o programa lê a posição dos jogadores, para os bots saberem onde você está, e troca duas instruções na memória do jogo, para ele não apagar o Passe Premium e os pacotes quando volta à tela de título. Isso não fica gravado em lugar nenhum: fechar o jogo desfaz.
 
 <details>
 <summary><b>O que o programa muda no seu PC</b></summary>
@@ -349,7 +350,7 @@ Não libere nem crie exceção. Avise quem te mandou ou abra uma issue.
 - **Origem Steam:** se uma versão antiga deixou um endereço nas opções de inicialização do jogo, ele sai. A Steam só fecha com a sua permissão, e uma cópia do arquivo dela é guardada ao lado, em `localconfig.vdf.antes-do-RE-NASCIDO`.
 - **Só para quem hospeda:** a regra do Firewall do Windows. É o único momento que pede administrador, além de tirar essa regra.
 - **Origem Externo, com a emulação Goldberg:** coloca a lista de conquistas em `steam_settings`, se não houver uma, e desliga só o aviso de conquista da emulação, para não aparecerem dois. O arquivo de antes fica ao lado, e tudo volta quando você remove o programa.
--- **Só se você escolher "Colocar a conta no máximo":** muda os pontos, o nível, os itens e as moedas RE no seu progresso, e guarda o de antes em `conta-guardada`.
+- **Só se você escolher "Colocar a conta no máximo":** muda os pontos, o nível, os itens e as moedas RE no seu progresso, e guarda o de antes em `conta-guardada`.
 
 Quem já usava "Hospedar" e "Instalar Mod" só precisa abrir o arquivo novo: ele aproveita os ajustes, a lista de amigos e o visual, e troca o atalho.
 

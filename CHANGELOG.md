@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.0.0 RC6 (28/12/2026)
+
+### Corrigido
+- **Passe Premium e pacotes que sumiam:** o jogo apagava a lista de pacotes toda vez que voltava à tela de título (bastava a conexão cair) e mostrava "O seguinte conteúdo foi removido". Agora o RE:NASCIDO impede isso enquanto o jogo está aberto, e os pacotes ficam até você fechar o jogo. Nenhum arquivo do jogo é alterado.
+- **Partida com amigos que travava em 96%:** os bots não entram mais na mesma partida que um amigo de outro PC. Enquanto ninguém entrou, os bots jogam com você; quando um amigo entra, a partida fica só entre vocês.
+- **Ctrl+V na senha da sala** colocava um "V" na frente da senha.
+- **Painel dentro do jogo** piscava enquanto estava aberto. Agora ele é sólido o tempo todo.
+- **Instalador com o jogo fora da Steam:** ao escolher Externo, aparece logo abaixo o botão para mostrar a pasta do jogo, e Instalar só libera depois que a pasta é escolhida.
+
+### Adicionado
+- **Pular a abertura do jogo**, em Opções > Jogo: passa sozinho pelas logos e pelo aviso da abertura e já entra no menu, em cerca de 20 segundos em vez de 35. Vem desligada.
+- **Bots enquanto espero os amigos** pode ser ligado e desligado a qualquer momento, com o servidor aberto, no launcher e no painel dentro do jogo (F8).
+
+### Alterado
+- **Visual do RE:NASCIDO** vem ligado, com uma explicação direta do que ele faz, e pede confirmação antes de desligar.
+- **Conta no máximo** deixa claro que é opcional e vem desligada.
+- **Mira dos bots mais humana**, em todas as dificuldades: erram mais de longe, contra quem corre de lado e no primeiro disparo depois de achar alguém, e firmam a mira depois de alguns disparos no mesmo alvo. Sair da vista deles faz a mira recomeçar.
+- O projeto passa a ter nome próprio em tudo: código, pastas, textos do launcher e página do projeto.
+
 ## 1.0.0 RC5 (27/12/2026)
 
 ### Bots, fúria e dificuldade
