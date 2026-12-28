@@ -158,7 +158,7 @@ A quantidade de bots, o mapa e a duração valem só para o jogo com bots.
 | Item | O que faz |
 |---|---|
 | **Rede** | Em qual rede o servidor abre. A VPN ligada vem escolhida; a rede de casa só é usada se você escolher |
-| **Bots enquanto espero os amigos** | Enquanto nenhum amigo estiver na sua partida, os bots jogam com você. Quando um amigo entra, os bots saem e a partida fica só entre vocês: bots e amigos de outro PC não jogam na mesma partida. Vem desligado, e dá para ligar e desligar a qualquer momento, mesmo com o servidor aberto |
+| **Completar a partida com bots** | Os bots ocupam os lugares que sobrarem na partida, junto com você e os seus amigos. Nenhum amigo fica de fora: se a sala estiver cheia, um bot sai para dar o lugar. Desligado, a partida é só entre pessoas. Vem desligado, e dá para ligar e desligar a qualquer momento, mesmo com o servidor aberto. Uma partida que já começou não muda |
 | **Dificuldade** | A mesma de Jogar com bots, com os ajustes logo abaixo na Personalizada |
 | **Amigos** | Abre a lista de quem você conhece |
 

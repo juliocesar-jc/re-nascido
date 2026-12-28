@@ -28,6 +28,7 @@ import (
 var (
 	claimRx       = binPat{{0xce}, capture4, {0x02, 0x00, 0x00, 0x00, 0xce}, capture4}
 	acceptGap     = 8 * time.Millisecond
+	answerGap     = 6 * time.Millisecond
 	userCmdMethod = []byte{0xce, 0x25, 0x42, 0x30, 0xc3}                               // RemotePlayer.UserCmdMsg
 	playerJoin    = []byte{0xce, 0xf7, 0xa3, 0x0b, 0xe3, 0xce, 0xe3, 0xba, 0xc0, 0x56} // GameFlowManager . PlayerJoin
 	// PlayerJoin body as the host relays it (clean): target, method, machineType 1, platform 2, names,
@@ -119,6 +120,9 @@ type botState struct {
 	combat            combat
 	quietUntil        time.Time
 	accNext           time.Time // next free slot for a paced ownership acceptance
+	ansNext           time.Time // the same for the answers to the other players' object requests
+	answered          int       // object requests of other players answered
+	met               [8]string // token of the player in each slot that already got a routed message from this bot
 	jrStarted         bool
 	lastStats         wire.Stats
 	statsSeen         bool
@@ -578,6 +582,7 @@ func (h *Handler) handleMsg(c *Ctx, st *botState, plain []byte, script map[strin
 			return st.ao.Packet([]wire.Msg{{Flags: 0x11, Data: wire.LZLiteral(pl)}})
 		})
 	}
+	h.answerPeerRequests(c, st, plain, delay0)
 	if bytes.Contains(plain, append(append([]byte{0xce}, be32(netid.PuppetID(st.slot))...), 4, 0, 0xce)) {
 		st.puppetOK = true
 	}

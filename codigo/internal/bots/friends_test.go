@@ -98,3 +98,50 @@ func TestFriendsKeepRoomRules(t *testing.T) {
 		}
 	}
 }
+
+// The game of a friend asks every member of the match for each network object, through the host, and waits for all
+// the answers before it takes its own body. A bot answers each request once, to that player alone, and introduces
+// itself in the first answer: without that the host passes nothing on and the friend's loading stops at 96%.
+func TestBotAnswersPeerRequests(t *testing.T) {
+	var sent [][]byte
+	h := NewHandler(t.TempDir(), nil, nil)
+	c := &Ctx{BotContext: &signaling.BotContext{BotNumber: 3, Schedule: func(_ float64, f func() []byte) {
+		if b := f(); b != nil {
+			sent = append(sent, b)
+		}
+	}}}
+	st := newBotState(0x10cbe604, 0x923033f9, 1)
+	token := "2d3bcb65"
+	request := func(from byte, id string) []byte { // as the host passes it on: [1, slot, token] [id, 0, 10, 0xff, -1, 0]
+		b, _ := hex.DecodeString("dd00000007" + "9301" + hex.EncodeToString([]byte{from}) + "ce" + token + "ce" + id + "000accffff00")
+		return b
+	}
+	h.handleMsg(c, st, append(request(4, "72419eb0"), request(4, "85bdb26e")...), map[string]any{}, 0)
+	h.handleMsg(c, st, request(1, "72419eb0"), map[string]any{}, 0) // its own slot: not a request to answer
+	token = "0a0b0c0d"                                              // that player left, and someone else got the slot
+	h.handleMsg(c, st, request(4, "72419eb0"), map[string]any{}, 0)
+	h.handleMsg(c, st, []byte{0x96, 0xce, 0x72, 0x41, 0x9e, 0xb0, 2, 0, 0, 0, 0xce, 1, 2, 3, 4}, map[string]any{"accept_ownership": false}, 0)
+	want := []string{
+		"dd00000007" + "9600c40110cd0304cd030000" + "df0000000104ce2d3bcb65" + "ce72419eb0" + "010accffff00",
+		"dd00000007" + "9500c40110cd0304cd030100" + "ce85bdb26e" + "010accffff00",
+		"dd00000007" + "9600c40110cd0304cd030200" + "df0000000104ce0a0b0c0d" + "ce72419eb0" + "010accffff00",
+	}
+	sd := wire.NewStreamDecoder()
+	var got []string
+	for _, p := range sent {
+		for _, m := range sd.Feed(p) {
+			if m.Flags != 0x11 {
+				t.Errorf("flags %#x, want a reliable message", m.Flags)
+			}
+			got = append(got, hex.EncodeToString(m.Data))
+		}
+	}
+	for _, w := range want {
+		if !slices.Contains(got, w) {
+			t.Errorf("no answer %s\nin %v", w, got)
+		}
+	}
+	if n := strings.Count(strings.Join(got, " "), "cd0304"); n != 3 {
+		t.Errorf("%d answers, want 3", n)
+	}
+}

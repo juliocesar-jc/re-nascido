@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"encoding/binary"
 	"fmt"
+	"time"
 
+	"renascido/internal/msgpack"
 	"renascido/internal/wire"
 )
 
@@ -74,4 +76,54 @@ func (h *Handler) guestData(c *Ctx, body []byte) ([][]byte, string) {
 	}
 	h.mu.Unlock()
 	return [][]byte{c.Wrap(ao.OnHostData(body))}, "data from a guest -> ack only"
+}
+
+// peerRequest is an object request (subop 0) of another player that the host passes on: header [1, slot, token], then
+// [id, 0, 10, 0xff, -1, 0].
+var peerRequest = []byte{0xdd, 0, 0, 0, 7, 0x93, 0x01}
+
+// answerPeerRequests answers the object requests of the other players in the match. A game that is not the host asks
+// every member for each network object, through the host, and waits for all of them (game function 0x1421cd2e0,
+// subop 0 -> 1) before it accepts the host's claim. Without the bots' answers it never takes its own body: its
+// loading stops at the third phase, with the screen at 96%, and a minute later the host drops it.
+//
+// The answer is what a game sends (0x1421b4b90 with flags 0x104|0x200): a routed message for that player alone,
+// [id, 1, 10, 0xff, -1, 0], which says the bot neither owns the object nor wants it. The first routed message to a
+// player must carry that player's token ({slot: token} as a sixth header field, like the join message does for the
+// host): the host passes nothing on to a player it was not introduced to this way.
+func (h *Handler) answerPeerRequests(c *Ctx, st *botState, plain []byte, delay0 float64) {
+	const size = 5 + 3 + 5 + 5 + 6
+	for i := 0; i+size <= len(plain); i++ {
+		if !bytes.HasPrefix(plain[i:], peerRequest) {
+			continue
+		}
+		m := plain[i : i+size]
+		slot := int(m[7])
+		if slot >= 8 || slot == st.slot || m[8] != 0xce || m[13] != 0xce || m[18] != 0 {
+			continue
+		}
+		oid, token := append([]byte(nil), m[14:18]...), append([]byte(nil), m[9:13]...)
+		at := time.Now().Add(time.Duration(delay0 * float64(time.Second)))
+		if at.Before(st.ansNext) {
+			at = st.ansNext
+		}
+		st.ansNext = at.Add(answerGap)
+		if st.answered++; st.answered == 1 {
+			h.log("hostbot", "bot %d answers the object requests of slot %d", c.BotNumber, slot)
+		}
+		c.Schedule(time.Until(at).Seconds(), func() []byte {
+			st.serial = (st.serial + 1) & 0xffff
+			// The first message to a player carries that player's token: the host passes nothing on without it.
+			hdr := []any{0, msgpack.Bin{byte(1) << slot}, 0x304, st.serial, 0}
+			pl := append([]byte{0xdd, 0, 0, 0, 7}, msgpack.Marshal(hdr)...)
+			if st.met[slot] != string(token) { // someone else may have taken the slot of who left
+				st.met[slot] = string(token)
+				pl[5] = 0x96
+				pl = append(append(pl, 0xdf, 0, 0, 0, 1, byte(slot), 0xce), token...)
+			}
+			pl = append(append(append(pl, 0xce), oid...), 0x01, 0x0a, 0xcc, 0xff, 0xff, 0x00)
+			return st.ao.Packet([]wire.Msg{{Flags: 0x11, Data: wire.LZLiteral(pl)}})
+		})
+		i += size - 1
+	}
 }
