@@ -201,6 +201,7 @@ O `servidor.js` (nosso primeiro servidor, só login, não é mais usado pelo ata
 - As imagens em `instalador-amigos/imagens` ainda são de antes do seletor.
 
 ## Bots com amigos (24/12/2026, falta conferir no jogo)
+- **Superado em 28/12/2026:** hoje é o contrário do que está abaixo. Bots só completam a Partida Padrão e nunca entram em sala com senha (ver "Sala com senha é só entre pessoas").
 - Opção na aba Jogar, desligada por padrão e salva em `panel_settings.json` (`friend_bots`). Desligada, nada muda: com amigos, só pessoas.
 - Ligada, os bots entram só na sala privada criada por quem hospeda, porque eles andam lendo as posições do jogo deste PC. Sala criada por um amigo e partida pública ficam sem bots.
 - A sala tem 6 lugares e cada pessoa da lista tem o dela guardado, mesmo que não venha. Com 2 amigos na lista, cabem até 3 bots; com 5, nenhum.
