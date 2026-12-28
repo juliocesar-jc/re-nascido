@@ -47,6 +47,8 @@ type Handler struct {
 	replays    map[[2]uint32]*Replay
 	lowestBot  map[uint32]int
 	kinds      map[bodyKindKey]bodyKindSeen // survivor or creature, by body name, for targeting
+	grudges    map[grudgeKey]int            // deaths of a bot to a player slot, kept for the launcher session
+	moods      map[socialKey]moodState      // random-moment personality per bot slot
 	scriptMT   int64
 	script     map[string]any
 	keyOrder   map[string][]string // file order of the keys of top-level objects (rule tables)
@@ -57,7 +59,7 @@ func NewHandler(root string, nick func(string) string, positions func() *Positio
 	return &Handler{Root: root, Nick: nick, Positions: positions, states: map[[2]uint32]*botState{},
 		slots: map[[2]uint32]int{}, assigned: map[string]int{}, gameTokens: map[[2]uint32]uint32{},
 		indexSeq: map[[2]uint32]int{}, answered: map[[4]uint32]int{}, opened: map[[3]uint32]bool{}, replays: map[[2]uint32]*Replay{}, guests: map[[2]uint32]*wire.AckOnly{}, lowestBot: map[uint32]int{},
-		kinds: map[bodyKindKey]bodyKindSeen{}}
+		kinds: map[bodyKindKey]bodyKindSeen{}, grudges: map[grudgeKey]int{}, moods: map[socialKey]moodState{}}
 }
 
 func (h *Handler) log(who, f string, a ...any) { logx.Log(who, f, a...) }
@@ -97,6 +99,12 @@ func (h *Handler) BotGone(botNonce uint32) {
 				delete(h.kinds, k)
 			}
 		}
+		for k := range h.grudges {
+			if k.host == f.host && (k.bot == f.slot || k.victim == f.slot) {
+				delete(h.grudges, k)
+			}
+		}
+		delete(h.moods, socialKey{f.host, f.slot})
 	}
 	for k := range h.gameTokens {
 		if k[1] == botNonce {

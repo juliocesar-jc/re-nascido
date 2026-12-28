@@ -73,8 +73,11 @@ serial or joiner slot, 0, {...}]`; object messages start with a network object i
 ### Network object ids
 `id = MurmurHash3_x86_32(UTF-16LE(prefix + name), seed 0xffffffff)` (`internal/netid`). Prefixes: `RPC` managers and
 RPC targets, `RPF` RemoteSlots (via.puppet RemotePrefab), `RGO` scene/game objects, also `RPA RPB RPQ RBF MPNP`.
-Player bodies are `obj_RemoteSlot_<slot><life>_<n>`: slot 00 is the host, `<life>` counts lives (01 first life),
-and `<n>` is a per-process spawn counter. A bot's bodies alternate survivor → creature → survivor.
+Player bodies are `obj_RemoteSlot_<slot><group>_<n>`: slot 00 is the host, `<group>` is 01 on some survivor spawns
+but 02 on both survivor and creature bodies (it is not a kind or life counter), and `<n>` is a per-slot spawn counter.
+The authoritative form and variant are in the creation record's prefab path:
+`Character/Player/<variant>/Prefab/...` (survivor) or `Character/BOW/<variant>/Prefab/...` (creature). The bots parse
+that path and pair it with the body name in the same packet; the old alternation-by-name heuristic is gone.
 
 Message types and method ids are the RE Engine type hash (`fqn_hash`) from the type database
 (`data/game/tdb_type_hashes.json`; `reverse-offline tools tdb <name>` prints fields).
@@ -152,6 +155,12 @@ follows), bWeaponCritical, petientBits, precedeBits, precedeID, skillBits, camSh
 B), weaponSync (`v90`), shellSync, shellSpread (`v94`).
 
 Both bit fields are sets of orders: bit `value - 1` of the enums in `app.village.SurvivorDefine.ActionOrder`.
+`skillBits` (`St8c`) is the client-to-host `SkillBitsUL` low 16 bits, a 4-bit group per active skill slot:
+slot 1 `0x0001` Active, `0x0002` Ctl, `0x0004` Trigger, `0x0008` Ex; slot 2 the same shifted to
+`0x0010/0x0020/0x0040/0x0080`. Clients send only the low 16 (never the DL high bits). A skill press carries
+Active|Trigger for ~0.12 s, then Active for the hold, and releases both with a `precedeID` bump; full-body skills
+release `FOCUS_HOLD` and use idle/jog while they run. Sending zero `skillBits` (as the old bots did) means the skill
+condition state machines never run even if a Precede animation order was sent.
 
 | Bit | `Petient` | `Precede` |
 |---|---|---|
@@ -196,7 +205,9 @@ The floats go through one decoder (0x1411af260 full, 0x1411af390 delta) with a m
 actionBits, as `PlayerBOWControllerThink.isExecuteActionType` (0x140f31c70) tests them: WALK 0x1, WHEEL 0x2,
 NORMAL_ATTACK 0x4, HEAVY_ATTACK 0x8, SPECIAL_SKILL 0x10, ULTIMATE_SKILL 0x20, TURN 0x40, WATCH_TURN 0x80 (IDLE has
 no bit). Every creature's control table (`BOWPlayerControlActionTable`, a user file in the archive) maps R2 to
-NORMAL_ATTACK, R1 to SPECIAL_SKILL and L1 to ULTIMATE_SKILL. A real client (recorded as a joiner) also reports its
+NORMAL_ATTACK, R1 (UI Active Skill 2) to SPECIAL_SKILL and L1 (UI Active Skill 1) to ULTIMATE_SKILL. In RE:Verse
+this means Fat Molded R1=Enrage/L1=Self Destruct, Hunter R1=Acid Spray/L1=Devour, Jack R1=Whirlwind/L1=Punch,
+Super Tyrant R1=Leaping Strike/L1=Dashing Strike, Nemesis R1=Rocket Launcher/L1=Pursuing Tentacles. A real client (recorded as a joiner) also reports its
 movement phase in the high bits: 0x8200 start (~0.8 s, the creature turns into the direction and covers ~1.3 m/s),
 0x8400 walk loop (~3 m/s), 0x8800 stop (walk released, movePower easing to 0 over ~1.5 s while the stop motion
 carries the body ~1.3 m), then 0. While the facing (rotationY) lags the move direction it adds WHEEL with
