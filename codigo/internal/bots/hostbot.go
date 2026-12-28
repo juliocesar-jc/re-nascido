@@ -89,6 +89,8 @@ type botState struct {
 	bowAtkLook    bool   // held attack is a ranged/lock-on skill: send LookAt + aim ray
 	bowAtkCount   int
 	bowCombo      int     // normal attacks left in the current string
+	bowHoldSince  float64 // since when the creature has stood at skill range with nothing coming out
+	bowHoldOff    float64 // until when it ignores skill range and goes in for the melee
 	bowEnergy     float64 // skill energy bar, refilled by bowEnergyNow
 	bowEnergyAt   float64
 	bowEnergySet  bool
@@ -917,6 +919,7 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 				st.bowAtkNext, st.bowAtkCount, st.bowCombo = 0, 0, 0
 				st.bowNextSkill, st.bowNextUlt, st.bowNextHeavy = 0, 0, 0
 				st.bowEnergySet, st.stalkUntil = false, 0
+				st.bowHoldSince, st.bowHoldOff = 0, 0
 
 				st.bowEnrageUntil, st.bowEnrageAt, st.bowSelfDestructAt = 0, -99, -99
 				st.skillUntil, st.skillT0, st.skillSlot, st.skillOrder, st.skillBits, st.skillFullBody = 0, 0, 0, 0, 0, false
@@ -1020,9 +1023,22 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 			if creature && someone {
 				// Only with the victim in sight and on this floor: a creature that stopped at skill range behind a
 				// wall, or under a balcony, stood there doing nothing.
-				if rr := creatureReadyRange(st, t, profile, bowSpecial, bowUlt, bowRange); rr > 0 && distFoe <= rr+2.0 &&
-					st.brain.LOS && math.Abs(foe.Y-from[1]) < 3.0 {
-					st.brain.MeleeStop = math.Max(bowFollow, rr*0.85)
+				// And never for long: a creature that has been standing at skill range for a moment without the
+				// skill coming out (the choice was not taken, the angle is wrong) goes in for the melee instead.
+				rr := creatureReadyRange(st, t, profile, bowSpecial, bowUlt, bowRange)
+				if rr > 0 && t >= st.bowHoldOff && distFoe <= rr+2.0 && st.brain.LOS && math.Abs(foe.Y-from[1]) < 3.0 {
+					stop := math.Max(bowFollow, rr*0.85)
+					waiting := distFoe <= stop && distFoe > bowRange && t >= st.bowAtkUntil
+					switch {
+					case !waiting:
+						st.bowHoldSince = t
+					case t-st.bowHoldSince > readyStopPatience:
+						st.bowHoldOff, st.bowHoldSince = t+readyStopOff, t
+						stop = bowFollow
+					}
+					st.brain.MeleeStop = stop
+				} else {
+					st.bowHoldSince = t
 				}
 			}
 			// Low-magazine trigger discipline: cap the next burst so a bot with a nearly empty magazine does not
@@ -1361,9 +1377,13 @@ const (
 	gaitStop
 
 	bowStartSpeed = 1.4
-	bowStartTime  = 0.8
-	bowStopTime   = 1.6
-	bowTurnRate   = 4.0 // rad/s
+	// readyStopPatience is how long a creature stands at the range of a ready skill before giving up on it, and
+	// readyStopOff for how long it then goes for the melee instead.
+	readyStopPatience = 0.6
+	readyStopOff      = 3.0
+	bowStartTime      = 0.8
+	bowStopTime       = 1.6
+	bowTurnRate       = 4.0 // rad/s
 )
 
 func (st *botState) setGait(g int, t float64) {

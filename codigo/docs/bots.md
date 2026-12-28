@@ -107,7 +107,9 @@ and, for creatures, **chase**.
   range. A `0.12 s` recovery plus walk-start/stop hysteresis with a 0.35 m deadband around `creature_follow` stops
   the walk cycle from flipping every tick (the old "shaking in place" look). Ranged/gap skills stop the chase at
   their real range while ready and affordable, and only with the victim in sight on the same floor; buffs and
-  Self Destruct do not.
+  Self Destruct do not. A creature that has stood at skill range for 0.6 s without the skill coming out
+  (the choice was not taken, or the victim is in the gap between the skill's shortest reach and the normal
+  attack's) goes in for the melee for the next 3 s instead of waiting there.
 - **Creature skills cost what they cost a person**: a skill energy bar of 100 that refills per second (Fat Molded
   5, Nemesis 8, the others 10), a cost per skill (Fat Molded Enrage 60; Hunter acid 25, devour 40; Nemesis rocket
   50, tentacle 40; Jack, Super Tyrant and Lycan 50 each, the dearest value found, because their tables could not
