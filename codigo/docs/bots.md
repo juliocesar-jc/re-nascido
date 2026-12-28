@@ -111,7 +111,7 @@ and, for creatures, **chase**.
   (the choice was not taken, or the victim is in the gap between the skill's shortest reach and the normal
   attack's) goes in for the melee for the next 3 s instead of waiting there.
 - **Difficulty is how well a bot copes, not different rules**: the surprise and hard-shot penalties are scaled by `grip()` (1 on Easy and Medium, 0.6 on Hard, 0.3 on Nightmare), the reaction time by `quick()` (1, 1, 0.85, 0.6), and the long-range burst cut is 0.55 then 0.5 on Easy and Medium, 0.8 then 0.75 on Hard, none then 0.8 on Nightmare, whose pause between bursts is also 0.7 of the configured one.
-- **Stealth stays on while the bot says so**: the host ends a remote Stealth on the first command without the slot's active bit, so the bot keeps bit 0x1 set for the skill's hold plus active time and drops it when it fires or uses the blade.
+- **Stealth stays on while the bot says so**: the host ends a remote Stealth on the first command without the slot's active bit, so the bot keeps Stealth's own Active bit (slot 2 for Hunk: 0x10; 0x1 is the blade's) set for the skill's hold plus active time and drops it when it fires or uses the blade.
 - **Creature skills cost what they cost a person**: a skill energy bar of 100 that refills per second (Fat Molded
   5, Nemesis 8, the others 10), a cost per skill (Fat Molded Enrage 60; Hunter acid 25, devour 40; Nemesis rocket
   50, tentacle 40; Jack, Super Tyrant and Lycan 50 each, the dearest value found, because their tables could not
@@ -119,9 +119,10 @@ and, for creatures, **chase**.
   parameter files. A new creature starts at 60, because the game's starting value is not known. On top of that a
   bot takes a moment to notice a skill is usable again: 0.1-0.35 s on Nightmare, 2.2-4.5 s on Easy.
 - **Combos**: in reach, normal attacks come in strings. Easy: 2-3 swings, then the full `creature_attack_pause`.
-  Medium: 3-4, then 65% of it. Hard: 4-6 closed by a heavy blow (`HEAVY_ATTACK`, `0x8`), then a third of it.
-  Nightmare: no rest at all for as long as the victim is in reach, with a heavy blow closing each string and
-  skills thrown in the moment the energy pays for them.
+  Medium: 3-4, then 65% of it. Hard: 4-6, then a third of it.
+  Nightmare: no rest at all for as long as the victim is in reach, with skills thrown in the moment the energy pays
+  for them. There is no heavy blow: no creature's control table maps `0x8`, so `creature_heavy_bits` is off (0, and
+  8 counts as 0).
 - **Shooting**: only with line of sight on the grid, within `shoot_range`, after a `reaction` delay and outside
   a 2 s grace period after the target respawns (never after a creature transformation). With `move_shoot` (default) a bot keeps walking its path while the gun
   is up, at `aim_speed` instead of `speed`; without `move_shoot` it stands still to shoot and does not strafe in
@@ -147,8 +148,9 @@ and, for creatures, **chase**.
   most every `dodge_cooldown` s (scaled slightly by caution/cunning). A failed side-step does not consume the
   cooldown. Rolls are locked while a skill is active and cannot start while a roll animation is still moving, so a
   dodge never cuts a skill/reload short or fights the animation. In a fight, bots also strafe sideways in the band.
-- **Skills** (`internal/bots/skills.go`): each character variant maps two active skills with their motion type
-  (full/upper body, melee/device/toggle range and hold); the bot can start skills in approach, fight, retreat or
+- **Skills** (`internal/bots/skills.go`): each character variant maps two active skills with the slot and the
+  motion type the game's data gives them (slot = place in the character's skill list; FULL_BODY, UPPER_BODY or NONE:
+  a skill with no motion of its own sends its slot bits and no Precede order), plus range and hold; the bot can start skills in approach, fight, retreat or
   push whenever a target is in range and visible, never while reloading/rolling/in mid-roll. Self-buffs/defensive
   skills (range 0) work off line-of-sight; offensive/melee skills require aim/line-of-sight. The command sets both
   the matching `Precede` order (`0x1000..0x8000`) and non-zero `St8c` skillBits (Active|Trigger edge, then Active,

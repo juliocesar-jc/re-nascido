@@ -75,3 +75,24 @@ func TestTrusted(t *testing.T) {
 		}
 	}
 }
+
+// A later build of the same version replaces the installed one; an older or equal one, or a build made by hand, not.
+func TestNewerBuild(t *testing.T) {
+	defer func(b string) { Built = b }(Built)
+	for _, c := range []struct {
+		built, installed string
+		want             bool
+	}{
+		{"202612281630", "", true}, // installed before builds were noted
+		{"202612281630", "202612281134", true},
+		{"202612281630", "202612281630", false},
+		{"202612281134", "202612281630", false},
+		{"", "", false},
+		{"", "202612281630", false},
+	} {
+		Built = c.built
+		if got := NewerBuild(c.installed); got != c.want {
+			t.Errorf("built %q over installed %q: %v", c.built, c.installed, got)
+		}
+	}
+}
