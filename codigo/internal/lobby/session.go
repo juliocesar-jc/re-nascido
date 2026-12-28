@@ -23,8 +23,6 @@ type Session struct {
 	sigTimeout     int
 	sigDeadline    float64 // 0 = none
 	Allocated      bool
-	refused        map[string]bool // bots the host sent away: they do not come back
-	emptySince     float64         // since when a seat waits for a bot, 0 = none does
 }
 
 func (s *Session) private() bool { return s.Keyword != "" }
@@ -53,21 +51,6 @@ func (s *Session) requestSignaling(timeout int) error {
 	s.sigTimeout = timeout
 	s.sigDeadline = now() + float64(timeout)
 	return nil
-}
-
-func (s *Session) refusedBots() int {
-	n := 0
-	for _, a := range s.Reserved {
-		if IsBot(a) && s.refused[a] {
-			n++
-		}
-	}
-	for a := range s.refused {
-		if s.refused[a] && !s.reservedHas(a) {
-			n++
-		}
-	}
-	return n
 }
 
 func (s *Session) reservedHas(a string) bool {
@@ -150,7 +133,7 @@ func (l *Lobby) Room() Room {
 	defer l.mu.Unlock()
 	all := l.sessionList()
 	for i := len(all) - 1; i >= 0; i-- {
-		if s := all[i]; s.private() && !s.JoinDisabled && s.people() < s.Capacity { // a bot gives its seat away
+		if s := all[i]; s.private() && !s.JoinDisabled && len(s.Players) < s.Capacity {
 			return Room{Shown(s.Keyword), len(s.Players)}
 		}
 	}
@@ -326,7 +309,7 @@ func (l *Lobby) members(s *Session) []Member {
 		if p := s.Players[a]; p != nil {
 			custom, _ := p["customData1"].(string)
 			n, _ := ReadNonce(custom)
-			r = append(r, Member{a, n, s.private()})
+			r = append(r, Member{a, n})
 		}
 	}
 	return r

@@ -28,7 +28,7 @@ PrivateMatchReadyBits) sent to it by a joiner right after that joiner's PlayerJo
 panel's *Map* setting (seen working for Village; 4 and 5 untested). In a room with a code the owner sends the same
 message to everyone on every change, with PrivateMatchReadyBits (bit = member) saying who is ready; a member says it
 with `PrivateMatchReady` (GameFlowManager f7a30be3 . c3b96aff: bIsReady, memberIndex), which the owner applies, sends on
-to everyone and needs from every member but itself before it can start. Bots send it after their PlayerJoin. When
+to everyone and needs from every member but itself before it can start. No bot is ever in such a room. When
 enough players are queued the lobby creates a game session and pushes the offer; players join and PATCH their
 signaling, then connect to UDP 5070.
 

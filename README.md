@@ -104,6 +104,8 @@ A partida começa sozinha quando quem hospeda e todos os amigos com o jogo abert
 
 Quem hospeda cria uma sala em **Partida com Senha**. A senha aparece sozinha no launcher e no F8 de todos. Os amigos escolhem **Partida com Senha > Entrar na Sala**, clicam no campo da senha e apertam **Ctrl+V**: o RE:NASCIDO digita a senha.
 
+Na Partida com Senha só jogam pessoas. Bots nunca entram nela, seja qual for a opção escolhida, e é preciso ter pelo menos 2 pessoas para começar.
+
 </details>
 
 | Hospedar | Entrar |
@@ -151,14 +153,14 @@ Pode trocar entre o controle, o teclado e o mouse a qualquer momento.
 | **Duração** | De 1 a 30 minutos. O padrão do jogo é 5, e mudar é experimental |
 | **Nomes e personagens** | Abre a aba Bots, em Opções |
 
-A quantidade de bots, o mapa e a duração valem só para o jogo com bots.
+A quantidade de bots, o mapa e a duração valem só para o jogo com bots. Os bots entram na **Partida Padrão**, nunca em **Partida com Senha**.
 
 ### Hospedar para amigos
 
 | Item | O que faz |
 |---|---|
 | **Rede** | Em qual rede o servidor abre. A VPN ligada vem escolhida; a rede de casa só é usada se você escolher |
-| **Completar a partida com bots** | Os bots ocupam os lugares que sobrarem na partida, junto com você e os seus amigos. Nenhum amigo fica de fora: se a sala estiver cheia, um bot sai para dar o lugar. Desligado, a partida é só entre pessoas. Vem desligado, e dá para ligar e desligar a qualquer momento, mesmo com o servidor aberto. Uma partida que já começou não muda |
+| **Completar a Partida Padrão com bots** | Vale só para a Partida Padrão: os bots ocupam os lugares que sobrarem, junto com você e os seus amigos. Nenhum amigo fica de fora por causa deles. Em Partida com Senha nunca entram bots, só pessoas. Desligado, só pessoas jogam. Vem desligado, e dá para ligar e desligar a qualquer momento, mesmo com o servidor aberto. Uma partida que já começou não muda |
 | **Dificuldade** | A mesma de Jogar com bots, com os ajustes logo abaixo na Personalizada |
 | **Amigos** | Abre a lista de quem você conhece |
 

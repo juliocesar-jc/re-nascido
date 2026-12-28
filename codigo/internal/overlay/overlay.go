@@ -43,7 +43,7 @@ type State struct {
 	Lang                 string // "pt", "en" or "es"
 	Server, Online, Game bool
 	Recorded             bool   // the mode with the recorded bot: nothing to choose for the next match
-	FillBots             bool   // with the server open to friends: bots take the seats left in the match
+	FillBots             bool   // with the server open to friends: bots take the seats left in the public match, never in a private room
 	Room                 string // code of the open private room, "" = none
 	RoomPlayers          int
 	Host                 string // the friend whose server the player is on, "" = none
@@ -151,9 +151,9 @@ func lines(s State, m Match) []line {
 	case s.Host != "": // their server, not ours
 	case s.Online:
 		if s.FillBots { // changed at once, with the server open
-			l = append(l, line{id: "fbots", label: t("Completar com bots: ligado")})
+			l = append(l, line{id: "fbots", label: t("Completar Partida Padrão com bots: ligado")})
 		} else {
-			l = append(l, line{id: "fbots", label: t("Completar com bots: desligado")})
+			l = append(l, line{id: "fbots", label: t("Completar Partida Padrão com bots: desligado")})
 		}
 		l = append(l, line{id: "stop", label: t("Fechar para os amigos"), confirm: t("Encerra a partida de todos. Confirmar?")})
 	case s.Server:
@@ -180,9 +180,9 @@ func headline(s State) (title, text string) {
 		return t("%d pessoas querem entrar", len(s.Requests)), t("Você só precisa aceitar cada uma vez.")
 	case s.Room != "":
 		if s.RoomPlayers != 1 {
-			return t("Sala %s", s.Room), t("%d na sala, contando os bots.", s.RoomPlayers)
+			return t("Sala %s", s.Room), t("%d pessoas. Aqui não entram bots.", s.RoomPlayers)
 		}
-		return t("Sala %s", s.Room), t("1 pessoa na sala.")
+		return t("Sala %s", s.Room), t("1 pessoa. Aqui não entram bots: chame um amigo.")
 	case s.Online:
 		for _, g := range s.Guests {
 			if g.State == "queue" {

@@ -75,7 +75,7 @@ func (p *Panel) overlayDo(action string, m overlay.Match) string {
 			return p.say(e)
 		}
 		if on {
-			return overlay.Tr(p.Language(), "Bots ligados. Eles jogam enquanto nenhum amigo estiver na partida.")
+			return overlay.Tr(p.Language(), "Bots completam a Partida Padrão, nunca a sala com senha.")
 		}
 		return overlay.Tr(p.Language(), "Bots desligados.")
 	case "start", "stop":

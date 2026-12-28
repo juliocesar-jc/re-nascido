@@ -149,16 +149,42 @@ func TestFits(t *testing.T) {
 	for _, lang := range []string{"pt", "en", "es"} {
 		open.Lang = lang
 		for _, s := range []State{open, {Lang: lang}, {Lang: lang, Server: true}, {Lang: lang, Host: long}, {Lang: lang, Host: long, Room: "3083E"},
-			with(open, func(s *State) { s.Room, s.RoomPlayers = "3083E", 6 }), with(open, func(s *State) { s.Guests = guest("queue") }),
+			with(open, func(s *State) { s.Room, s.RoomPlayers = "3083E", 6 }), with(open, func(s *State) { s.Room, s.RoomPlayers = "3083E", 1 }), with(open, func(s *State) { s.Guests = guest("queue") }),
 			with(open, func(s *State) { s.Requests = []Request{{"a", long}} }), with(open, func(s *State) { s.Requests = []Request{{"a", long}, {"b", long}} })} {
 			if _, text := headline(s); len([]rune(text)) > 57 {
 				t.Errorf("%s: too long under the title: %q", lang, text)
+			}
+		}
+		for _, on := range []bool{true, false} { // the widest row, about 352 of the panel's 440 points
+			for _, l := range lines(with(open, func(s *State) { s.FillBots = on }), Match{}) {
+				if len([]rune(l.label)) > 48 {
+					t.Errorf("%s: row too long: %q", lang, l.label)
+				}
 			}
 		}
 		for _, state := range []string{"menu", "queue", "room", "left", "dropped"} {
 			for _, n := range news(with(open, func(s *State) { s.Guests = guest("") }), with(open, func(s *State) { s.Guests = guest(state) })) {
 				if len([]rune(n)) > 57 {
 					t.Errorf("%s: notice too long: %q", lang, n)
+				}
+			}
+		}
+	}
+}
+
+// Bots only fill the public match: the option names it, and a private room says that no bots join.
+func TestNoBotsInARoom(t *testing.T) {
+	for lang, want := range map[string][2]string{"pt": {"Partida Padrão", "não entram bots"}, "en": {"Standard Match", "No bots"}, "es": {"Partida para clasificación", "no entran bots"}} {
+		s := State{Lang: lang, Server: true, Online: true, Room: "3083E"}
+		for _, s.FillBots = range []bool{true, false} {
+			for _, l := range lines(s, Match{}) {
+				if l.id == "fbots" && !strings.Contains(l.label, want[0]) {
+					t.Errorf("%s: %q", lang, l.label)
+				}
+			}
+			for _, s.RoomPlayers = range []int{1, 2, 6} {
+				if _, text := headline(s); !strings.Contains(text, want[1]) {
+					t.Errorf("%s: %q", lang, text)
 				}
 			}
 		}
