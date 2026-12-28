@@ -185,8 +185,8 @@ different learned characters; the panel can pin one per bot (`bot_characters` in
 | `mode` | roam | brain mode |
 | `hz` | 80 | input rate |
 | `shoot` | true | bots shoot |
-| `move_shoot` | true | shoot while walking a path (off: stand still to shoot) |
-| `aim_speed` | 1.8 | walk speed with the gun up, m/s |
+| `move_shoot` | true | move between bursts: run to another spot, sidestep (off: hold the spot). A bot never moves with the gun up |
+| `aim_speed` | 1.8 | unused since bots stopped walking with the gun up (kept for old scripts) |
 | `hold_walk_bits` | 320 (0x0140) | `petientBits` sent while walking with the gun up and the trigger released (protocol.md); with the trigger down the stance is the captured firing one; 272 (0x0110) is the standing-aim value |
 | `creature` | true | control the creature body after death |
 | `creature_attack_bits` | 4 | creature normal attack input (4 = normal attack, 0 = never attack) |
