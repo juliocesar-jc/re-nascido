@@ -82,3 +82,24 @@ func TestAimErrsLikeAHand(t *testing.T) {
 		t.Errorf("strain is not bounded: %v", worst)
 	}
 }
+
+func TestSurpriseSlowsTheReaction(t *testing.T) {
+	b := New(Defaults(), nil)
+	b.pos = &nav.Vec{}
+	b.moveYaw = 0 // heading +z
+	front, side, behind := b.surprise(10, 0, 10, 10), b.surprise(10, 10, 0, 10), b.surprise(10, 0, -10, 10)
+	if !(front < 1 && side > 1 && behind > side && behind <= 1.6+1e-9) {
+		t.Errorf("front %v, side %v, behind %v: want front < 1 < side < behind <= 1.6", front, side, behind)
+	}
+	if far := b.surprise(10, 0, 60, 60); !(far > front && far <= front*1.25+1e-9) {
+		t.Errorf("far in front %v should be slower than near in front %v, and bounded", far, front)
+	}
+	b.target = 2
+	b.social.lastAttacker, b.social.lastAttackerAt = 2, 9
+	if hit := b.surprise(10, 0, -10, 10); hit != 0.7 {
+		t.Errorf("somebody who has just hit the bot is expected: %v, want 0.7", hit)
+	}
+	if old := b.surprise(20, 0, -10, 10); old != behind {
+		t.Errorf("a hit from long ago does not count: %v, want %v", old, behind)
+	}
+}

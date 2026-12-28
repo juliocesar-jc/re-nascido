@@ -17,6 +17,7 @@
 - **Visual do RE:NASCIDO** vem ligado, com uma explicação direta do que ele faz, e pede confirmação antes de desligar.
 - **Conta no máximo** deixa claro que é opcional e vem desligada.
 - **Mira dos bots mais humana**, em todas as dificuldades: erram mais de longe, contra quem corre de lado e no primeiro disparo depois de achar alguém, e firmam a mira depois de alguns disparos no mesmo alvo. Sair da vista deles faz a mira recomeçar.
+- **Bots reagem como gente:** mais rápido ao que está na frente, mais devagar a quem aparece de lado, por trás ou de longe, e na hora a quem acabou de acertá-los. Dá para ganhar o primeiro tiro de qualquer bot, também no Pesadelo, chegando por onde ele não está olhando.
 - O projeto passa a ter nome próprio em tudo: código, pastas, textos do launcher e página do projeto.
 
 ## 1.0.0 RC5 (27/12/2026)
