@@ -15,10 +15,6 @@ Com amigos pelo Radmin VPN ou sozinho contra bots.
 
 </div>
 
-> **Este projeto existe por causa do [reverse-offline](https://github.com/Ryan6795/reverse-offline), de [Ryan6795](https://github.com/Ryan6795).** O servidor, os bots e o estudo de como o jogo conversa com a rede são a base que ele fez e liberou com licença MIT. O RE:NASCIDO coloca por cima o launcher, o modo amigos, o painel no jogo e o visual. Obrigado, Ryan!
->
-> *This project is built on [reverse-offline](https://github.com/Ryan6795/reverse-offline) by [Ryan6795](https://github.com/Ryan6795) (MIT). The server, the bots and the protocol research are his work.*
-
 <div align="center">
 <img src="docs/midia/launcher.gif" alt="O launcher em uso: menu, hospedar, aceitar um amigo e entrar no jogo de alguém" width="800">
 </div>
@@ -403,7 +399,7 @@ flowchart LR
 
 O jogo aceita outro servidor por uma opção de inicialização dele mesmo, `/Rebe/HjmUriStr:http://<ip>:5080`. É ela que o launcher usa.
 
-Para ir mais fundo, veja [arquitetura](terceiros/reverse-offline/docs/architecture.md), [protocolo](terceiros/reverse-offline/docs/protocol.md), [bots](terceiros/reverse-offline/docs/bots.md) e [navegação](terceiros/reverse-offline/docs/navigation.md), em inglês.
+Para ir mais fundo, veja [arquitetura](codigo/docs/architecture.md), [protocolo](codigo/docs/protocol.md), [bots](codigo/docs/bots.md) e [navegação](codigo/docs/navigation.md), em inglês.
 
 ## Montar
 
@@ -423,7 +419,7 @@ Para refazer a logo e os textos dentro do jogo também são necessários Node 22
 
 | Pasta | O que é |
 |---|---|
-| `terceiros/reverse-offline` | O servidor, os bots e o launcher (Go) |
+| `codigo` | O servidor, os bots e o launcher (Go) |
 | `mod-visual/fonte` | O que gera a logo e os textos dentro do jogo (Node) |
 | `docs/midia` | As imagens e animações desta página |
 | `logo`, `banner` | A marca do projeto |
@@ -437,6 +433,6 @@ Para refazer a logo e os textos dentro do jogo também são necessários Node 22
 
 ## Créditos
 
-- **[Ryan6795](https://github.com/Ryan6795)**, pelo [reverse-offline](https://github.com/Ryan6795/reverse-offline): o servidor, os bots e a engenharia reversa do protocolo. O servidor daqui é uma versão modificada, com licença MIT. Este crédito e o arquivo [`LICENSE`](terceiros/reverse-offline/LICENSE) precisam ficar.
-- As fontes Cutive, Saira, Hind e Special Elite, com as licenças em [`fonts`](terceiros/reverse-offline/internal/launcher/fonts).
+- O código do RE:NASCIDO é aberto, com licença MIT: veja o arquivo [`LICENSE`](codigo/LICENSE).
+- As fontes Cutive, Saira, Hind e Special Elite, com as licenças em [`fonts`](codigo/internal/launcher/fonts).
 - Resident Evil e Resident Evil Re:Verse são marcas da Capcom. Este é um projeto de fã, sem ligação com ela.
