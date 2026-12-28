@@ -150,6 +150,7 @@ type BotContext struct {
 	PlayerNonce, BotNonce     uint32
 	PlayerAccount, BotAccount string
 	PlayerNumber, BotNumber   int
+	HostNonce                 uint32 // of the player whose game runs the match
 	// Schedule runs make() after delay on the signaling goroutine and sends its result (a 04 02 / stream
 	// body) from the bot to the player. A nil result sends nothing.
 	Schedule func(delay float64, make func() []byte)

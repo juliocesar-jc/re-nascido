@@ -51,6 +51,7 @@ type Allocation struct {
 	Deadline, HardDeadline  time.Time
 	Active, Failed, Pending bool
 	Retired                 map[int]bool
+	Gone                    map[uint32]bool // nonces of who left: the others still send to them for a moment
 	Peers                   []*Peer
 }
 
@@ -88,10 +89,27 @@ type Directory struct {
 	Root       string
 	Port       int
 	HostFor    func(account string) string
+	bots       BotHandler
 }
 
-func newDirectory(root string, port int, hostFor func(string) string) *Directory {
-	return &Directory{sessions: map[string]*Allocation{}, identities: map[string]*Peer{}, Root: root, Port: port, HostFor: hostFor}
+func newDirectory(root string, port int, hostFor func(string) string, bots BotHandler) *Directory {
+	return &Directory{sessions: map[string]*Allocation{}, identities: map[string]*Peer{}, Root: root, Port: port, HostFor: hostFor, bots: bots}
+}
+
+// botGone tells the bot handler that a bot peer left its seat, so stale slots/states do not misclassify whoever
+// takes the seat next.
+type botGone interface{ BotGone(botNonce uint32) }
+
+func (d *Directory) notifyBotGone(peers []*Peer) {
+	g, ok := d.bots.(botGone)
+	if !ok {
+		return
+	}
+	for _, p := range peers {
+		if p != nil && p.Bot {
+			g.BotGone(p.Nonce)
+		}
+	}
 }
 
 func randHex(n int) string {
@@ -110,12 +128,17 @@ func newPeer(a *Allocation, account string, nonce uint32, number int) *Peer {
 
 func check(rep string, members []lobby.Member, minimum int) error {
 	seen := map[string]bool{}
+	nonces := map[uint32]string{}
 	hasRep := false
 	for _, m := range members {
-		if seen[m.Account] {
+		if seen[m.Account] || m.Nonce == 0 {
+			return fmt.Errorf("invalid signaling membership")
+		}
+		if other, dup := nonces[m.Nonce]; dup && other != m.Account {
 			return fmt.Errorf("invalid signaling membership")
 		}
 		seen[m.Account] = true
+		nonces[m.Nonce] = m.Account
 		hasRep = hasRep || m.Account == rep
 	}
 	if len(members) < minimum || len(members) > 10 || !hasRep {
@@ -147,7 +170,7 @@ func (d *Directory) Allocate(sid, rep string, members []lobby.Member, deadline t
 		return false
 	}
 	a := &Allocation{Session: sid, Representative: rep, Deadline: deadline, HardDeadline: time.Now().Add(maxSession),
-		Retired: map[int]bool{}}
+		Retired: map[int]bool{}, Gone: map[uint32]bool{}}
 	botsFirst, _ := Script(d.Root)["bots_host"].(bool)
 	ms := append([]lobby.Member(nil), members...)
 	sort.SliceStable(ms, func(i, j int) bool {
@@ -180,7 +203,11 @@ func (d *Directory) Replace(sid, rep string, members []lobby.Member, deadline ti
 		return false
 	}
 	a := d.sessions[sid]
-	if a == nil || !a.valid() {
+	if a == nil {
+		return false
+	}
+	a.Deadline = deadline // a line-up change gives the handshake its fresh countdown
+	if !a.valid() {
 		return false
 	}
 	req := map[string]uint32{}
@@ -192,13 +219,18 @@ func (d *Directory) Replace(sid, rep string, members []lobby.Member, deadline ti
 			return false
 		}
 	}
-	var keep []*Peer
+	var keep, left []*Peer
 	for _, p := range a.Peers {
 		if _, ok := req[p.Account]; ok {
 			keep = append(keep, p)
 		} else {
-			a.Retired[p.Number] = true
+			a.Retired[p.Number], a.Gone[p.Nonce] = true, true
 			delete(d.identities, p.Identity)
+			if p.Conn != nil {
+				p.Conn.closed.Store(true)
+				p.Conn = nil // the removed peer must not keep sending; its old socket closes on the next tick
+			}
+			left = append(left, p)
 		}
 	}
 	a.Peers = keep
@@ -223,12 +255,14 @@ func (d *Directory) Replace(sid, rep string, members []lobby.Member, deadline ti
 		}
 		used[num] = true
 		delete(a.Retired, num)
+		delete(a.Gone, m.Nonce)
 		p := newPeer(a, m.Account, m.Nonce, num)
 		a.Peers = append(a.Peers, p)
 		d.identities[p.Identity] = p
 		added++
 	}
-	a.Pending = added > 0
+	a.Pending = added > 0 || len(left) > 0
+	d.notifyBotGone(left)
 	return true
 }
 
@@ -257,16 +291,20 @@ func (d *Directory) Descriptor(sid, account string) map[string]any {
 // Remove drops an allocation and closes its connections.
 func (d *Directory) Remove(sid string) {
 	d.mu.Lock()
-	defer d.mu.Unlock()
+	var left []*Peer
 	if a := d.sessions[sid]; a != nil {
 		delete(d.sessions, sid)
 		for _, p := range a.Peers {
 			delete(d.identities, p.Identity)
 			if p.Conn != nil {
-				p.Conn.closed = true
+				p.Conn.closed.Store(true)
+				p.Conn = nil
 			}
+			left = append(left, p)
 		}
 	}
+	d.mu.Unlock()
+	d.notifyBotGone(left)
 }
 
 // IsAlive reports whether the allocation is still valid.

@@ -31,7 +31,9 @@ func TestLook(t *testing.T) {
 		t.Errorf("%+v", v)
 	}
 	put("\"StateFlags\"\t\t\"4\"\n", "steamapps", "appmanifest_"+AppID+".acf")
-	put("x", "steamapps", "common", defaultDir, visualMarker)
+	if err := AddVisual(filepath.Join(steam, "steamapps", "common", defaultDir)); err != nil {
+		t.Fatal(err)
+	}
 	if v = look(steam, 8); !v.Ready || !v.Visual || v.Address != "127.0.0.1:5080" {
 		t.Errorf("%+v", v)
 	}

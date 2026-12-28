@@ -15,14 +15,15 @@ import (
 
 const (
 	radminSite = "https://www.radmin-vpn.com"
+	issuesSite = "https://github.com/juliocesar-jc/re-nascido/issues/new"
 	roomSize   = 6
 	searchTime = 8 // seconds without finding anyone before the other ways are offered
 )
 
-var pageTitles = map[string]string{"setup": "h_setup", "host": "mn_host", "friends": "h_accepted", "join": "mn_join", "bots": "btn_play_bots", "advanced": "h_advanced", "fine": "sum_fine"}
+var pageTitles = map[string]string{"setup": "h_setup", "host": "mn_host", "friends": "mn_friends", "friend": "mn_friends", "join": "mn_join", "bots": "btn_play_bots", "advanced": "h_advanced", "won": "h_achievements"}
 
-// parents is where "back" goes, when it is not the title.
-var parents = map[string]string{"friends": "host", "advanced": "options", "fine": "advanced"}
+// parents is where "back" goes, when it is not the title. The list of friends opens from more than one page (see openFriends).
+var parents = map[string]string{"friend": "friends", "advanced": "options", "won": "options"}
 
 func (u *ui) pageRows() []row {
 	switch u.page {
@@ -31,13 +32,15 @@ func (u *ui) pageRows() []row {
 	case "host":
 		return u.hostRows()
 	case "friends":
+		return u.friendsRows()
+	case "friend":
 		return u.friendRows()
 	case "bots":
 		return u.playRows()
 	case "advanced":
 		return u.advancedRows()
-	case "fine":
-		return u.fineRows()
+	case "won":
+		return u.wonRows()
 	}
 	return u.joinRows()
 }
@@ -71,7 +74,9 @@ func (u *ui) steady(f func()) {
 	}
 }
 
-func openSite(url string) { exec.Command("rundll32", "url.dll,FileProtocolHandler", url).Start() }
+func openSite(url string) {
+	exec.Command(systemExe("rundll32.exe"), "url.dll,FileProtocolHandler", url).Start()
+}
 
 // ---- the first time
 
@@ -134,13 +139,14 @@ func (u *ui) playRows() []row {
 		}
 	}
 	stage := max(0, min(s.Stage, len(stages)-1))
-	return []row{{label: u.tr("h_your_match")}, u.countRow(), u.levelRow(),
+	r := append([]row{{label: u.tr("h_your_match")}, u.countRow()}, u.levelRows()...)
+	return append(r, []row{
 		{kind: kChoice, id: "map", label: u.tr("lbl_map"), desc: u.tr("note_map"), pic: stagePics[stage], values: maps, at: stage,
 			set: func(i int) { s.Stage = i; u.changed() }},
 		{kind: kChoice, id: "time", label: u.tr("lbl_dur"), desc: u.tr("note_dur"), values: durations, at: max(0, slices.Index(minutes, s.MatchMin)),
 			set: func(i int) { s.MatchMin = minutes[i]; u.changed() }},
 		{kind: kButton, id: "who", label: u.tr("lbl_who"), desc: u.tr("ds_who"), pic: art.Squad, act: func() { u.openFrom("bots", tabBots) }},
-		{label: u.tr("h_all_set")}, play}
+		{label: u.tr("h_all_set")}, play}...)
 }
 
 func (u *ui) prepare() { u.getReady(false) }
@@ -204,10 +210,10 @@ func (u *ui) hostRows() []row {
 			values: names, at: at, set: func(i int) { u.set.Network = u.st.Networks[i].ID; u.changed() }},
 		bots}
 	if u.set.FriendBots {
-		r = append(r, u.countRow(), u.levelRow())
+		r = append(r, u.levelRows()...)
 	}
-	return append(r, row{kind: kButton, id: "friends", label: u.tr("h_accepted"), desc: u.tr("ds_accepted"), pic: art.Squad, text: strconv.Itoa(len(u.set.Friends)),
-		act: func() { u.enter("friends", "") }},
+	return append(r, row{kind: kButton, id: "friends", label: u.tr("mn_friends"), desc: u.tr("ds_friends"), pic: art.Squad, text: strconv.Itoa(len(u.set.Friends)),
+		act: func() { u.openFriends("host") }},
 		row{label: u.tr("h_all_set")},
 		row{kind: kButton, id: "open", label: u.tr("btn_open_play"), desc: u.tr("ds_open_play"), extra: u.tr("fw_once"), pic: art.Partners, act: u.playFriends})
 }
@@ -234,25 +240,17 @@ func (u *ui) openRows() []row {
 		for _, g := range st.Guests {
 			where, _ := u.where(g)
 			r = append(r, row{kind: kButton, id: "guest" + g.ID, label: g.Name, desc: u.tr("ds_guest", g.Name), pic: art.Squad, text: where,
-				act: func() { u.forget(g.ID, g.Name) }})
+				act: func() { u.openFriend(g.ID, "", "host") }})
 		}
+	}
+	if u.set.FriendBots {
+		r = append(append(r, row{label: u.tr("h_bots_section")}), u.levelRows()...)
 	}
 	r = append(r, row{label: u.tr("h_server")})
 	if !st.Game {
 		r = append(r, row{kind: kButton, id: "game", label: u.tr("btn_open_game"), desc: u.tr("dt_need_game"), pic: art.Precinct, act: u.playFriends})
 	}
 	return append(r, row{kind: kButton, id: "close", label: u.tr("btn_close_friends"), desc: u.tr("ds_close"), pic: art.Street, act: u.stopServer})
-}
-
-func (u *ui) friendRows() []row {
-	r := []row{{label: u.tr("h_accepted")}}
-	for _, f := range u.set.Friends {
-		r = append(r, row{kind: kButton, id: "friend" + f.ID + f.Name, label: f.Name, desc: u.tr("ds_forget", f.Name), pic: art.Squad, act: func() { u.forget(f.ID, f.Name) }})
-	}
-	if len(u.set.Friends) == 0 {
-		r = append(r, row{kind: kNote, id: "nofriend", label: u.tr("no_friends"), desc: u.tr("ds_accepted"), pic: art.Squad})
-	}
-	return r
 }
 
 // ---- joining a friend

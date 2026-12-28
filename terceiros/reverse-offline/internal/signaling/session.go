@@ -7,8 +7,10 @@ import (
 	"encoding/hex"
 	"fmt"
 	"os"
+	"slices"
 	"sort"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -46,6 +48,8 @@ const (
 	maxChannels     = 64
 	maxPending      = 1024
 	maxPendingBytes = 1 << 20
+	maxRetained     = 512
+	maxRetainedByte = 4 << 20
 )
 
 type pending struct {
@@ -67,7 +71,9 @@ type WireSession struct {
 	inNext                                   map[uint64]uint64
 	inPending                                map[uint64]map[uint64]pending
 	inSeen                                   map[uint64]map[uint64]bool
-	closed                                   bool
+	pendingBytes                             int
+	retainedBytes                            int
+	closed                                   atomic.Bool
 	closeReason                              string
 	probed, configured, r19, r21, registered bool
 	sched                                    schedHeap
@@ -123,8 +129,14 @@ func (w *WireSession) emit(cs []content, cls byte, retain bool) {
 	w.nextSeq++
 	data := w.packet(cs, cls, seq)
 	if retain {
+		if len(w.retained) >= maxRetained || w.retainedBytes+len(data) > maxRetainedByte {
+			w.closed.Store(true)
+			w.closeReason = "too many retained frames"
+			return
+		}
 		now := time.Now()
 		w.retained[seq] = &retained{data, now, now}
+		w.retainedBytes += len(data)
 	}
 	w.sendRecord(data)
 }
@@ -168,6 +180,13 @@ func (w *WireSession) Schedule(delay float64, fn func()) {
 
 func (w *WireSession) tick() error {
 	t := time.Now()
+	if w.registered { // a bot that comes in later does not register by itself
+		w.srv.dir.mu.Lock()
+		if al := w.peer.Alloc; al.Active && al.Pending {
+			al.announce()
+		}
+		w.srv.dir.mu.Unlock()
+	}
 	for w.sched.Len() > 0 && !w.sched[0].at.After(t) {
 		it := heap.Pop(&w.sched).(schedItem)
 		func() {
@@ -212,7 +231,8 @@ func (w *WireSession) receive(data []byte) error {
 	eliciting := false
 	for _, c := range cs {
 		if c.kind == "close" {
-			w.closed, w.closeReason = true, "client closed the connection"
+			w.closed.Store(true)
+			w.closeReason = "client closed the connection"
 			return nil
 		}
 		if c.kind != "ack" && c.kind != "pad" {
@@ -242,9 +262,10 @@ func (w *WireSession) receive(data []byte) error {
 	for _, c := range cs {
 		switch c.kind {
 		case "ack":
-			for s := range w.retained {
+			for s, it := range w.retained {
 				for _, rg := range c.ranges {
 					if rg[0] <= s && s <= rg[1] {
+						w.retainedBytes -= len(it.data)
 						delete(w.retained, s)
 						break
 					}
@@ -317,10 +338,16 @@ func (w *WireSession) acceptFragment(c content) ([]app, error) {
 	for _, p := range pend {
 		waiting += len(p.data)
 	}
-	if len(pend) >= maxPending || waiting > maxPendingBytes {
+	old, replacing := pend[c.off]
+	delta := len(c.data)
+	if replacing {
+		delta -= len(old.data)
+	}
+	if len(pend) >= maxPending || waiting > maxPendingBytes || w.pendingBytes+delta > maxPendingBytes {
 		return nil, werr("too much unfinished data")
 	}
 	pend[c.off] = pending{final, append([]byte(nil), c.data...)}
+	w.pendingBytes += delta
 	var out []app
 	for {
 		if _, ok := pend[nxt]; !ok {
@@ -351,7 +378,10 @@ func (w *WireSession) acceptFragment(c content) ([]app, error) {
 		}
 		out = append(out, a...)
 		for _, x := range chain {
-			delete(pend, x)
+			if p, ok := pend[x]; ok {
+				w.pendingBytes -= len(p.data)
+				delete(pend, x)
+			}
 		}
 		nxt = o
 	}
@@ -396,9 +426,40 @@ func (w *WireSession) control(c content) error {
 	return nil
 }
 
+// announce tells every game who is in, once they all are.
+func (al *Allocation) announce() {
+	for _, x := range al.Peers {
+		if !x.Registered {
+			return
+		}
+	}
+	al.Active, al.Pending = true, false
+	ready := append(text(al.Session), 1)
+	ready = binary.BigEndian.AppendUint16(ready, uint16(len(al.Peers)))
+	for _, x := range al.Peers {
+		ready = append(ready, text(x.Account)...)
+		ready = binary.BigEndian.AppendUint16(ready, uint16(x.Number))
+		ready = append(ready, 2)
+	}
+	for _, x := range al.Peers {
+		if x.Conn != nil {
+			x.Conn.SendApp(3, 7, 0x10, ready, 0x1c)
+		}
+	}
+	logf("all %d peers registered in %s - readiness sent", len(al.Peers), al.Session[:8])
+}
+
 func (w *WireSession) application(a app) error {
 	p, al := w.peer, w.peer.Alloc
 	d := w.srv.dir
+	if d != nil {
+		d.mu.Lock()
+		stillIn := p != nil && al != nil && slices.Contains(al.Peers, p)
+		d.mu.Unlock()
+		if !stillIn {
+			return werr("peer left session")
+		}
+	}
 	key := [3]byte{a.fam, a.op, a.qual}
 	if key == [3]byte{1, 1, 1} {
 		if !w.r21 {
@@ -427,25 +488,8 @@ func (w *WireSession) application(a app) error {
 		body = binary.BigEndian.AppendUint16(body, uint16(rep))
 		w.SendApp(1, 1, 2, body, 0x1c)
 		logf("%s registered as peer %d in %s", p.Account, p.Number, al.Session[:8])
-		all := true
-		for _, x := range al.Peers {
-			all = all && x.Registered
-		}
-		if all && (!al.Active || al.Pending) {
-			al.Active, al.Pending = true, false
-			ready := append(text(al.Session), 1)
-			ready = binary.BigEndian.AppendUint16(ready, uint16(len(al.Peers)))
-			for _, x := range al.Peers {
-				ready = append(ready, text(x.Account)...)
-				ready = binary.BigEndian.AppendUint16(ready, uint16(x.Number))
-				ready = append(ready, 2)
-			}
-			for _, x := range al.Peers {
-				if x.Conn != nil {
-					x.Conn.SendApp(3, 7, 0x10, ready, 0x1c)
-				}
-			}
-			logf("all %d peers registered in %s - readiness sent", len(al.Peers), al.Session[:8])
+		if !al.Active || al.Pending {
+			al.announce()
 		}
 		return nil
 	}
@@ -477,6 +521,9 @@ func (w *WireSession) forward(body []byte) error {
 	p, al := w.peer, w.peer.Alloc
 	r := &reader{d: body}
 	count := r.u16()
+	if count > 16 {
+		return werr("too many destinations")
+	}
 	var dests []int
 	for k := 0; k < count; k++ {
 		dests = append(dests, r.u16())
@@ -509,15 +556,32 @@ func (w *WireSession) forward(body []byte) error {
 	d := w.srv.dir
 	for _, num := range uniq {
 		d.mu.Lock()
+		if !slices.Contains(al.Peers, p) {
+			d.mu.Unlock()
+			return werr("peer left session")
+		}
 		var target *Peer
+		var hostNonce uint32
 		for _, x := range al.Peers {
 			if x.Number == num {
 				target = x
 			}
+			if x.Account == al.Representative {
+				hostNonce = x.Nonce
+			}
+		}
+		gone, retired := al.Gone[dest], al.Retired[num]
+		var targetConn *WireSession
+		targetRegistered := false
+		if target != nil {
+			targetConn, targetRegistered = target.Conn, target.Registered
 		}
 		d.mu.Unlock()
+		if gone { // whoever came in the place of someone who left has the same number
+			continue
+		}
 		if target == nil {
-			if al.Retired[num] {
+			if retired {
 				continue
 			}
 			return werr("destination outside session")
@@ -528,9 +592,15 @@ func (w *WireSession) forward(body []byte) error {
 		if target.Bot {
 			t := target
 			ctx := &BotContext{Block: block, PlayerNonce: p.Nonce, BotNonce: t.Nonce, PlayerAccount: p.Account,
-				BotAccount: t.Account, PlayerNumber: p.Number, BotNumber: t.Number}
+				BotAccount: t.Account, PlayerNumber: p.Number, BotNumber: t.Number, HostNonce: hostNonce}
 			ctx.Schedule = func(delay float64, make func() []byte) {
 				w.Schedule(delay, func() {
+					d.mu.Lock()
+					here := slices.Contains(al.Peers, t)
+					d.mu.Unlock()
+					if !here { // it gave its place to someone
+						return
+					}
 					b := make()
 					if len(b) == 0 {
 						return
@@ -552,8 +622,8 @@ func (w *WireSession) forward(body []byte) error {
 			}
 			continue
 		}
-		if target.Conn != nil && !target.Conn.closed && target.Registered {
-			target.Conn.SendApp(4, 1, 0x10, out, 0x42)
+		if targetConn != nil && !targetConn.closed.Load() && targetRegistered {
+			targetConn.SendApp(4, 1, 0x10, out, 0x42)
 		}
 	}
 	quiet := len(kinds) > 0
