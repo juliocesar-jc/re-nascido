@@ -30,12 +30,24 @@ func NewStreamDecoder() *StreamDecoder {
 	return &StreamDecoder{state: NewState(), nextRel: -1, pending: map[byte]Msg{}}
 }
 
+const maxFrag = 512 << 10 // a reassembled channel message is never this large in the game
+
 func (s *StreamDecoder) deliver(fl byte, rel byte, hasRel bool, d []byte, out []RxMsg) []RxMsg {
 	if fl&8 != 0 {
+		if len(s.frag)+len(d) > maxFrag {
+			s.frag = nil
+			s.Stats.DecodeErr++
+			return out
+		}
 		s.frag = append(s.frag, d...)
 		return out
 	}
 	if len(s.frag) > 0 {
+		if len(s.frag)+len(d) > maxFrag {
+			s.frag = nil
+			s.Stats.DecodeErr++
+			return out
+		}
 		d = append(s.frag, d...)
 		s.frag = nil
 	}

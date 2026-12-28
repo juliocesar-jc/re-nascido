@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"reverse-offline/internal/achievements"
 	"reverse-offline/internal/door"
 	"reverse-offline/internal/setup"
 	"reverse-offline/internal/tracker"
@@ -139,12 +140,15 @@ func (p *Panel) remove() error {
 		return errors.New("Esta cópia não foi instalada. Para remover, apague a pasta dela")
 	}
 	p.close()
-	if firewallRules() > 0 {
+	if needsFirewallClear(firewallRules(), wideRules(p.Exe)) {
 		if clearFirewall(p.Exe) != nil {
 			return errors.New("O Windows não recebeu a sua permissão, então nada foi removido")
 		}
-		for i := 0; i < 60 && firewallRules() > 0; i++ {
+		for i := 0; i < 60 && (firewallRules() != 0 || wideRules(p.Exe) != 0); i++ {
 			time.Sleep(500 * time.Millisecond)
+		}
+		if firewallRules() != 0 || wideRules(p.Exe) != 0 {
+			return errors.New("Não consegui confirmar a remoção das regras do firewall; tente de novo")
 		}
 	}
 	dirs := []string{}
@@ -155,9 +159,14 @@ func (p *Panel) remove() error {
 		dirs = append(dirs, filepath.Dir(exe))
 	}
 	for _, d := range dirs {
-		if err := setup.RemoveVisual(d); err != nil {
+		if _, err := setup.UninstallBlocker(d); err != nil {
 			return err
 		}
+		if err := setup.RemoveAdded(d); err != nil {
+			return err
+		}
+		achievements.Undescribe(filepath.Join(d, "steam_settings"))
+		setup.UnquietEmulator(filepath.Join(d, "steam_settings"))
 	}
 	p.mu.Lock()
 	p.removed = true

@@ -19,9 +19,11 @@ import (
 	"time"
 )
 
-// Version is of this program. The release it goes in is called "v" + Version, and has the program as Asset.
+// Version is of this program. The release it goes in is called "v" + Version, and has the program as Asset. Release
+// builds may override it with -ldflags -X so the tag and the binary can never disagree.
+var Version = "1.0.0-rc4"
+
 const (
-	Version = "1.0.0-rc2"
 	Asset   = "RE-NASCIDO.exe"
 	page    = "https://api.github.com/repos/juliocesar-jc/re-nascido/releases?per_page=20"
 	maxSize = 200 << 20

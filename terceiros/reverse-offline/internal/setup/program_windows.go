@@ -27,6 +27,7 @@ var (
 	pSetValue   = advapi.NewProc("RegSetValueExW")
 	pDropValue  = advapi.NewProc("RegDeleteValueW")
 	pDropKey    = advapi.NewProc("RegDeleteKeyW")
+	pNotify     = syscall.NewLazyDLL("shell32.dll").NewProc("SHChangeNotify")
 	pRunningApp = "RunningAppID"
 )
 
@@ -120,6 +121,10 @@ func InstallSelf(exe, version string, wait time.Duration) (string, error) {
 	dropOldShortcuts(dst)
 	if _, err := createShortcuts(dst, dst); err != nil {
 		return "", err
+	}
+	for _, f := range append(shortcutFiles(), dst) { // Explorer may remember the icon of the file that was there, or none
+		const updated, path = 0x2000, 5
+		pNotify.Call(updated, path, uintptr(unsafe.Pointer(u16(f))), 0)
 	}
 	return dst, nil
 }

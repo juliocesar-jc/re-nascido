@@ -11,6 +11,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"reverse-offline/internal/achievements"
 	"reverse-offline/internal/art"
 )
 
@@ -64,16 +65,21 @@ type ui struct {
 	inbox chan func()
 	quit  bool
 
-	start    time.Time
-	t, dt    float64
-	lang     string
-	st       status
-	known    bool // the first status came
-	set      prefs
-	saveAt   float64 // when to save what was changed, 0 = nothing to save
-	saving   bool
-	busy     bool
-	usingPad bool
+	start          time.Time
+	t, dt          float64
+	lang           string
+	st             status
+	known          bool // the first status came
+	set            prefs
+	saveAt         float64 // when to save what was changed, 0 = nothing to save
+	saving         bool
+	busy           bool
+	usingPad       bool
+	explainPending bool       // a failure explanation is waiting for dialogs/edits/fades to clear
+	quitPending    bool       // the player asked to close while a long action was running
+	padAt          [2]float64 // where the mouse was when the controller was last used
+	ownLevel       *level     // the player's own difficulty, while another one is in use
+	friend         friend     // the one whose page is open
 
 	mx, my  float64
 	moved   bool
@@ -105,10 +111,12 @@ type ui struct {
 	edit    string // the row being written in
 	buf     []rune
 	hostIP  string
-	askAt   int         // of the two answers to a request
-	visual  bool        // put our menu in the game, on the first page
-	looking atomic.Bool // the page with the servers is open
-	offered bool        // the new version was already offered
+	askAt   int                  // of the two answers to a request
+	visual  bool                 // put our menu in the game, on the first page
+	looking atomic.Bool          // the page with the servers is open
+	offered bool                 // the new version was already offered
+	won     []achievements.State // as they are now
+	wish    map[string]bool      // the ones to change, not asked for yet
 
 	fw struct{ Rules, Wide int }
 
@@ -179,8 +187,13 @@ func (u *ui) take(st status) {
 	u.known = true
 	u.follow(was)
 	u.offer()
-	if st.Launching != launching && (st.Launching == "failed" || st.Launching == "closed") {
-		u.explain()
+	u.tryExplain()
+	if st.Launching != launching {
+		if st.Launching == "failed" || st.Launching == "closed" {
+			u.explainPending = true
+		} else if st.Launching == "opening" {
+			u.explainPending = false
+		}
 	}
 	if u.set.Lang != "" {
 		u.lang = u.set.Lang
@@ -203,7 +216,7 @@ func (u *ui) tick() {
 			more = false
 		}
 	}
-	u.looking.Store(u.page == "join")
+	u.looking.Store(u.page == "join" || u.page == "friends" || u.page == "friend")
 	if u.saveAt > 0 && u.t > u.saveAt && !u.busy && !u.saving {
 		u.save()
 	}
@@ -212,6 +225,12 @@ func (u *ui) tick() {
 		u.leave, u.after, u.pageAt = 0, nil, u.t
 		f()
 	}
+	if u.quitPending && !u.busy {
+		u.quitPending = false
+		u.askQuit()
+		return
+	}
+	u.tryExplain()
 }
 
 // changed keeps what the player changed, a moment after the last change.
@@ -237,7 +256,7 @@ func (u *ui) do(action string, body map[string]any, wait string, then func(map[s
 	if u.busy {
 		return
 	}
-	u.busy, u.saveAt = true, 0
+	u.busy = true // keep saveAt: a change made just before an action is saved after it finishes
 	if wait == "" {
 		wait = u.tr("wait")
 	}
@@ -266,7 +285,7 @@ func (u *ui) answer(r map[string]any) bool {
 		return false
 	}
 	m, _ := r["msg"].(string)
-	if strings.Contains(m, "não ligou") || strings.Contains(m, "não abriu") {
+	if strings.Contains(m, "não ligou") || strings.Contains(m, "não abriu") || strings.Contains(m, "não foram liberados") {
 		u.tell(u.backend(m))
 		return false
 	}
@@ -303,11 +322,16 @@ func (u *ui) goTo(f func()) {
 	}
 }
 
+func (u *ui) flushSave() {
+	if u.saveAt > 0 { // what was just changed
+		u.saveAt = 0
+		u.h.Do("save", u.set.body())
+	}
+}
+
 func (u *ui) askQuit() {
 	leave := func() {
-		if u.saveAt > 0 { // what was just changed
-			u.h.Do("save", u.set.body())
-		}
+		u.flushSave()
 		if !u.st.Server {
 			u.w.quit = true
 			return
@@ -316,6 +340,8 @@ func (u *ui) askQuit() {
 	}
 	switch {
 	case u.busy:
+		u.quitPending = true
+		u.note(u.tr("wait_quit"))
 	case u.st.Online && anyoneHere(u.st.Guests):
 		u.ask(u.tr("confirm_quit_friends"), leave)
 	case u.st.Server && u.st.Game:
@@ -397,6 +423,19 @@ func (u *ui) mouseMove(x, y float64) {
 	if x == u.mx && y == u.my {
 		return
 	}
+	if x < 0 { // it left the window, or something came between them
+		u.mx, u.my = x, y
+		return
+	}
+	if u.mx < 0 && u.usingPad { // the first word about where it is
+		u.padAt = [2]float64{x, y}
+	}
+	if math.Hypot(x-u.padAt[0], y-u.padAt[1]) > 4 { // more than the shake of a table
+		u.usingPad = false
+	} else if u.usingPad {
+		u.mx, u.my = x, y
+		return
+	}
 	u.mx, u.my, u.moved = x, y, true
 	if u.drag != nil {
 		u.drag(x)
@@ -428,6 +467,7 @@ func (u *ui) mouseDown(x, y float64) {
 func (u *ui) mouseUp() { u.drag = nil }
 
 func (u *ui) wheel(n float64) {
+	u.usingPad = false
 	if u.box == nil && u.page != "" {
 		u.scroll -= n * 68
 		u.reveal = false

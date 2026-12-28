@@ -18,7 +18,20 @@ import (
 var (
 	shellExecute = syscall.NewLazyDLL("shell32.dll").NewProc("ShellExecuteW")
 	regEnumValue = syscall.NewLazyDLL("advapi32.dll").NewProc("RegEnumValueW")
+	pSystemDir   = syscall.NewLazyDLL("kernel32.dll").NewProc("GetSystemDirectoryW")
 )
+
+// systemDir is the real Windows system directory, not the caller-controlled SystemRoot environment.
+var systemDir = func() string {
+	var b [syscall.MAX_PATH]uint16
+	n, _, _ := pSystemDir.Call(uintptr(unsafe.Pointer(&b[0])), uintptr(len(b)))
+	if n > 0 && int(n) < len(b) {
+		if d := syscall.UTF16ToString(b[:n]); filepath.IsAbs(d) {
+			return d
+		}
+	}
+	return `C:\Windows\System32`
+}
 
 const (
 	fwPrefix = "RE-Nascido: "
@@ -62,7 +75,7 @@ func allowFirewall(exe string, tcp int) error {
 func clearFirewall(exe string) error { return elevate(exe, "firewall clear") }
 
 func netsh(args ...string) error {
-	cmd := exec.Command(filepath.Join(os.Getenv("SystemRoot"), "System32", "netsh.exe"), append([]string{"advfirewall", "firewall"}, args...)...)
+	cmd := exec.Command(filepath.Join(systemDir(), "netsh.exe"), append([]string{"advfirewall", "firewall"}, args...)...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: 0x08000000} // CREATE_NO_WINDOW
 	return cmd.Run()
 }
@@ -142,8 +155,8 @@ func firewallRules() int {
 // firewallReady: our rules are there for this program and port, and nothing blocks it.
 func firewallReady(exe string, tcp int) bool {
 	var all []string
-	rules(func(_, text string) { all = append(all, text) })
-	return rulesReady(all, exe, tcp)
+	ok := rules(func(_, text string) { all = append(all, text) })
+	return ok && rulesReady(all, exe, tcp) && wideRules(exe) == 0
 }
 
 func rulesReady(all []string, exe string, tcp int) bool {
@@ -153,6 +166,9 @@ func rulesReady(all []string, exe string, tcp int) bool {
 		t := strings.ToLower(text)
 		if !strings.Contains(t, app) || !strings.Contains(t, "|active=true|") || !strings.Contains(t, "|dir=in|") {
 			continue
+		}
+		if strings.Contains(t, "|ra4=any|") || strings.Contains(t, "|ra4=*|") || strings.Contains(t, "|ra4=0.0.0.0/0|") {
+			continue // not a rule restricted to LAN/VPN ranges
 		}
 		if strings.Contains(t, "|action=block|") {
 			return false

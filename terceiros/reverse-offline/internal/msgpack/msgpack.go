@@ -76,7 +76,14 @@ func Skip(b []byte, i int) (int, error) {
 
 // Decode reads one value at i: ints -> int64, uint64 values > MaxInt64 -> uint64, str -> string,
 // bin -> Bin, arrays -> []any, maps -> map[string]any, nil, bool, float32/64.
-func Decode(b []byte, i int) (any, int, error) {
+func Decode(b []byte, i int) (any, int, error) { return decode(b, i, 0) }
+
+const maxDepth = 128
+
+func decode(b []byte, i, depth int) (any, int, error) {
+	if depth > maxDepth {
+		return nil, i, errors.New("msgpack: too deep")
+	}
 	if i >= len(b) {
 		return nil, i, ErrShort
 	}
@@ -101,9 +108,9 @@ func Decode(b []byte, i int) (any, int, error) {
 	case t >= 0xe0:
 		return int64(int8(t)), i, nil
 	case t >= 0x80 && t <= 0x8f:
-		return decMap(b, i, int(t&15))
+		return decMap(b, i, int(t&15), depth)
 	case t >= 0x90 && t <= 0x9f:
-		return decArr(b, i, int(t&15))
+		return decArr(b, i, int(t&15), depth)
 	case t >= 0xa0 && t <= 0xbf:
 		n := int(t & 31)
 		if err := need(n); err != nil {
@@ -166,19 +173,25 @@ func Decode(b []byte, i int) (any, int, error) {
 		if err := need(w); err != nil {
 			return nil, i, err
 		}
+		if be(w) > uint64(len(b)-i-w) {
+			return nil, i + w, ErrShort
+		}
 		n := int(be(w))
 		if t <= 0xdd {
-			return decArr(b, i+w, n)
+			return decArr(b, i+w, n, depth)
 		}
-		return decMap(b, i+w, n)
+		return decMap(b, i+w, n, depth)
 	}
 	return nil, i, fmt.Errorf("msgpack: type %#x", t)
 }
 
-func decArr(b []byte, i, n int) (any, int, error) {
-	r := make([]any, 0, n)
+func decArr(b []byte, i, n, depth int) (any, int, error) {
+	if n < 0 || n > len(b)-i {
+		return nil, i, ErrShort
+	}
+	r := make([]any, 0, min(n, 1024))
 	for k := 0; k < n; k++ {
-		v, j, err := Decode(b, i)
+		v, j, err := decode(b, i, depth+1)
 		if err != nil {
 			return nil, j, err
 		}
@@ -188,14 +201,17 @@ func decArr(b []byte, i, n int) (any, int, error) {
 	return r, i, nil
 }
 
-func decMap(b []byte, i, n int) (any, int, error) {
-	r := make(map[string]any, n)
+func decMap(b []byte, i, n, depth int) (any, int, error) {
+	if n < 0 || n > (len(b)-i)/2 {
+		return nil, i, ErrShort
+	}
+	r := make(map[string]any, min(n, 1024))
 	for k := 0; k < n; k++ {
-		kv, j, err := Decode(b, i)
+		kv, j, err := decode(b, i, depth+1)
 		if err != nil {
 			return nil, j, err
 		}
-		v, j2, err := Decode(b, j)
+		v, j2, err := decode(b, j, depth+1)
 		if err != nil {
 			return nil, j2, err
 		}

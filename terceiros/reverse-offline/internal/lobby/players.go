@@ -2,6 +2,7 @@ package lobby
 
 import (
 	"encoding/json"
+	"math"
 	mrand "math/rand/v2"
 	"strings"
 	"time"
@@ -25,9 +26,10 @@ func ReadNonce(custom string) (uint32, error) {
 	var m map[string]any
 	if json.Unmarshal([]byte(custom), &m) == nil {
 		n, ok1 := m["nonce"].(float64)
-		_, ok2 := m["version"].(float64)
-		if ok1 && ok2 {
-			return uint32(int64(n)), nil
+		v, ok2 := m["version"].(float64)
+		whole := func(f float64) bool { return !math.IsNaN(f) && !math.IsInf(f, 0) && f == math.Trunc(f) }
+		if ok1 && ok2 && whole(n) && whole(v) && n >= 1 && n <= math.MaxUint32 && v >= 0 && v <= math.MaxInt32 {
+			return uint32(n), nil
 		}
 	}
 	return 0, apiErr(400, "Join data is invalid: it needs a numeric version and nonce.")
@@ -77,7 +79,11 @@ func (l *Lobby) parsePlayer(account string, body map[string]any) (map[string]any
 
 // botPlayer is a bot's player record, with a random nonce.
 func (l *Lobby) botPlayer(account string) map[string]any {
-	c, _ := json.Marshal(map[string]any{"version": 1, "nonce": mrand.Uint32() >> 1})
+	n := mrand.Uint32() >> 1
+	if n == 0 {
+		n = 1
+	}
+	c, _ := json.Marshal(map[string]any{"version": 1, "nonce": n})
 	return l.newPlayer(account, string(c))
 }
 

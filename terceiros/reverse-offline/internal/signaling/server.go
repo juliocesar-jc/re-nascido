@@ -40,7 +40,7 @@ func Start(root, listen string, allow func(net.IP) bool, port int, hostFor func(
 	if bots == nil {
 		bots = mirrorBot{}
 	}
-	s := &Server{conns: map[string]*dtlsConn{}, dir: newDirectory(root, port, hostFor), bots: bots, allow: allow, done: make(chan struct{})}
+	s := &Server{conns: map[string]*dtlsConn{}, dir: newDirectory(root, port, hostFor, bots), bots: bots, allow: allow, done: make(chan struct{})}
 	socks := []*net.UDPConn{conn}
 	if listen != "" {
 		// a socket of its own, so the port never exists on the PC's other networks
@@ -107,7 +107,15 @@ func (s *Server) room(ip net.IP) bool {
 func (s *Server) handle(p packet) {
 	key := p.addr.String()
 	c := s.conns[key]
-	if c == nil && s.room(p.addr.IP) {
+	if c == nil {
+		// A DTLS association starts with a handshake record. Empty datagrams or stray text/datagrams from an
+		// allowed address must not take one of its limited slots.
+		if len(p.data) < 13 || p.data[0] != 22 || !s.room(p.addr.IP) {
+			return
+		}
+		if !statelessHello(p.sock, p.addr, p.data) {
+			return
+		}
 		c = newDTLS(s, p.sock, p.addr)
 		s.conns[key] = c
 	}

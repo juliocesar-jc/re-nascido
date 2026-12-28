@@ -10,6 +10,7 @@ import (
 	"os"
 	"regexp"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"reverse-offline/internal/msgpack"
@@ -92,6 +93,7 @@ func adapt(body []byte, bot, game uint32, ack byte, seq uint32, relShift int) []
 
 // Replay is the per-connection replay state.
 type Replay struct {
+	dead        atomic.Bool // replaced by a newer game stream or the bot left
 	Game        uint32
 	bot         uint32
 	packets     []capPkt
@@ -267,7 +269,7 @@ func (r *Replay) OnGameData(body []byte) bool {
 			}
 		}
 		for _, g := range gates {
-			if bytes.Contains(p, g.pat) {
+			if bytes.Contains(p, g.pat) && len(r.gatesPassed) < 4096 {
 				k := 1
 				for n := range r.gatesPassed {
 					if strings.HasPrefix(n, g.name+"#") {
@@ -281,7 +283,7 @@ func (r *Replay) OnGameData(body []byte) bool {
 		}
 		for _, mm := range op3Rx.findAll(p) {
 			oid, ep := string(mm[1]), mm[2]
-			if !r.capOp4[oid] && !r.op4Sent[oid] {
+			if len(r.op4Sent) < 4096 && len(r.inject) < 4096 && !r.capOp4[oid] && !r.op4Sent[oid] {
 				r.op4Sent[oid] = true
 				r.inject = append(r.inject, msgpack.Marshal([]any{msgpack.U32(binary.BigEndian.Uint32([]byte(oid))), 4, 0,
 					msgpack.U32(binary.BigEndian.Uint32(ep))}))
@@ -294,6 +296,13 @@ func (r *Replay) OnGameData(body []byte) bool {
 		return true
 	}
 	return false
+}
+
+// Stop ends the pump at its next turn.
+func (r *Replay) Stop() {
+	if r != nil {
+		r.dead.Store(true)
+	}
 }
 
 // Schedule starts the self-rescheduling pump.
@@ -319,6 +328,9 @@ func (r *Replay) hold(now float64) []byte {
 }
 
 func (r *Replay) pump() []byte {
+	if r.dead.Load() {
+		return nil
+	}
 	now := nowf()
 	if now-r.tStart > 900 {
 		return nil

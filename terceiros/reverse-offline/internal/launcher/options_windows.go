@@ -46,12 +46,15 @@ type row struct {
 	act    func()
 	off    bool
 	wait   bool // a kNote that is waiting for something
+	sub    bool // belongs to the row above
 }
 
 var chars = []string{"Random", "Leon", "Claire", "Hunk", "Jill", "Ada", "Chris", "Umber Eyes", "Canine", "Lobo", "Night Howl", "Tundra"}
 var minutes = []int{0, 1, 2, 3, 4, 7, 10, 15, 20, 30}
 var stages = []string{"map_random", "map_rpd", "map_baker", "map_village", "map_tutorial", "map_training"}
 var stagePics = []string{art.Heroes, art.Precinct, art.Baker, art.Village, art.Street, art.Hall}
+var overlayPads = []string{"view_menu", "sticks", "off"}
+
 var overlayKeys = []string{"F5", "F6", "F7", "F8", "F9", "F10", "F11", "off"}
 
 func (u *ui) onOff(id, label, desc string, v *bool) row {
@@ -92,25 +95,31 @@ func (u *ui) countRow() row {
 		set: func(i int) { s.Bots = i + 1; u.changed() }}
 }
 
-func (u *ui) levelRow() row {
+// levelRows is the difficulty and, while it is the player's own, the settings it is made of, right under it.
+func (u *ui) levelRows() []row {
 	b := &u.set.Bot
-	names := []string{u.tr("diff_easy"), u.tr("diff_med"), u.tr("diff_hard")}
-	at := slices.IndexFunc(levels, func(l level) bool {
-		a := b.level()
-		near := func(x, y float64) bool { return math.Abs(x-y) < .001 }
-		return near(l.Miss, a.Miss) && near(l.Spread, a.Spread) && near(l.Fire, a.Fire) && near(l.Burst, a.Burst) && near(l.Pause, a.Pause) &&
-			near(l.React, a.React) && near(l.Roll, a.Roll)
-	})
-	if at < 0 {
-		names, at = append(names, u.tr("diff_custom")), 3
+	const own = 3
+	at := slices.IndexFunc(levels, b.level().near)
+	if at < 0 || u.set.OwnLevel {
+		at = own
 	}
-	return row{kind: kChoice, id: "level", label: u.tr("h_diff"), desc: u.tr("ds_level"), pic: []string{art.Squad, art.Fight, art.Tyrant, art.Dinner}[at], values: names, at: at,
-		set: func(i int) {
-			if i < len(levels) {
-				b.setLevel(levels[i])
-				u.changed()
+	r := []row{{kind: kChoice, id: "level", label: u.tr("h_diff"), desc: u.tr("ds_level"), pic: []string{art.Squad, art.Fight, art.Tyrant, art.Dinner}[at],
+		values: []string{u.tr("diff_easy"), u.tr("diff_med"), u.tr("diff_hard"), u.tr("diff_custom")}, at: at, set: func(i int) {
+			if at == own { // to find it as it was when coming back
+				l := b.level()
+				u.ownLevel = &l
 			}
-		}}
+			if u.set.OwnLevel = i == own; !u.set.OwnLevel {
+				b.setLevel(levels[i])
+			} else if u.ownLevel != nil {
+				b.setLevel(*u.ownLevel)
+			}
+			u.changed()
+		}}}
+	if at == own {
+		r = append(r, u.fineRows()...)
+	}
+	return r
 }
 
 // botRows is who the bots are and how they act.
@@ -127,10 +136,11 @@ func (u *ui) botRows() []row {
 		note = u.tr("chars_unknown", strings.Join(unknown, ", "))
 	}
 	who := append([]string{u.tr("char_random")}, chars[1:]...)
-	r := []row{{label: u.tr("h_behavior")}, u.levelRow(), u.onOff("shoot", "chk_shoot", "ds_shoot", &b.Shoot), u.onOff("move", "chk_move_shoot", "ds_move", &b.MoveShoot),
+	r := append([]row{{label: u.tr("h_behavior")}}, u.levelRows()...)
+	r = append(r, u.onOff("shoot", "chk_shoot", "ds_shoot", &b.Shoot), u.onOff("move", "chk_move_shoot", "ds_move", &b.MoveShoot),
 		u.onOff("ammo", "chk_inf_ammo", "ds_ammo", &b.InfiniteAmmo), u.onOff("creature", "chk_creature", "ds_creature", &b.Creature),
-		{label: u.tr("h_who_plays")}}
-	for i := 0; i < max(1, s.Bots) && i < len(s.BotNames) && i < len(s.BotChars); i++ {
+		row{label: u.tr("h_who_plays")})
+	for i := 0; i < len(s.BotNames) && i < len(s.BotChars); i++ {
 		r = append(r, row{kind: kText, id: fmt.Sprint("bn", i), label: fmt.Sprintf("Bot %d", i+1), desc: u.tr("ds_botname"), text: s.BotNames[i], limit: 16,
 			commit: func(t string) bool { s.BotNames[i] = strings.TrimSpace(t); u.changed(); return true }},
 			row{kind: kChoice, id: fmt.Sprint("bc", i), label: u.tr("lbl_char"), desc: u.tr("ds_char"), extra: note, values: who,
@@ -165,7 +175,6 @@ func (u *ui) advancedRows() []row {
 		tus = append(tus, n)
 	}
 	r := []row{{label: u.tr("h_match")},
-		{kind: kButton, id: "fine", label: u.tr("sum_fine"), desc: u.tr("ds_open_fine"), pic: art.Fight, act: func() { u.enter("fine", "") }},
 		{kind: kChoice, id: "mode", label: u.tr("lbl_host_mode"), desc: u.tr(about), values: []string{u.tr("host_you"), u.tr("host_recorded")}, at: mode,
 			set: func(i int) { s.Mode = []string{"host", "joiner"}[i]; u.changed() }},
 		{kind: kChoice, id: "tu", label: u.tr("lbl_content"), desc: u.tr("hint_content"), values: tus, at: max(0, slices.Index(types, s.TU)),
@@ -190,8 +199,8 @@ func (u *ui) advancedRows() []row {
 	return r
 }
 
-func (u *ui) fineRows() []row {
-	b, r := &u.set.Bot, []row{{label: u.tr("sum_fine")}}
+func (u *ui) fineRows() (r []row) {
+	b := &u.set.Bot
 	pct := func(v float64) string { return fmt.Sprintf("%.0f%%", v*100) }
 	unit := func(digits int, s string) func(float64) string {
 		return func(v float64) string { return u.number(v, digits) + s }
@@ -216,12 +225,17 @@ func (u *ui) fineRows() []row {
 		{"fino_near", b.Near, 2, 25, 1, unit(0, " m"), set(&b.Near)},
 		{"fino_far", b.Far, 4, 35, 1, unit(0, " m"), set(&b.Far)},
 		{"fino_roll", b.Roll, 0, 1, .05, pct, set(&b.Roll)},
+		{"fino_track", b.AimTrack, 1, 40, 1, unit(0, ""), set(&b.AimTrack)},
+		{"fino_lead", b.Lead, 0, .5, .05, unit(2, " s"), set(&b.Lead)},
+		{"fino_memory", b.Memory, 0, 8, .5, unit(1, " s"), set(&b.Memory)},
+		{"fino_skill", b.SkillChance, 0, 1, .05, pct, set(&b.SkillChance)},
 	} {
 		steps := int(math.Round((f.hi - f.lo) / f.step))
 		at := max(0, min(steps, int(math.Round((f.v-f.lo)/f.step))))
 		values := make([]string, steps+1)
 		values[at] = f.show(f.v)
-		r = append(r, row{kind: kSlider, id: f.id, label: u.tr(f.id), desc: u.tr("ds_fine"), values: values, at: at, set: func(i int) {
+		r = append(r, row{kind: kSlider, sub: true, id: f.id, label: u.tr(f.id), desc: u.tr("ds_fine"), pic: art.Dinner, values: values, at: at, set: func(i int) {
+			u.set.OwnLevel = true
 			f.set(math.Round((f.lo+float64(i)*f.step)*100) / 100)
 			u.changed()
 		}})
@@ -263,7 +277,8 @@ func (u *ui) gameRows() []row {
 		maxLabel, maxText = "btn_max_off", "max_on"
 	}
 	r = append(r, row{label: u.tr("h_max_account")},
-		row{kind: kButton, id: "max", label: u.tr(maxLabel), desc: u.tr(maxText), extra: u.tr("hint_achievements"), pic: art.Fire, off: su.Game == "", act: func() { u.maxAccount(!u.st.Maxed) }})
+		row{kind: kButton, id: "max", label: u.tr(maxLabel), desc: u.tr(maxText), extra: u.tr("hint_achievements"), pic: art.Fire, off: su.Game == "", act: func() { u.maxAccount(!u.st.Maxed) }},
+		row{kind: kButton, id: "won", label: u.tr("h_achievements"), desc: u.tr("ds_achievements"), extra: u.tr("hint_achievements"), pic: art.Hall, off: su.Game == "", act: u.openWon})
 	return r
 }
 
@@ -285,6 +300,9 @@ func (u *ui) overlayRows() []row {
 	return []row{{label: u.tr("h_overlay")},
 		{kind: kChoice, id: "okey", label: u.tr("lbl_hotkey"), desc: u.tr("hint_overlay"), extra: strings.TrimSpace(u.tr("hint_hotkey") + "\n\n" + u.backend(u.st.OverlayProblem)),
 			pic: art.Heroes, values: names, at: max(0, slices.Index(overlayKeys, s.OverlayKey)), set: func(i int) { s.OverlayKey = overlayKeys[i]; u.changed() }},
+		{kind: kChoice, id: "opad", label: u.tr("lbl_pad"), desc: u.tr("ds_pad"), extra: u.tr("hint_hotkey"), pic: art.Heroes,
+			values: []string{"View + Menu" + u.tr("key_default"), "L3 + R3", u.tr("key_off")}, at: max(0, slices.Index(overlayPads, s.OverlayPad)),
+			set: func(i int) { s.OverlayPad = overlayPads[i]; u.changed() }},
 		quiet,
 		{kind: kButton, id: "preview", label: u.tr("btn_preview"), desc: u.tr("ds_preview"), act: func() { u.do("overlay", nil, "", nil) }}}
 }
@@ -299,7 +317,8 @@ func (u *ui) systemRows() []row {
 	return append(r, row{label: u.tr("h_program")},
 		row{kind: kButton, id: "update", label: u.tr("btn_check_update"), desc: u.tr("ds_check_update"), text: u.st.Version, act: u.checkUpdate},
 		row{kind: kButton, id: "advanced", label: u.tr("h_advanced"), desc: u.tr("ds_advanced"), act: func() { u.firewall(); u.enter("advanced", "") }},
-		row{kind: kButton, id: "about", label: u.tr("h_about"), desc: u.tr("footer"), pic: art.Heroes, act: func() { u.read("RE:NASCIDO", []readLine{{text: u.tr("footer")}}) }},
+		row{kind: kButton, id: "bug", label: u.tr("btn_report_bug"), desc: u.tr("ds_report_bug"), pic: art.Hall, act: func() { openSite(issuesSite) }},
+		row{kind: kButton, id: "about", label: u.tr("h_about"), desc: u.tr("ds_about"), pic: art.Heroes, act: u.about},
 		row{kind: kButton, id: "remove", label: u.tr("btn_remove"), desc: u.tr("ds_remove"), act: func() { u.ask(u.tr("confirm_remove"), u.remove) }})
 }
 
@@ -512,11 +531,14 @@ func (u *ui) drawHead(title string) float64 {
 
 func (u *ui) drawOptions() {
 	c := u.c
-	title := pageTitles[u.page]
-	if title == "" {
-		title = "tab_set"
+	title := u.tr("tab_set")
+	if t := pageTitles[u.page]; t != "" {
+		title = u.tr(t)
 	}
-	lx := u.drawHead(u.tr(title))
+	if u.page == "friend" {
+		title = u.friend.shown()
+	}
+	lx := u.drawHead(title)
 
 	// how the server is, small, in the empty corner
 	st, _, k, beat := u.state()
@@ -664,7 +686,11 @@ func (u *ui) drawTabs(lx float64) {
 // drawRow draws a line of the list, with its top left corner at x, y.
 func (u *ui) drawRow(r row, i int, on bool, x, y, w float64) {
 	c := u.c
-	const indent = 20.0
+	indent := 20.0
+	if r.sub {
+		indent = 44
+		c.line(x+27, y, x+27, y+rowHeight, grey(.27), 1.3)
+	}
 	if r.kind == kSection {
 		c.draw(u.section, box(x, y, 271.4, sectionHeight), 1, nil)
 		c.line(x, y+sectionHeight, x+w, y+sectionHeight, grey(.14), 1)
@@ -705,7 +731,7 @@ func (u *ui) drawRow(r row, i int, on bool, x, y, w float64) {
 		}
 	}})
 	f := u.font("sans", 16.3, true)
-	label := func(room float64) { c.text(f, c.fit(f, r.label, room), x+indent, mid, k, left) }
+	label := func(room float64) { c.text(f, c.fit(f, r.label, room-indent+20), x+indent, mid, k, left) }
 	arrow := func(ax, d float64, step int) {
 		ak := grey(.64)
 		if live := r.kind == kChoice || step < 0 && r.at > 0 || step > 0 && r.at < len(r.values)-1; !live {

@@ -7,6 +7,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"strings"
 	"unicode/utf16"
@@ -29,11 +30,16 @@ type Pak struct {
 }
 
 // Open opens the archive.
-func Open(path string) (*Pak, error) {
+func Open(path string) (p *Pak, err error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
 	}
+	defer func() {
+		if err != nil {
+			f.Close()
+		}
+	}()
 	var hdr [16]byte
 	if _, err := io.ReadFull(f, hdr[:]); err != nil {
 		return nil, err
@@ -41,41 +47,83 @@ func Open(path string) (*Pak, error) {
 	if string(hdr[:4]) != "KPKA" || hdr[4] != 4 || binary.LittleEndian.Uint16(hdr[6:]) != 0 {
 		return nil, fmt.Errorf("not a plain KPKA v4 archive")
 	}
-	n := int(binary.LittleEndian.Uint32(hdr[8:]))
+	info, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	n64 := uint64(binary.LittleEndian.Uint32(hdr[8:]))
+	if info.Size() < 16 || n64 > maxEntries || n64*48 > uint64(info.Size()-16) {
+		return nil, fmt.Errorf("invalid entry count %d for %d bytes", n64, info.Size())
+	}
+	n := int(n64)
 	raw := make([]byte, n*48)
 	if _, err := io.ReadFull(f, raw); err != nil {
 		return nil, err
 	}
-	p := &Pak{f: f}
+	p = &Pak{f: f}
 	for i := 0; i < n; i++ {
 		b := raw[i*48:]
 		p.Entries = append(p.Entries, Entry{binary.LittleEndian.Uint32(b), binary.LittleEndian.Uint32(b[4:]),
 			binary.LittleEndian.Uint64(b[8:]), binary.LittleEndian.Uint64(b[16:]), binary.LittleEndian.Uint64(b[24:]),
 			binary.LittleEndian.Uint64(b[32:]), binary.LittleEndian.Uint64(b[40:])})
 	}
-	p.zd, _ = zstd.NewReader(nil, zstd.WithDecoderConcurrency(1))
+	if p.zd, err = zstd.NewReader(nil, zstd.WithDecoderConcurrency(1)); err != nil {
+		return nil, err
+	}
 	return p, nil
 }
 
+const (
+	maxEntries = 2_000_000
+	maxRead    = 512 << 20
+)
+
 // Close closes the archive.
-func (p *Pak) Close() { p.f.Close(); p.zd.Close() }
+func (p *Pak) Close() {
+	if p.f != nil {
+		p.f.Close()
+	}
+	if p.zd != nil {
+		p.zd.Close()
+	}
+}
 
 // Read returns an entry's contents (the first limit bytes if limit > 0).
 func (p *Pak) Read(e Entry, limit int) ([]byte, error) {
-	data := make([]byte, e.CSize)
+	if limit < 0 {
+		limit = 0
+	}
+	info, err := p.f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	size := uint64(info.Size())
+	if e.Offset > size || e.CSize > size-e.Offset || e.CSize > maxRead || e.Size > maxRead || e.Offset > math.MaxInt64 || e.CSize > math.MaxInt {
+		return nil, fmt.Errorf("entry out of range")
+	}
+	data := make([]byte, int(e.CSize))
 	if _, err := p.f.ReadAt(data, int64(e.Offset)); err != nil {
 		return nil, err
 	}
 	var r io.Reader
 	switch e.Attr & 0xf {
 	case 0:
-		if limit > 0 && limit < len(data) {
-			return data[:limit], nil
+		n := uint64(len(data))
+		if limit > 0 && uint64(limit) < n {
+			n = uint64(limit)
 		}
-		return data, nil
+		if e.Size < n {
+			n = e.Size
+		}
+		return data[:n], nil
 	case 1:
-		r = flate.NewReader(bytes.NewReader(data))
+		fl := flate.NewReader(bytes.NewReader(data))
+		defer fl.Close()
+		r = fl
 	case 2:
+		if p.zd == nil {
+			return nil, fmt.Errorf("zstd unavailable")
+		}
 		if err := p.zd.Reset(bytes.NewReader(data)); err != nil {
 			return nil, err
 		}
@@ -83,15 +131,31 @@ func (p *Pak) Read(e Entry, limit int) ([]byte, error) {
 	default:
 		return nil, fmt.Errorf("compression %d", e.Attr&0xf)
 	}
-	if limit > 0 {
-		out := make([]byte, limit)
-		n, err := io.ReadFull(r, out)
-		if err != nil && n == 0 {
-			return nil, err
-		}
-		return out[:n], nil
+	want := e.Size
+	if limit > 0 && uint64(limit) < want {
+		want = uint64(limit)
 	}
-	return io.ReadAll(r)
+	if want == 0 {
+		return []byte{}, nil
+	}
+	out := make([]byte, int(want))
+	n, err := io.ReadFull(r, out)
+	if err != nil && err != io.EOF && err != io.ErrUnexpectedEOF {
+		return nil, err
+	}
+	if n == 0 {
+		if err == io.EOF {
+			return []byte{}, nil
+		}
+		return nil, err
+	}
+	if limit == 0 && n == len(out) {
+		var extra [1]byte
+		if m, _ := r.Read(extra[:]); m > 0 {
+			return nil, fmt.Errorf("entry larger than declared size")
+		}
+	}
+	return out[:n], nil
 }
 
 // Find looks a file up by its name inside the archive.

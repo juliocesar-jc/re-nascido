@@ -2,6 +2,7 @@ package lobby
 
 import (
 	"fmt"
+	"maps"
 	"math"
 	mrand "math/rand/v2"
 	"strings"
@@ -231,21 +232,46 @@ func (l *Lobby) joinSession(r *request) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
+	if custom, _ := player["customData1"].(string); custom != "" {
+		nonce, _ := ReadNonce(custom)
+		for who, p := range s.Players {
+			if who == account {
+				continue
+			}
+			other, _ := p["customData1"].(string)
+			if n, err := ReadNonce(other); err == nil && n == nonce {
+				return nil, apiErr(409, "That join data is already in use by another player.")
+			}
+		}
+	}
+	spare := ""
 	if !s.reservedHas(account) {
-		if len(s.Players) >= s.Capacity {
+		full := len(s.Players) >= s.Capacity
+		if full && (!s.private() || s.spareBot() == "") {
 			return nil, apiErr(409, "That match is closed or full.")
 		}
 		if !s.private() || r.keyword != s.Keyword {
 			return nil, apiErr(403, "You weren't invited to this match.")
 		}
+		if full {
+			if s.JoinDisabled {
+				return nil, apiErr(409, "That match is closed or full.")
+			}
+			spare = s.spareBot()
+		}
 	}
 	if p := s.Players[account]; p != nil {
 		return joinReply(s, p), nil // already in
 	}
-	if s.JoinDisabled || len(s.Players) >= s.Capacity {
+	if spare == "" && (s.JoinDisabled || len(s.Players) >= s.Capacity) {
 		return nil, apiErr(409, "That match is closed or full.")
 	}
+	// The bot gives its seat to the person in one signaling update: a two-player room must not pass through
+	// a one-player line-up, which would tear the connection down, and existing peers get one clean line-up change.
 	signalingRunning := s.Allocated
+	if spare != "" {
+		l.dropSeat(s, spare, "")
+	}
 	if !s.reservedHas(account) {
 		s.Reserved = append(s.Reserved, account)
 	}
@@ -282,6 +308,12 @@ func (l *Lobby) updateMember(r *request) (map[string]any, error) {
 		reason := r.query["reason"]
 		if r.host && s.private() && target != s.Representative && reason == "" {
 			reason = "kicked"
+			if IsBot(target) {
+				if s.refused == nil {
+					s.refused = map[string]bool{}
+				}
+				s.refused[target] = true
+			}
 		}
 		l.leaveSession(s, target, reason)
 		return empty()
@@ -290,33 +322,40 @@ func (l *Lobby) updateMember(r *request) (map[string]any, error) {
 	if p == nil {
 		return nil, apiErr(409, "That player hasn't finished joining yet.")
 	}
-	vals := map[string]any{}
+	vals := map[string]string{}
 	for _, k := range []string{"customData1", "customData2"} {
-		if v, ok := r.body[k]; ok {
+		if raw, ok := r.body[k]; ok {
+			v, isStr := raw.(string)
+			if !isStr {
+				return nil, apiErr(400, k+" must be text.")
+			}
 			vals[k] = v
 		}
 	}
 	if unchanged(p, vals) {
 		return empty()
 	}
-	if v, ok := vals["customData1"]; ok && v != p["customData1"] {
-		return nil, apiErr(409, "Join data can't change after joining. Leave the match and rejoin to change it.")
+	if v, ok := vals["customData1"]; ok {
+		if cur, _ := p["customData1"].(string); v != cur {
+			return nil, apiErr(409, "Join data can't change after joining. Leave the match and rejoin to change it.")
+		}
 	}
+	// replace the record instead of changing the old map: lists already returned or kept for replay may be read
+	// by another goroutine now
+	np := maps.Clone(p)
 	for k, v := range vals {
-		p[k] = v
+		np[k] = v
 	}
+	s.Players[target] = np
 	l.bumpSequence(s)
 	return empty()
 }
 
 // unchanged reports that every value in vals already holds in p (a missing field counts as "").
-func unchanged(p, vals map[string]any) bool {
+func unchanged(p map[string]any, vals map[string]string) bool {
 	for k, v := range vals {
-		cur, ok := p[k]
-		if !ok {
-			cur = ""
-		}
-		if cur != v {
+		cur, ok := p[k].(string)
+		if !ok || cur != v {
 			return false
 		}
 	}

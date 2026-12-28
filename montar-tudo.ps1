@@ -1,6 +1,13 @@
 ﻿# Testa e compila o RE:NASCIDO e deixa o arquivo pronto para mandar em "prontos". Nada é baixado.
-# Uso: powershell -ExecutionPolicy Bypass -File montar-tudo.ps1
+# Uso: powershell -ExecutionPolicy Bypass -File montar-tudo.ps1 [-Tag v1.0.0]
+param([string]$Tag = "")
 $ErrorActionPreference = 'Stop'
+if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME) { $Tag = $env:GITHUB_REF_NAME }
+$ld = '-H windowsgui'
+if ($Tag) {
+  if ($Tag -notmatch '^v\d+\.\d+\.\d+(-rc\d+)?$') { throw "Tag de versão inválida: $Tag" }
+  $ld += " -X reverse-offline/internal/update.Version=$($Tag.Substring(1))"
+}
 $raiz = $PSScriptRoot; $srv = "$raiz\terceiros\reverse-offline"; $saida = "$raiz\prontos"
 $go = "$raiz\ferramentas\go-1.27.5\go\bin\go.exe"
 if (Test-Path $go) { $env:GOROOT = "$raiz\ferramentas\go-1.27.5\go" }
@@ -13,6 +20,6 @@ try {
   Passo 'Conferindo o código do servidor' { & $go vet ./... }
   Passo 'Testando o servidor' { & $go test -count=1 ./internal/... }
   New-Item -ItemType Directory -Force $saida | Out-Null
-  Passo 'Compilando o RE-NASCIDO.exe' { & $go build -trimpath -ldflags '-H windowsgui' -o "$saida\RE-NASCIDO.exe" ./cmd/reverse-offline }
+  Passo 'Compilando o RE-NASCIDO.exe' { & $go build -trimpath -ldflags $ld -o "$saida\RE-NASCIDO.exe" ./cmd/reverse-offline }
 } finally { Pop-Location }
 Get-FileHash "$saida\RE-NASCIDO.exe" | ForEach-Object { $_.Hash.ToLower() + '  RE-NASCIDO.exe' }

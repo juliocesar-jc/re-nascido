@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"reverse-offline/internal/logx"
@@ -21,19 +22,21 @@ type Conn struct {
 	mu      sync.Mutex
 	seq     int
 	history map[int]map[string]any
-	alive   bool
-	Goodbye bool // the game closed the channel itself, instead of vanishing
+	alive   atomic.Bool
+	Goodbye atomic.Bool // the game closed the channel itself, instead of vanishing
 }
 
 // NewConn wraps a WebSocket text sender.
 func NewConn(account string, send func(string) error) *Conn {
-	return &Conn{Account: account, send: send, history: map[int]map[string]any{}, alive: true}
+	c := &Conn{Account: account, send: send, history: map[int]map[string]any{}}
+	c.alive.Store(true)
+	return c
 }
 
 func (c *Conn) sendObj(obj any) {
 	b, _ := json.Marshal(obj)
 	if err := c.send(string(b)); err != nil {
-		c.alive = false
+		c.alive.Store(false)
 		logx.Log("hub", "failed to send to %s, marking connection dead: %v", c.Account, err)
 	}
 }
@@ -148,7 +151,7 @@ func (l *Lobby) online(account string) bool {
 		return l.Bots > 0
 	}
 	for c := range l.conns[account] {
-		if c.alive {
+		if c.alive.Load() {
 			return true
 		}
 	}
@@ -160,6 +163,9 @@ func (l *Lobby) HubAssign(c *Conn) {
 	l.mu.Lock()
 	if l.conns[c.Account] == nil {
 		l.conns[c.Account] = map[*Conn]bool{}
+	}
+	if len(l.conns[c.Account]) == 0 {
+		l.came[c.Account] = now()
 	}
 	l.conns[c.Account][c] = true
 	l.heard[c.Account] = time.Now()
@@ -176,9 +182,9 @@ func (l *Lobby) HubDisconnect(c *Conn) {
 	if len(l.conns[c.Account]) == 0 {
 		delete(l.conns, c.Account)
 	}
-	c.alive = false
+	c.alive.Store(false)
 	if !l.online(c.Account) {
-		if !c.Goodbye && l.inSession(c.Account) {
+		if !c.Goodbye.Load() && l.inSession(c.Account) {
 			l.dropped[c.Account] = true
 		}
 		l.disconnected(c.Account)
@@ -198,7 +204,9 @@ func (l *Lobby) publish(accounts []string, dataType string, body any) {
 		seen[a] = true
 		list = append(list, a)
 		for c := range l.conns[a] {
-			c.publish(dataType, body)
+			if c.alive.Load() {
+				c.publish(dataType, body)
+			}
 		}
 	}
 	sort.Strings(list)
