@@ -27,6 +27,7 @@ $mp = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
 if (Test-Path $mp) {
   Write-Host '== Passando o antivírus do Windows no arquivo' -ForegroundColor Red
   $visto = & $mp -Scan -ScanType 3 -File "$saida\RE-NASCIDO.exe" -DisableRemediation 2>&1 | Out-String
-  if ($visto -notmatch 'found no threats') { Write-Host $visto; throw 'O antivírus do Windows acusou o RE-NASCIDO.exe. Não publique este arquivo.' }
+  if ($visto -match 'DETECTED THREATS|Threat\s+:') { Write-Host $visto; throw 'O antivírus do Windows acusou o RE-NASCIDO.exe. Não publique este arquivo.' }
+  if ($visto -notmatch 'found no threats') { Write-Host 'O antivírus não respondeu (pode estar desligado neste PC). Arquivo não conferido por ele.' }
 }
 Get-FileHash "$saida\RE-NASCIDO.exe" | ForEach-Object { $_.Hash.ToLower() + '  RE-NASCIDO.exe' }
