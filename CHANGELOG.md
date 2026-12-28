@@ -10,6 +10,7 @@
 - **Partida com amigos e bots que travava em 96%:** o jogo de quem entrava nunca terminava de carregar quando havia bots na partida, e um minuto depois todos tinham que fechar o jogo. Os bots agora respondem ao jogo do amigo o que ele espera de cada participante, e a partida carrega e segue até o fim com amigos e bots juntos.
 - **Bots parados a partida inteira:** se o servidor encontrava o jogo no instante em que ele abria, ficava sem saber onde ler as posições e os bots não saíam do lugar até o jogo ser fechado. Agora ele tenta de novo até conseguir.
 - **Partida com Senha que não iniciava:** com bots na sala, a opção de iniciar sumia para quem a criou, porque o jogo espera o "pronto" de todos. Agora a Partida com Senha é só entre pessoas: nenhum bot entra nela, qualquer que seja a opção escolhida, e quem criou a sala inicia quando os amigos estiverem prontos.
+- **Sala com senha que fechava em 2 minutos:** quem criava a sala e esperava um amigo era tirado dela depois de 2 minutos, com o aviso "Você foi removido(a) da partida pelo anfitrião devido a um longo período de inatividade". Agora a sala espera 15 minutos.
 - **Ctrl+V na senha da sala** colocava um "V" na frente da senha.
 - **Painel dentro do jogo** piscava enquanto estava aberto. Agora ele é sólido o tempo todo.
 - **Instalador com o jogo fora da Steam:** ao escolher Externo, aparece logo abaixo o botão para mostrar a pasta do jogo, e Instalar só libera depois que a pasta é escolhida.
