@@ -185,7 +185,7 @@ different learned characters; the panel can pin one per bot (`bot_characters` in
 | `shoot` | true | bots shoot |
 | `move_shoot` | true | shoot while walking a path (off: stand still to shoot) |
 | `aim_speed` | 1.8 | walk speed with the gun up, m/s |
-| `hold_walk_bits` | 320 (0x0140) | `petientBits` sent while walking with the gun up (protocol.md); 272 (0x0110) is the standing-aim value |
+| `hold_walk_bits` | 320 (0x0140) | `petientBits` sent while walking with the gun up, firing or not (protocol.md); 272 (0x0110) is the standing-aim value |
 | `creature` | true | control the creature body after death |
 | `creature_attack_bits` | 4 | creature normal attack input (4 = normal attack, 0 = never attack) |
 | `creature_skill_bits` | 16 (0x0010) | creature special skill input bit |

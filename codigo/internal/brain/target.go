@@ -50,6 +50,7 @@ const (
 	interruptRange       = 4.2 // m: someone this close interrupts the choice lock
 	stickLost            = 6.0 // s out of sight before a creature gives up on its victim
 	humanBonus           = 5.0 // m closer a person counts than a bot: between two alike, the person is hunted
+	passByRange          = 9.0 // a visible enemy this near is never left to the others
 	maxOnTarget          = 2   // bots on one target; a third looks elsewhere unless that target is in its face
 	crowdedCost          = 60.0
 
@@ -118,6 +119,12 @@ func (b *Brain) Choose(now float64, me nav.Vec, bodies []Body) (Body, bool) {
 	crowded := func(x Body) bool {
 		d := dist2(me[0], me[2], x.X, x.Z)
 		if d <= interruptRange {
+			return false
+		}
+		// Nor somebody it can see a few steps away: a bot that walked past a player standing in front of it,
+		// to go after a third one, looked blind.
+		if d <= passByRange && math.Abs(x.Y-me[1]) <= otherFloorDY &&
+			(b.Map == nil || b.Map.LOS(nav.Vec{me[0], me[1] + eyeHeight, me[2]}, nav.Vec{x.X, x.Y + eyeHeight, x.Z})) {
 			return false
 		}
 		n := 0
