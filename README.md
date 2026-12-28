@@ -402,6 +402,20 @@ O jogo aceita outro servidor por uma opção de inicialização dele mesmo, `/Re
 
 Para ir mais fundo, veja [arquitetura](codigo/docs/architecture.md), [protocolo](codigo/docs/protocol.md), [bots](codigo/docs/bots.md) e [navegação](codigo/docs/navigation.md), em inglês.
 
+## Política de assinatura de código (Code signing policy)
+
+O pedido de assinatura digital gratuita para projetos de código aberto está em andamento. **Enquanto ele não for aprovado, o `RE-NASCIDO.exe` não é assinado**, e o Windows mostra o aviso descrito em [Algo não funciona?](#algo-não-funciona). Depois de aprovado, vale o que está abaixo.
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+- **De onde vem o arquivo assinado:** só do código deste repositório, montado pelo GitHub com [`assinar.yml`](.github/workflows/assinar.yml), que roda o mesmo `montar-tudo.ps1` descrito em [Montar](#montar). Nenhum arquivo montado em outro lugar é assinado.
+- **Aprovação:** cada versão é aprovada à mão antes de ser assinada.
+- **Quem faz o quê (team roles):**
+  - Autores e revisores (committers and reviewers): [juliocesar-jc](https://github.com/juliocesar-jc), dono do repositório. Toda mudança de outra pessoa entra por pull request e é revisada por ele.
+  - Aprovadores (approvers): [juliocesar-jc](https://github.com/juliocesar-jc).
+- **Privacidade (privacy policy):** este programa não envia nenhuma informação a outros sistemas em rede, a não ser quando pedido por quem o instala ou usa (*this program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it*). Em detalhe: ele consulta a página do projeto no GitHub para saber se há versão nova, sem mandar nada sobre você, e conversa com os PCs dos amigos que você mesmo aceitou, na sua rede ou VPN, para a partida acontecer. Não há coleta de dados nem telemetria.
+- **O que ele muda no PC e como remover:** está em [Segurança](#segurança). O launcher remove tudo em Opções > Sistema.
+
 ## Montar
 
 1. Windows 10 ou 11 de 64 bits.
@@ -413,6 +427,8 @@ powershell -ExecutionPolicy Bypass -File .\montar-tudo.ps1
 ```
 
 Ele testa, compila e deixa o `RE-NASCIDO.exe` em `prontos`. Não baixa nada e não mexe na Steam nem no jogo. O GitHub roda o mesmo script a cada envio.
+
+Para montar uma versão com número, acrescente `-Tag v1.0.0-rc6`: o número também é gravado nas informações do arquivo, e para isso é preciso ter o Node instalado.
 
 Para refazer a logo e os textos dentro do jogo também são necessários Node 22.15 ou mais novo, ffmpeg e o jogo instalado pela Steam.
 
