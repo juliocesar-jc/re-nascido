@@ -1166,6 +1166,7 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 						st.bowAtkRange, st.bowAtkTarget = choice.rangeM, foe.Slot
 						st.bowAtkRoot = choice.root
 						st.bowAtkCount++
+						st.brain.Struck(t)
 						if choice.kind == "normal" {
 							if st.bowAtkCount%12 == 1 {
 								h.log("hostbot", "bot %d creature attack #%d (bits %#x, %.1f m)", c.BotNumber, st.bowAtkCount, choice.bits, dist)

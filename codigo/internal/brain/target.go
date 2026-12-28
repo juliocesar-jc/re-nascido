@@ -53,8 +53,12 @@ const (
 	passByRange          = 9.0 // a visible enemy this near is never left to the others
 	maxOnTarget          = 2   // bots on one target; a third looks elsewhere unless that target is in its face
 	crowdedCost          = 60.0
-	flankFresh           = 1.5 // s somebody's aim on the bot counts as happening now
-	flankBonus           = 4.0 // m closer the one aiming at the bot counts, per difficulty above Medium
+	stillStep            = 0.03 // m and
+	stillTurn            = 0.02 // rad under which a body has not moved
+	deadStill            = 1.6  // s a body under attack lies still before it is taken for dead
+	deadFor              = 5.0  // s it is then left alone, unless it moves
+	flankFresh           = 1.5  // s somebody's aim on the bot counts as happening now
+	flankBonus           = 4.0  // m closer the one aiming at the bot counts, per difficulty above Medium
 
 	rageTargetRange = 35.0
 )
@@ -63,6 +67,11 @@ type sighting struct {
 	name string
 	x, z float64
 	safe float64 // until when to leave a respawned survivor alone
+	// A body that has not moved a step nor turned since still, while this bot was hitting it, is a body on the
+	// floor: the game tells the bots nothing about deaths, and they went on hitting the air over it.
+	yaw   float64
+	still float64
+	gone  float64 // until when it is taken for dead (0 = it is not)
 }
 
 // together tells whether a bot is in this match: those of earlier ones stopped at some other time.
@@ -74,6 +83,7 @@ var aims = map[*Brain]int{}
 // Choose picks who to go after among bodies (without the bot itself). me is where the bot is. false = nobody is there.
 func (b *Brain) Choose(now float64, me nav.Vec, bodies []Body) (Body, bool) {
 	b.threats = bodies
+	live := make([]Body, 0, len(bodies))
 	for _, x := range bodies {
 		s, known := b.seen[x.Slot]
 		changed := known && (s.name != x.Name || dist2(s.x, s.z, x.X, x.Z) > respawnJump)
@@ -84,9 +94,21 @@ func (b *Brain) Choose(now float64, me nav.Vec, bodies []Body) (Body, bool) {
 				s.safe = 0 // transforming into a creature must never make the bot look away
 			}
 		}
-		s.name, s.x, s.z = x.Name, x.X, x.Z
+		switch {
+		case !known || s.name != x.Name || dist2(s.x, s.z, x.X, x.Z) > stillStep || math.Abs(wrap(x.Yaw-s.yaw)) > stillTurn:
+			s.x, s.z, s.yaw, s.still, s.gone = x.X, x.Z, x.Yaw, now, 0
+		case s.gone > 0 && now > s.gone:
+			s.still, s.gone = now, 0 // long enough for a new body to have come: look at it again
+		case s.gone == 0 && x.Slot == b.target && now-s.still > deadStill && b.struckAt > s.still+0.3:
+			s.gone = now + deadFor
+		}
+		s.name = x.Name
 		b.seen[x.Slot] = s
+		if s.gone == 0 {
+			live = append(live, x)
+		}
 	}
+	bodies = live
 
 	at := -1
 	for i, x := range bodies {

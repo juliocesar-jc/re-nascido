@@ -459,19 +459,24 @@ func TestSurvivorKitesCreature(t *testing.T) {
 	b := fresh()
 	res := nav.Vec{0, 0, 0}
 	var act Action
-	aimed := false
-	for k := 1; k <= 20; k++ {
+	aimed, slid, kited := false, false, false
+	for k := 1; k <= 80; k++ {
 		now := float64(k) * 0.05
 		b.losT = now
 		act = b.Step(now, 0.05, Host{X: 7}, &res)
 		res = *act.Pos
 		aimed = aimed || act.Aim != nil
+		slid = slid || (act.Moving && act.Aim != nil)
+		kited = kited || b.State == "kite"
 	}
-	if b.State != "kite" || !act.Moving || act.Pos[0] >= -0.3 {
+	if !kited || act.Pos[0] >= -0.3 {
 		t.Fatalf("survivor did not back away from the creature: state=%q pos=%+v", b.State, act.Pos)
 	}
 	if !aimed {
-		t.Fatalf("survivor backed away with the gun down: %+v", act)
+		t.Fatalf("survivor never stopped to fire at the creature: %+v", act)
+	}
+	if slid {
+		t.Fatal("survivor moved with the gun up: the body slides")
 	}
 	// with the creature on top of it, it rolls away at least once within a few tries
 	rolled := false
@@ -533,5 +538,33 @@ func TestLeadIsOnlyTheDelay(t *testing.T) {
 	}
 	if l := b.leadTime(13, fullLead); l > 0.2 {
 		t.Fatalf("an old position makes the bot lead %.3f s", l)
+	}
+}
+
+// A body that lies still while the bot hits it is a body on the floor: the bot leaves it for somebody alive, and
+// looks at it again the moment it moves.
+func TestLeavesTheDeadAlone(t *testing.T) {
+	Reset()
+	b := New(Defaults(), nil)
+	me := nav.Vec{0, 0, 0}
+	victim, other := at(1, 3, 0, true), at(2, 0, 20, true)
+	var x Body
+	for k := 0; k <= 50; k++ {
+		now := float64(k) * 0.05
+		if k > 0 {
+			b.Struck(now)
+		}
+		other.X += 0.05 // the other one is alive and walking
+		x, _ = b.Choose(now, me, []Body{victim, other})
+	}
+	if x.Slot != 2 {
+		t.Fatalf("after 2.5 s of hitting a body that never moved it is still on slot %d", x.Slot)
+	}
+	victim.X = 3.5 // it got up
+	for k := 51; k <= 120; k++ {
+		x, _ = b.Choose(float64(k)*0.05, me, []Body{victim, other})
+	}
+	if x.Slot != 1 {
+		t.Fatalf("the body moved again, 3.5 m away, and the bot stays on slot %d", x.Slot)
 	}
 }
