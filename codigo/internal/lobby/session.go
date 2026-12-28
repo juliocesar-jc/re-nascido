@@ -326,8 +326,12 @@ func (l *Lobby) tryAllocate(s *Session) {
 		return
 	}
 	deadline := s.sigDeadline
-	if min := now() + 5; deadline < min { // a replacement can happen after the original countdown ran out
-		deadline = min
+	least := now() + 5 // a replacement can happen after the original countdown ran out
+	if s.private() {
+		least = now() + float64(s.sigTimeout) // whoever comes in later gets all the time the first one had
+	}
+	if deadline < least {
+		deadline = least
 		s.sigDeadline = deadline
 	}
 	if !l.Sig.Allocate(s.ID, s.Representative, l.members(s), time.Unix(0, int64(deadline*1e9))) {
