@@ -85,8 +85,8 @@ func (s *Session) spareBot() string {
 	return ""
 }
 
-// balance keeps every open room of this PC's player full and with a seat for each person who may still come, while
-// nobody from another PC is in it. When one comes in, or bots are turned off, every bot leaves (see mixed).
+// balance keeps every open room of this PC's player full and with a seat for each person who may still come: a bot
+// leaves whenever a person needs its place. With bots turned off, every bot leaves.
 func (l *Lobby) balance() {
 	if l.Guests == 0 {
 		return
@@ -95,7 +95,7 @@ func (l *Lobby) balance() {
 		if !s.private() || s.JoinDisabled || !s.allJoined() {
 			continue
 		}
-		if l.Bots == 0 || s.mixed() || !s.reservedHas(HostAccount) {
+		if l.Bots == 0 || !s.reservedHas(HostAccount) {
 			for s.spareBot() != "" {
 				l.leaveSession(s, s.spareBot(), "")
 			}

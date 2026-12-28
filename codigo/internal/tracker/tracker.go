@@ -180,8 +180,13 @@ func (t *Tracker) wait(d time.Duration) bool {
 
 func logf(f string, a ...any) { logx.Log("tracker", f, a...) }
 
+// baseTries is how many times, half a second apart, the game is asked where it was loaded before the usual address
+// is taken instead.
+const baseTries = 40
+
 func (t *Tracker) run() {
 	var lastTrail time.Time
+	early := 0 // times in a row the game did not say where it was loaded
 	for {
 		p, err := openGame()
 		if err != nil || p == nil {
@@ -192,8 +197,18 @@ func (t *Tracker) run() {
 		}
 		m := &mem{p: p, base: p.Base()}
 		if m.base == 0 {
+			// A game that has just been started cannot say yet where it was loaded. Guessing the usual address then
+			// would last for as long as it stays open, with no position read and every bot standing still: ask again.
+			if early++; early <= baseTries {
+				p.Close()
+				if !t.wait(500 * time.Millisecond) {
+					return
+				}
+				continue
+			}
 			m.base = imageBase
 		}
+		early = 0
 		logf("tracking game pid %d (module base %#x)", p.PID(), m.base)
 		var slots map[int]obj
 		var lastScan time.Time

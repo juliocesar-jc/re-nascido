@@ -27,9 +27,21 @@ All bots share one process. Bot state is keyed by (your peer, bot peer).
 ## Guests (internal/bots/guest.go)
 
 In a match with friends, the game of each guest also connects to every bot. The bots play in the host's game; to a
-guest they only answer the handshake, "which slot are you" included (protocol.md). Without that answer the guest's
-game leaves the match about 9 s later. What a guest sees of the bots comes from the host. This was checked with
-simulated games, not yet with two real ones.
+guest they answer the handshake, "which slot are you" included (protocol.md): without that answer the guest's game
+leaves the match about 9 s later. What a guest sees of the bots comes from the host.
+
+A guest's game also asks every member of the match, bots included, for each network object before it takes its own
+body. The host passes those requests on to the bots, and each bot answers every one of them through the host
+(`answerPeerRequests`; "Requests among members" in protocol.md). Without the answers the guest stops at 96% of the
+loading and the host drops it a minute later: this was the freeze of every match that had bots and a friend.
+
+Checked on 28/12/2026 with two games open on one PC, one as the host and one coming in by the VPN address, in a
+public match the lobby filled with four bots: both games loaded, the bots fought each other and the host (ten bot
+deaths in the first 80 s), and the match ran its five minutes and ended by itself. Not yet checked between two PCs,
+nor in a room with a password.
+
+When studying a match, do not log every relayed packet on the signaling goroutine: it delays the bots' input enough
+for their shots to stop counting, which looks like a bug of the match.
 
 ## Brain (internal/brain)
 
