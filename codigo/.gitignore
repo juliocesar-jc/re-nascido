@@ -1,0 +1,26 @@
+# build output (attach to GitHub Releases instead)
+/RE-Nascido
+/RE-Nascido.exe
+
+# runtime output
+logs/
+data/recordings/trail.jsonl
+
+# per-user settings, written by the control panel on first run
+config/players.json
+config/panel_settings.json
+
+# TLS keys: optional, generate your own (never commit private keys)
+config/certs/
+
+# extracted from the game: build from your own install (see docs/navigation.md)
+data/mcol/
+data/game/tdb_methods_runtime.bin
+data/game/tdb_type_hashes.json
+
+# left behind by go build when the old exe is still running
+/RE-Nascido*.exe~
+
+# local session captures (creature research)
+data/recordings/creature/
+/RE-Nascido.exe

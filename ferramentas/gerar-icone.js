@@ -1,7 +1,8 @@
-// Transforma um .ico em um .syso (objeto COFF amd64 só com .rsrc), que o "go build" embute no .exe.
-// Uso: node gerar-icone.js entrada.ico saida_windows_amd64.syso
+// Monta o .syso (objeto COFF amd64 só com .rsrc) que o "go build" embute no .exe: o ícone, as informações do
+// arquivo (nome, versão e descrição, as que o Windows mostra em Propriedades > Detalhes) e o manifesto.
+// Uso: node gerar-icone.js entrada.ico saida_windows_amd64.syso [versão, como 1.0.0.6]
 const fs = require('fs');
-const [, , entrada, saida] = process.argv;
+const [, , entrada, saida, versao = '1.0.0.0'] = process.argv;
 const ico = fs.readFileSync(entrada);
 if (ico.readUInt16LE(0) !== 0 || ico.readUInt16LE(2) !== 1) throw new Error('não é um .ico');
 const n = ico.readUInt16LE(4), imgs = [], grupo = Buffer.alloc(6 + 14 * n);
@@ -14,10 +15,49 @@ for (let i = 0; i < n; i++) {
   grupo.writeUInt16LE(i + 1, 6 + 14 * i + 12);
   console.log(`${ico[e] || 256}x${ico[e + 1] || 256}, ${tam} bytes`);
 }
-// Árvore de recursos: tipo, id, idioma (3 = ICON, 14 = GROUP_ICON).
-const tipos = [[3, imgs.map((d, i) => [i + 1, d])], [14, [[1, grupo]]]];
-const total = n + 1, dir = k => 16 + 8 * k, al = x => (x + 7) & ~7;
-let pos = dir(2); const posTipo = tipos.map(([, l]) => { const p = pos; pos += dir(l.length); return p; });
+
+// Informações do arquivo (VS_VERSIONINFO). Cada bloco: tamanho, tamanho do valor, tipo (1 = texto), nome, valor, filhos.
+const v = versao.split('.').map(Number);
+if (v.length !== 4 || v.some(x => !(x >= 0 && x < 65536))) throw new Error('versão inválida: ' + versao);
+const u16 = s => Buffer.from(s + '\0', 'utf16le'), pad = b => Buffer.concat([b, Buffer.alloc((4 - b.length % 4) % 4)]);
+const bloco = (nome, valor, texto, filhos = []) => {
+  const partes = [pad(Buffer.concat([Buffer.alloc(6), u16(nome)]))];
+  if (filhos.length) partes.push(pad(valor), ...filhos.map((f, i) => i < filhos.length - 1 ? pad(f) : f)); else partes.push(valor);
+  const r = Buffer.concat(partes);
+  r.writeUInt16LE(r.length, 0); r.writeUInt16LE(texto ? valor.length / 2 : valor.length, 2); r.writeUInt16LE(texto ? 1 : 0, 4);
+  return r;
+};
+const fixo = Buffer.alloc(52);
+fixo.writeUInt32LE(0xfeef04bd, 0); fixo.writeUInt32LE(0x10000, 4);
+for (const o of [8, 16]) { fixo.writeUInt32LE((v[0] << 16) | v[1], o); fixo.writeUInt32LE((v[2] << 16) | v[3], o + 4); }
+fixo.writeUInt32LE(0x3f, 24); fixo.writeUInt32LE(0x40004, 32); fixo.writeUInt32LE(1, 36); // Windows, aplicativo
+const textos = {
+  CompanyName: 'RE:NASCIDO', ProductName: 'RE:NASCIDO', FileDescription: 'RE:NASCIDO',
+  FileVersion: versao, ProductVersion: versao, InternalName: 'RE-NASCIDO', OriginalFilename: 'RE-NASCIDO.exe',
+  LegalCopyright: 'Licença MIT. Código aberto em github.com/juliocesar-jc/re-nascido',
+};
+const tabela = bloco('041604b0', Buffer.alloc(0), true, Object.entries(textos).map(([k, t]) => bloco(k, u16(t), true)));
+const traducao = Buffer.alloc(4); traducao.writeUInt16LE(0x0416, 0); traducao.writeUInt16LE(0x04b0, 2); // português, Unicode
+const info = bloco('VS_VERSION_INFO', fixo, false, [
+  bloco('StringFileInfo', Buffer.alloc(0), true, [tabela]),
+  bloco('VarFileInfo', Buffer.alloc(0), true, [bloco('Translation', traducao, false)]),
+]);
+
+// Manifesto: diz ao Windows que o programa roda como a pessoa que o abriu, sem pedir administrador.
+const manifesto = Buffer.from(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
+  <assemblyIdentity type="win32" name="RE-NASCIDO" version="${versao}" processorArchitecture="amd64"/>
+  <description>RE:NASCIDO</description>
+  <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
+    <security><requestedPrivileges><requestedExecutionLevel level="asInvoker" uiAccess="false"/></requestedPrivileges></security>
+  </trustInfo>
+</assembly>
+`);
+
+// Árvore de recursos: tipo, id, idioma (3 = ICON, 14 = GROUP_ICON, 16 = VERSION, 24 = MANIFEST), em ordem de tipo.
+const tipos = [[3, imgs.map((d, i) => [i + 1, d])], [14, [[1, grupo]]], [16, [[1, info]]], [24, [[1, manifesto]]]];
+const total = tipos.reduce((s, [, l]) => s + l.length, 0), dir = k => 16 + 8 * k, al = x => (x + 7) & ~7;
+let pos = dir(tipos.length); const posTipo = tipos.map(([, l]) => { const p = pos; pos += dir(l.length); return p; });
 const posLang = pos; pos += dir(1) * total;
 const posEnt = pos; pos = al(pos + 16 * total);
 const blocos = []; for (const [, l] of tipos) for (const [, d] of l) { blocos.push([pos, d]); pos = al(pos + d.length); }
