@@ -1,0 +1,165 @@
+package keeper
+
+import (
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+	"unsafe"
+
+	"renascido/internal/logx"
+)
+
+var (
+	kernel32       = syscall.NewLazyDLL("kernel32.dll")
+	pReadMemory    = kernel32.NewProc("ReadProcessMemory")
+	pWriteMemory   = kernel32.NewProc("WriteProcessMemory")
+	pProtect       = kernel32.NewProc("VirtualProtectEx")
+	pFlush         = kernel32.NewProc("FlushInstructionCache")
+	pModule32First = kernel32.NewProc("Module32FirstW")
+)
+
+type moduleEntry struct {
+	Size, ModuleID, ProcessID, GlblcntUsage, ProccntUsage uint32
+	Base                                                  uintptr
+	BaseSize                                              uint32
+	HModule                                               uintptr
+	Module                                                [256]uint16
+	ExePath                                               [260]uint16
+}
+
+var once sync.Once
+
+// Start keeps watch for as long as the program runs: every game that opens keeps its packs. exe gives the name of
+// the game's program (it can change while we run, when the player picks another folder).
+func Start(exe func() string) {
+	once.Do(func() { go watch(exe) })
+}
+
+func watch(exe func() string) {
+	done := map[uint32]bool{} // games already seen to, by process
+	tries := map[uint32]int{} // and how many times we tried the others
+	for ; ; time.Sleep(2 * time.Second) {
+		open := pids(exe())
+		for pid := range done {
+			if !open[pid] {
+				delete(done, pid)
+			}
+		}
+		for pid := range tries {
+			if !open[pid] {
+				delete(tries, pid)
+			}
+		}
+		for pid := range open {
+			if done[pid] || tries[pid] >= 15 {
+				continue
+			}
+			tries[pid]++
+			msg, ok := keep(pid)
+			if ok || tries[pid] == 15 {
+				logx.Log("packs", "game %d: %s", pid, msg)
+			}
+			done[pid] = ok
+		}
+	}
+}
+
+func pids(exe string) map[uint32]bool {
+	r := map[uint32]bool{}
+	snap, err := syscall.CreateToolhelp32Snapshot(syscall.TH32CS_SNAPPROCESS, 0)
+	if err != nil {
+		return r
+	}
+	defer syscall.CloseHandle(snap)
+	var e syscall.ProcessEntry32
+	e.Size = uint32(unsafe.Sizeof(e))
+	for err = syscall.Process32First(snap, &e); err == nil; err = syscall.Process32Next(snap, &e) {
+		if strings.EqualFold(syscall.UTF16ToString(e.ExeFile[:]), exe) {
+			r[e.ProcessID] = true
+		}
+	}
+	return r
+}
+
+func module(pid uint32) (base uintptr, size int) {
+	snap, err := syscall.CreateToolhelp32Snapshot(0x8|0x10, pid) // its modules; the first is the program itself
+	if err != nil {
+		return 0, 0
+	}
+	defer syscall.CloseHandle(snap)
+	var me moduleEntry
+	me.Size = uint32(unsafe.Sizeof(me))
+	if r, _, _ := pModule32First.Call(uintptr(snap), uintptr(unsafe.Pointer(&me))); r == 0 {
+		return 0, 0
+	}
+	return me.Base, int(me.BaseSize)
+}
+
+func read(h syscall.Handle, at uintptr, n int) []byte {
+	b := make([]byte, n)
+	var got uintptr
+	r, _, _ := pReadMemory.Call(uintptr(h), at, uintptr(unsafe.Pointer(&b[0])), uintptr(n), uintptr(unsafe.Pointer(&got)))
+	if r == 0 || int(got) != n {
+		return nil
+	}
+	return b
+}
+
+// keep makes one open game keep its packs. ok is false when it is worth trying again in a moment.
+func keep(pid uint32) (msg string, ok bool) {
+	const access = 0x0008 | 0x0010 | 0x0020 | 0x1000 // change, read and write its memory; ask about it
+	h, err := syscall.OpenProcess(access, false, pid)
+	if err != nil {
+		return "could not open it: " + err.Error(), false
+	}
+	defer syscall.CloseHandle(h)
+	base, size := module(pid)
+	if base == 0 {
+		return "not loaded yet", false
+	}
+	at := base + resetRVA
+	fn := read(h, at, len(reset))
+	if look(fn) == other { // not where we know it: look in the whole program
+		at = 0
+		const piece = 4 << 20
+		for off := 0; off < size && at == 0; off += piece {
+			n := min(piece+len(reset), size-off) // pieces overlap, so the function is whole in one of them
+			mem := read(h, base+uintptr(off), n)
+			if mem == nil {
+				continue
+			}
+			if i := find(mem); i >= 0 {
+				at = base + uintptr(off+i)
+			}
+		}
+		if at == 0 {
+			return "this is not the game we know: the packs are left as they are", false
+		}
+		fn = read(h, at, len(reset))
+	}
+	switch look(fn) {
+	case keeping:
+		return "already keeps its packs", true
+	case other:
+		return "changed while we looked", false
+	}
+	for _, w := range wipes {
+		to := at + uintptr(w)
+		var old, back uint32
+		if r, _, e := pProtect.Call(uintptr(h), to, callLen, 0x40, uintptr(unsafe.Pointer(&old))); r == 0 {
+			return "could not unlock its memory: " + e.Error(), false
+		}
+		var wrote uintptr
+		r, _, e := pWriteMemory.Call(uintptr(h), to, uintptr(unsafe.Pointer(&nop[0])), callLen, uintptr(unsafe.Pointer(&wrote)))
+		pProtect.Call(uintptr(h), to, callLen, uintptr(old), uintptr(unsafe.Pointer(&back)))
+		pFlush.Call(uintptr(h), to, callLen)
+		if r == 0 || wrote != callLen {
+			return "could not write to its memory: " + e.Error(), false
+		}
+	}
+	if look(read(h, at, len(reset))) != keeping {
+		return "the change did not hold", false
+	}
+	return "keeps its packs when it goes back to the title", true
+}

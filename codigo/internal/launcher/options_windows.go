@@ -270,6 +270,7 @@ func (u *ui) gameRows() []row {
 		look.set, look.pic, look.off = func(i int) { u.look(i == 1) }, art.Heroes, u.st.Game
 		r = append(r, look)
 	}
+	r = append(r, u.onOff("skipintro", "lbl_skip_intro", "ds_skip_intro", &u.set.SkipIntro))
 	maxLabel, maxText := "btn_max_on", "max_off_steam"
 	if su.External {
 		maxText = "max_off_ext"
