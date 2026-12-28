@@ -433,3 +433,86 @@ func TestBurstCapLimitsLowAmmoSpray(t *testing.T) {
 		t.Fatalf("burst = %d, want capped 3", b.burstLeft)
 	}
 }
+
+// A survivor does not let a creature walk up to it: it backs away with the gun up, and rolls out of its reach.
+func TestSurvivorKitesCreature(t *testing.T) {
+	cfg := Defaults()
+	cfg.Reaction, cfg.TurnRate = [2]float64{0, 0}, 100
+	zero := 0.0
+	fresh := func() *Brain {
+		Reset()
+		b := New(cfg, nil)
+		b.Reset()
+		b.targetKind = Creature
+		b.LOS, b.seenSince = true, &zero
+		for x := -1.0; x >= -14; x-- { // ground it has walked on, behind it
+			b.nodes = append(b.nodes, nav.Vec{x, 0, 0})
+			b.adj = append(b.adj, map[int]bool{})
+		}
+		return b
+	}
+	b := fresh()
+	res := nav.Vec{0, 0, 0}
+	var act Action
+	aimed := false
+	for k := 1; k <= 20; k++ {
+		now := float64(k) * 0.05
+		b.losT = now
+		act = b.Step(now, 0.05, Host{X: 7}, &res)
+		res = *act.Pos
+		aimed = aimed || act.Aim != nil
+	}
+	if b.State != "kite" || !act.Moving || act.Pos[0] >= -0.3 {
+		t.Fatalf("survivor did not back away from the creature: state=%q pos=%+v", b.State, act.Pos)
+	}
+	if !aimed {
+		t.Fatalf("survivor backed away with the gun down: %+v", act)
+	}
+	// with the creature on top of it, it rolls away at least once within a few tries
+	rolled := false
+	for try := 0; try < 30 && !rolled; try++ {
+		b = fresh()
+		res = nav.Vec{0, 0, 0}
+		for k := 1; k <= 10 && !rolled; k++ {
+			now := float64(k) * 0.05
+			b.losT = now
+			a := b.Step(now, 0.05, Host{X: 2}, &res)
+			rolled = a.RollEdge
+		}
+	}
+	if !rolled {
+		t.Fatal("survivor never rolls away from a creature in its face")
+	}
+}
+
+// Under Stealth the bot holds its fire and walks up to its target; without it, it shoots.
+func TestStalkHoldsFire(t *testing.T) {
+	run := func(stalk bool) (shots int, x float64, state string) {
+		Reset()
+		cfg := Defaults()
+		cfg.Reaction, cfg.TurnRate = [2]float64{0, 0}, 100
+		b := New(cfg, nil)
+		b.Reset()
+		zero := 0.0
+		b.LOS, b.seenSince = true, &zero
+		b.Stalk, b.StalkBehind, b.CloseDist = stalk, false, 2.3
+		res := nav.Vec{0, 0, 0}
+		for k := 1; k <= 60; k++ {
+			now := float64(k) * 0.05
+			b.losT = now
+			a := b.Step(now, 0.05, Host{X: 9, Yaw: -math.Pi / 2, HasYaw: true}, &res)
+			res = *a.Pos
+			if a.Shot || a.Firing {
+				shots++
+			}
+		}
+		return shots, res[0], b.State
+	}
+	shots, x, state := run(true)
+	if shots != 0 || state != "stalk" || x < 3 {
+		t.Fatalf("stalking bot: shots=%d state=%q x=%.1f", shots, state, x)
+	}
+	if shots, _, _ := run(false); shots == 0 {
+		t.Fatal("the same bot without Stealth never fires")
+	}
+}

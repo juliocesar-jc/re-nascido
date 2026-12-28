@@ -15,12 +15,14 @@ import (
 )
 
 const (
-	link          = 2.2 // m: trail points closer than this are connected (fallback graph)
-	nodeGap       = 1.2 // m: min spacing of recorded trail points
-	trailMax      = 900 // nodes before the fallback trail is trimmed
-	trailKeep     = 600 // nodes kept after trimming
-	roamRetry     = 0.5 // s between roam spot searches when none worked
-	banPruneEvery = 10  // s between prunes of expired trail bans
+	link      = 2.2 // m: trail points closer than this are connected (fallback graph)
+	nodeGap   = 1.2 // m: min spacing of recorded trail points
+	trailMax  = 900 // nodes before the fallback trail is trimmed
+	trailKeep = 600 // nodes kept after trimming
+	roamRetry = 0.5 // s between roam spot searches when none worked
+	kiteBack  = 10  // m: inside this a survivor walks backwards from a creature, firing
+
+	banPruneEvery = 10 // s between prunes of expired trail bans
 )
 
 // Config is the bot behaviour (config/bot_script.json "usercmd_synth").
@@ -166,51 +168,55 @@ type Brain struct {
 	Reloading  bool // set while the magazine reloads
 	Rooted     bool // do not move this tick (full-body skill, creature attack animation)
 	DodgeLock  bool // do not start a dodge/roll (an active skill would be cancelled)
-	WantClose  bool // close in to melee/skill range before the target can escape (aggressive bot with a close skill ready)
+	WantClose  bool // close in to melee/skill range before the target can escape (a close skill is ready)
 	CloseDist  float64
-	BurstCap   int // when >0, cap the next burst to this many shots (low-magazine trigger discipline)
-	State      string
-	LOS        bool
-	pos        *nav.Vec
-	ground     *float64
-	until      float64
-	path       []nav.Vec
-	lastDodge  float64
-	rollT0     *float64
-	rollDir    float64
-	rollOff    bool
-	strafeTill float64
-	strafeDir  float64
-	strafeOK   bool
-	nextStrafe float64
-	burstLeft  int
-	nextShot   float64
-	nextBurst  float64
-	moveYaw    float64
-	body, y    *float64
-	losT       float64
-	seenSince  *float64
-	lostAt     float64     // when line of sight was lost (0: in sight, or forgotten)
-	hostPrev   *[4]float64 // last distinct target position (x, y, z) and when it was seen
-	hostVel    nav.Vec     // smoothed target velocity, m/s
-	lastHost   *[2]float64
-	sawAt      float64
-	lastSeen   nav.Vec
-	graceUntil float64
-	aimOff     nav.Vec
-	settle     int // bursts started since the target came into view: the aim steadies as they add up
-	aimPt      *nav.Vec
-	wasFiring  bool
-	gunUp      bool // the gun was up last tick: walk at AimSpeed
-	side       float64
-	roamUntil  float64
-	roamTry    float64
-	nextPlan   float64
-	nextPrune  float64
-	mapT       float64
-	blocked    float64
-	dodgeRetry float64
-	now        float64
+	// Stalk: sneak up on the target without firing (Hunk under Stealth, on the way to the blade). StalkBehind goes
+	// round to the target's back instead of walking straight at it.
+	Stalk, StalkBehind bool
+	targetSince        float64 // when the current target was taken
+	BurstCap           int     // when >0, cap the next burst to this many shots (low-magazine trigger discipline)
+	State              string
+	LOS                bool
+	pos                *nav.Vec
+	ground             *float64
+	until              float64
+	path               []nav.Vec
+	lastDodge          float64
+	rollT0             *float64
+	rollDir            float64
+	rollOff            bool
+	strafeTill         float64
+	strafeDir          float64
+	strafeOK           bool
+	nextStrafe         float64
+	burstLeft          int
+	nextShot           float64
+	nextBurst          float64
+	moveYaw            float64
+	body, y            *float64
+	losT               float64
+	seenSince          *float64
+	lostAt             float64     // when line of sight was lost (0: in sight, or forgotten)
+	hostPrev           *[4]float64 // last distinct target position (x, y, z) and when it was seen
+	hostVel            nav.Vec     // smoothed target velocity, m/s
+	lastHost           *[2]float64
+	sawAt              float64
+	lastSeen           nav.Vec
+	graceUntil         float64
+	aimOff             nav.Vec
+	settle             int // bursts started since the target came into view: the aim steadies as they add up
+	aimPt              *nav.Vec
+	wasFiring          bool
+	gunUp              bool // the gun was up last tick: walk at AimSpeed
+	side               float64
+	roamUntil          float64
+	roamTry            float64
+	nextPlan           float64
+	nextPrune          float64
+	mapT               float64
+	blocked            float64
+	dodgeRetry         float64
+	now                float64
 	// fallback trail graph
 	nodes  []nav.Vec
 	adj    []map[int]bool
@@ -258,6 +264,8 @@ func (b *Brain) Reset() {
 	b.pos, b.y, b.path, b.Reloading = nil, nil, nil, false
 	b.Rooted, b.DodgeLock, b.chasing = false, false, false
 	b.WantClose, b.CloseDist, b.BurstCap = false, 0, 0
+	b.Stalk, b.StalkBehind, b.targetSince = false, false, 0
+
 	b.aimPt, b.rollT0, b.strafeTill, b.strafeOK, b.nextStrafe = nil, nil, 0, false, 0
 	b.burstLeft, b.wasFiring, b.gunUp, b.blocked = 0, false, false, 0
 	b.seenSince, b.lostAt, b.losT, b.LOS = nil, 0, -1, false
@@ -914,6 +922,7 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 		speed = b.c.AimSpeed
 	}
 	moving := false
+	holdFire := false // this tick the gun stays down: sneaking up under Stealth
 
 	persona := b.social.p
 	// Dodging: when someone points a weapon/claw this way, roll or strafe sideways. Rolls spend one of three
@@ -954,6 +963,25 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 		}
 	}
 
+	// A creature in a survivor's face: roll out of its reach, the way a person does. One try per dodge cooldown; the
+	// lower tiers miss the moment more often.
+	if !b.Melee && b.targetKind == Creature && dist < 3.0 && !b.Rooted && !b.Reloading && !b.DodgeLock && b.rollT0 == nil &&
+		b.rollTokens >= 1 && now-b.lastDodge > dodgeCD*0.7 {
+		b.lastDodge = now
+		if rand.Float64() < 0.40+0.18*float64(b.c.AILevel) {
+			away := wrap(look + math.Pi)
+			for _, off := range []float64{0, -.7, .7, -1.3, 1.3} {
+				if d := wrap(away + off); b.safeDir(d) {
+					b.rollTokens--
+					t := now
+					b.rollT0, b.rollDir, b.rollOff = &t, d, false
+					b.burstLeft, b.wasFiring = 0, false
+					a.RollEdge = true
+					break
+				}
+			}
+		}
+	}
 	if b.Rooted {
 		// Full-body survivor skills and creature attack animations own the body this tick. Keep the path for
 		// after the action instead of fighting the animation with movement commands.
@@ -1053,6 +1081,60 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 					}
 				}
 			}
+		case b.Stalk:
+			// Unseen under Stealth: no shots, straight to the target's back (or at it, for the tiers that sneak
+			// badly), and stop within reach of the blade.
+			b.State, holdFire = "stalk", true
+			goal := nav.Vec{hx, hy, hz}
+			reach := b.CloseDist
+			if reach <= 0 {
+				reach = 2.3
+			}
+			inFront := false
+			if b.StalkBehind && h.HasYaw {
+				// A point behind the target and to the side the bot is already on, so the way there goes round
+				// the target instead of through it.
+				fx, fz := math.Sin(h.Yaw), math.Cos(h.Yaw)
+				rx, rz := b.pos[0]-hx, b.pos[2]-hz
+				side := 1.0
+				if rx*fz-rz*fx < 0 {
+					side = -1
+				}
+				goal[0] += -fx*1.3 + fz*side*1.2
+				goal[2] += -fz*1.3 - fx*side*1.2
+				inFront = (rx*fx+rz*fz)/math.Max(dist, 0.01) > 0.2 && dist2(b.pos[0], b.pos[2], goal[0], goal[2]) > 0.8
+			}
+			if dist > reach || inFront {
+				if now >= b.nextPlan || len(b.path) == 0 {
+					b.nextPlan = now + 0.3
+					if b.path = b.plan(goal); len(b.path) == 0 {
+						b.path = b.plan(nav.Vec{hx, hy, hz})
+					}
+				}
+				speed = b.c.Speed
+				moving = b.followPath(dt, speed)
+				if !moving && b.safeDir(look) {
+					b.stepTo(b.pos[0]+math.Sin(look), b.pos[2]+math.Cos(look), dt, speed)
+					b.moveYaw, moving = look, true
+				}
+			} else {
+				b.path = nil
+			}
+		case b.targetKind == Creature && dist < kiteBack:
+			// Against a creature a survivor keeps its distance: it walks backwards and to one side with the gun
+			// up, firing all the way. Cornered, it stands and shoots.
+			b.State, b.path = "kite", nil
+			away, sgn := wrap(look+math.Pi), 1.0
+			if math.Sin(b.side) < 0 {
+				sgn = -1
+			}
+			for _, off := range []float64{.35, -.35, .9, -.9, 1.4, -1.4} {
+				if d := wrap(away + off*sgn); b.safeDir(d) {
+					b.stepTo(b.pos[0]+math.Sin(d), b.pos[2]+math.Cos(d), dt, speed)
+					b.moveYaw, moving = d, true
+					break
+				}
+			}
 		default:
 			visible := b.LOS && b.seenSince != nil
 			if visible {
@@ -1097,6 +1179,7 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 						b.path = b.plan(nav.Vec{hx, hy, hz})
 					}
 					speed = math.Min(b.c.Speed, b.c.AimSpeed*1.5)
+
 					moving = b.followPath(dt, speed)
 					if !moving && b.safeDir(look) {
 						b.stepTo(b.pos[0]+math.Sin(look), b.pos[2]+math.Cos(look), dt, speed)
@@ -1180,6 +1263,11 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 							moving, b.moveYaw = true, b.strafeDir
 						}
 					}
+					if !moving && b.Map != nil && now >= b.nextPlan {
+						// boxed in on both sides: do not stand there, walk to another spot with a view of the target
+						b.nextPlan = now + 1.0
+						b.path = b.plan(b.pickSpot(hx, hz, hy))
+					}
 				} else {
 					// standing still is the setting; only move between bursts if far or too close (handled above)
 					b.State, b.path, moving = "fight", nil, false
@@ -1210,7 +1298,7 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 
 	// shooting: line of sight, reaction time, line of fire, bursts and reload
 	canShoot := b.Shooting && b.LOS && b.seenSince != nil && now >= *b.seenSince && now >= b.graceUntil &&
-		b.rollT0 == nil && !b.Reloading && !b.Rooted && (!moving || b.c.MoveShoot) &&
+		b.rollT0 == nil && !b.Reloading && !b.Rooted && !holdFire && (!moving || b.c.MoveShoot) &&
 		(b.c.Catchup <= 0 || b.Melee || dist <= b.c.Catchup)
 	b.wasFiring = false
 	if canShoot {
