@@ -1,5 +1,17 @@
 # Changelog
 
+## Em desenvolvimento (1.0.0 RC5)
+
+### Bots, fúria e dificuldade
+- **Transformação corrigida:** a forma de cada corpo vem do prefab autoritativo (`Character/Player/...` ou `Character/BOW/...`) recebido junto da criação, não mais da paridade do nome/spawn. Um jogador transformado em criatura nunca recebe carência de renascimento, continua sendo alvo mesmo colado ao bot e mantém a fúria que o bot já tinha contra ele. Criaturas agora atacam **todos** os jogadores (humanos e transformados), inclusive quando estão ao lado; quem chega perto interrompe a trava de escolha de alvo.
+- **Habilidades dos sobreviventes:** o campo `St8c` (`skillBits`) agora é preenchido de verdade (Active+Trigger na borda, Active durante a execução, liberação com aumento de PrecedeID), junto do pedido `Precede` correto para cada personagem e tipo de movimento (corpo inteiro vs parte superior). Bots usam habilidades de ataque, defesa, dispositivo e buff em aproximação, luta, recuo e perseguição, não só parados atirando. Tabela por personagem em `internal/bots/skills.go` (Leon, Claire, Hunk, Jill, Chris, Ada, Umber Eyes, Canine, Lobo, Night Howl, Tundra e fallback).
+- **Criaturas:** cada bioweapon tem perfil próprio de alcance e execução; Nemesis usa habilidades à distância com `LookAt`/mira, Hunter usa ácido à distância, Tyrant/Jack/Lycan avançam de média distância, Fat Molded fica no corpo a corpo. Ataque pesado (`HEAVY_ATTACK`) entra no Difícil/Pesadelo, habilidades têm cooldowns separados por dificuldade, pausa e fúria, e o bot para na distância da habilidade quando ela está pronta em vez de correr sempre até 1,9 m.
+- **Fúria persistente e personalidades:** o bot é uma entidade só entre sobrevivente e criatura e entre partidas do launcher. Mortes para um jogador geram rancor por slot que cresce com o número de mortes, sobrevive à transformação do jogador e do próprio bot, e influencia escolha de alvo, foco da mira, uso de habilidades, aproximação, riscos e erros impulsivos — com limite para nunca ignorar alguém bem na frente. O humor muda a cada poucos segundos e após mortes entre sete personalidades (calmo, agressivo, vingativo, cauteloso, imprevisível, sangue-quente, estrategista), escalado pela dificuldade.
+- **Nova dificuldade Pesadelo:** quarta opção no seletor (Fácil, Médio, Difícil, Pesadelo, Personalizada), com reação, mira, memória, habilidades, fúria e mecânicas mais agressivas. Fácil/Médio usam habilidades raras e lentas; Difícil/Pesadelo usam todas com frequência crescente. Configurações salvas de RC3/RC4 são migradas automaticamente para os novos presets.
+- **Táticas extras:** rolagem com três cargas de stamina e recarga, direção de rolagem buscando cobertura, recuo para cobertura no mapa, perseguição de criatura com interceptação pela velocidade do alvo, chance de reposicionamento/strafe por personalidade, e foco de mira/reação ajustados por humor e fúria.
+- **Formulários e telemetria:** logs de bots mostram variante, humor, alvo, morte/ranque e cada habilidade de sobrevivente/criatura usada; novos testes cobrem classificação por prefab, alvos transformados, fúria, personalidades, sequência de `St8c`/`PrecedeID` e habilidades de criatura emitidas pelo fluxo real.
+
+
 ## 1.0.0 RC4 (27/12/2026)
 
 ### Adicionado

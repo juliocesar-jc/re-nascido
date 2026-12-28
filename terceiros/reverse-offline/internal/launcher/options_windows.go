@@ -98,13 +98,14 @@ func (u *ui) countRow() row {
 // levelRows is the difficulty and, while it is the player's own, the settings it is made of, right under it.
 func (u *ui) levelRows() []row {
 	b := &u.set.Bot
-	const own = 3
+	const own = 4
 	at := slices.IndexFunc(levels, b.level().near)
 	if at < 0 || u.set.OwnLevel {
 		at = own
 	}
-	r := []row{{kind: kChoice, id: "level", label: u.tr("h_diff"), desc: u.tr("ds_level"), pic: []string{art.Squad, art.Fight, art.Tyrant, art.Dinner}[at],
-		values: []string{u.tr("diff_easy"), u.tr("diff_med"), u.tr("diff_hard"), u.tr("diff_custom")}, at: at, set: func(i int) {
+	pics := []string{art.Squad, art.Fight, art.Tyrant, art.Dinner, art.Tyrant}
+	r := []row{{kind: kChoice, id: "level", label: u.tr("h_diff"), desc: u.tr("ds_level"), pic: pics[at],
+		values: []string{u.tr("diff_easy"), u.tr("diff_med"), u.tr("diff_hard"), u.tr("diff_nightmare"), u.tr("diff_custom")}, at: at, set: func(i int) {
 			if at == own { // to find it as it was when coming back
 				l := b.level()
 				u.ownLevel = &l

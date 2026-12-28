@@ -27,3 +27,35 @@ func TestLegacyEasySettingsMigrate(t *testing.T) {
 		}
 	}
 }
+
+func TestRC4HardUpgradesToCurrentHardAndAILevel(t *testing.T) {
+	p := &Panel{Root: t.TempDir()}
+	rc4Hard := map[string]any{
+		"bot": map[string]any{
+			"shoot": true, "fire_rate": 8.0, "burst": []any{5.0, 10.0}, "burst_pause": []any{0.4, 1.0},
+			"miss_chance": 0.05, "spread": 0.25, "shoot_range": 28.0, "reaction": []any{0.3, 0.7},
+			"speed": 3.9, "near": 7.0, "far": 14.0, "roll_chance": 0.7, "dodge_cooldown": 1.8,
+			"aim_cone_deg": 12.0, "creature": true, "move_shoot": true, "aim_speed": 1.8, "infinite_ammo": false,
+			"aim_track": 24.0, "lead": 0.22, "memory": 3.0, "skill_chance": 0.85, "reload_threshold": 12.0,
+		},
+	}
+	b, _ := json.Marshal(rc4Hard)
+	os.MkdirAll(filepath.Dir(p.r().PanelSettings()), 0o755)
+	os.WriteFile(p.r().PanelSettings(), b, 0o644)
+	s := p.load()
+	if s.Bot["ai_level"] != 2.0 || s.Bot["skill_chance"] != 0.95 || s.Bot["spread"] != 0.22 {
+		t.Fatalf("RC4 hard not upgraded: %+v", s.Bot)
+	}
+}
+
+func TestCustomBotGetsAILevelWithoutRewritingNumbers(t *testing.T) {
+	bot := map[string]any{
+		"miss_chance": 0.4, "spread": 0.8, "fire_rate": 5.0, "burst": []any{2.0, 5.0}, "burst_pause": []any{1.0, 2.5},
+		"reaction": []any{0.6, 1.0}, "roll_chance": 0.4, "shoot_range": 20.0, "speed": 3.9, "aim_speed": 1.8,
+		"near": 5.0, "far": 12.0, "aim_track": 10.0, "lead": 0.1, "memory": 1.5, "skill_chance": 0.4,
+	}
+	migrateBotSettings(bot)
+	if bot["ai_level"] != 2.0 || bot["miss_chance"] != 0.4 || bot["fire_rate"] != 5.0 {
+		t.Fatalf("custom tuning rewritten: %+v", bot)
+	}
+}

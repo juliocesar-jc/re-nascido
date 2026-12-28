@@ -38,8 +38,10 @@ type Config struct {
 	// Memory: s a bot stays alert after losing sight of the host, so it fires without a new reaction delay
 	// when the host peeks again.
 	Lead, AimTrack, Memory float64
-	// SkillChance: 0..1, how readily creature bots use their special moves.
+	// SkillChance: 0..1, how readily bots use special moves and character skills.
 	SkillChance float64
+	// AILevel: 0 easy, 1 medium, 2 hard, 3 nightmare. It selects the advanced tactics and skill cadence.
+	AILevel int
 }
 
 // Defaults match the panel and template smart defaults.
@@ -47,7 +49,7 @@ func Defaults() Config {
 	return Config{Speed: 3.9, Near: 7, Far: 14, Catchup: 24, Warp: 150, AimConeDeg: 12, RollChance: 0.7,
 		DodgeCooldown: 1.8, ShootRange: 28, FireRate: 8, Burst: [2]int{5, 10}, BurstPause: [2]float64{0.4, 1.0},
 		Reaction: [2]float64{0.3, 0.7}, TurnRate: 7, Spread: 0.25, MissChance: 0.05, Spacing: 9, RoamChance: 0.3, Shoot: true,
-		MoveShoot: true, AimSpeed: 1.8, Lead: 0.22, AimTrack: 24, Memory: 3, SkillChance: 0.85}
+		MoveShoot: true, AimSpeed: 1.8, Lead: 0.22, AimTrack: 24, Memory: 3, SkillChance: 0.85, AILevel: 2}
 }
 
 // FromMap overlays values from a JSON object.
@@ -78,6 +80,15 @@ func FromMap(m map[string]any) Config {
 	f("aim_track", &c.AimTrack)
 	f("memory", &c.Memory)
 	f("skill_chance", &c.SkillChance)
+	if v, ok := m["ai_level"].(float64); ok {
+		if v < 0 {
+			v = 0
+		}
+		if v > 3 {
+			v = 3
+		}
+		c.AILevel = int(v)
+	}
 	pair := func(k string) ([2]float64, bool) {
 		a, ok := m[k].([]any)
 		if !ok || len(a) < 2 {
@@ -200,10 +211,15 @@ type Brain struct {
 	banned map[int]float64
 	// who to go after: see target.go
 	target     int
+	targetKind Kind
+	targetName string
 	nextChoice float64
 	seen       map[int]sighting
 	threats    []Body
 	trailCut   bool // the next trail point does not follow from the last one
+	// persistent social state shared by all bodies this bot drives
+	social     socialState
+	rollTokens float64 // dodge stamina charges (regain one every rollRecharge seconds)
 }
 
 // New creates a brain.
@@ -211,7 +227,8 @@ func New(c Config, navs *nav.Nav) *Brain {
 	teamMu.Lock()
 	n := len(team)
 	b := &Brain{c: c, Navs: navs, Shooting: c.Shoot, State: "search", lastDodge: -99, losT: -1,
-		side: math.Mod(float64(n)*2.1, 2*math.Pi), mapT: -9, banned: map[int]float64{}, target: noTarget, seen: map[int]sighting{}}
+		side: math.Mod(float64(n)*2.1, 2*math.Pi), mapT: -9, banned: map[int]float64{}, target: noTarget, seen: map[int]sighting{},
+		social: socialState{p: NeutralPersonality(), lastAttacker: noTarget}, rollTokens: 3}
 	team[b] = teamEntry{t: -1e9}
 	teamMu.Unlock()
 	return b
@@ -229,13 +246,21 @@ func (b *Brain) Close() {
 	teamMu.Unlock()
 }
 
-// Reset forgets the body position (new body: wait for its real position).
+// Reset forgets the body position and target tracking for a new body (death, transform or respawn). Grudges and
+// mood stay with the bot, because it is the same person in another form.
 func (b *Brain) Reset() {
 	b.pos, b.y, b.path, b.Reloading = nil, nil, nil, false
 	b.aimPt, b.rollT0, b.strafeTill, b.strafeOK, b.nextStrafe = nil, nil, 0, false, 0
 	b.burstLeft, b.wasFiring, b.gunUp, b.blocked = 0, false, false, 0
 	b.seenSince, b.lostAt, b.losT, b.LOS = nil, 0, -1, false
 	b.sawAt, b.roamTry, b.nextPrune, b.dodgeRetry = 0, 0, 0, 0
+	b.target, b.targetKind, b.targetName, b.nextChoice = noTarget, Survivor, "", 0
+	b.seen, b.threats, b.graceUntil = map[int]sighting{}, nil, 0
+	b.lastDodge, b.rollTokens = -99, 3
+	b.social.lastAttacker, b.social.lastAttackerAt = noTarget, 0
+	teamMu.Lock()
+	delete(aims, b)
+	teamMu.Unlock()
 }
 
 func wrap(a float64) float64 {
@@ -840,7 +865,11 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 	if b.LOS {
 		b.lostAt, b.sawAt, b.lastSeen = 0, now, nav.Vec{hx, hy, hz}
 		if b.seenSince == nil {
-			s := now + uniform(b.c.Reaction[0], b.c.Reaction[1])
+			lo, hi := b.c.Reaction[0], b.c.Reaction[1]
+			p := b.social.p
+			mood := 1 - 0.18*(p.Impulse-0.5) - 0.12*(p.Patience-0.5) - 0.18*math.Min(1, b.RageAt(b.target))
+			mood = math.Max(0.55, math.Min(1.3, mood))
+			s := now + uniform(lo, hi)*mood
 			b.seenSince = &s
 		}
 	} else if b.seenSince != nil {
@@ -852,26 +881,44 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 		}
 	}
 	if b.lastHost != nil && dist2(hx, hz, b.lastHost[0], b.lastHost[1]) > respawnJump {
-		b.graceUntil, b.seenSince = now+graceTime, nil
+		if b.targetKind == Survivor {
+			b.graceUntil = now + graceTime
+		}
+		b.seenSince = nil
 	}
 	b.lastHost = &[2]float64{hx, hz}
 	b.trackHost(now, hx, hy, hz)
 
 	look := yawTo(hx-b.pos[0], hz-b.pos[2])
-	aimedAt := b.aimedAt(h)
+	aimedAt := b.scanThreats(now, h)
 	speed := b.c.Speed
 	if b.c.MoveShoot && b.gunUp && !(b.c.Catchup > 0 && !b.Melee && dist > b.c.Catchup) {
 		speed = b.c.AimSpeed
 	}
 	moving := false
 
-	// dodging: when someone points a gun this way, roll or strafe sideways
+	persona := b.social.p
+	// Dodging: when someone points a weapon/claw this way, roll or strafe sideways. Rolls spend one of three
+	// stamina charges, which recharge over time; a roll prefers a nearby cover direction when the map allows.
+	if b.rollTokens < 3 {
+		b.rollTokens = math.Min(3, b.rollTokens+dt/1.25)
+	}
 	if aimedAt && !b.Melee && !b.Reloading && now-b.lastDodge > b.c.DodgeCooldown && now >= b.dodgeRetry && b.rollT0 == nil {
 		base := yawTo(hx-b.pos[0], hz-b.pos[2])
 		if s, ok := b.sideDir(base); ok {
 			b.lastDodge = now
 			b.burstLeft, b.wasFiring = 0, false
-			if rand.Float64() < b.c.RollChance {
+			roll := rand.Float64() < math.Min(1, b.c.RollChance*(0.8+0.4*persona.Cunning))
+			if roll && b.rollTokens >= 1 {
+				if b.Map != nil {
+					if c, ok := b.pickCover(hx, hz, hy); ok {
+						distance := dist2(b.pos[0], b.pos[2], c[0], c[2])
+						if dir := yawTo(c[0]-b.pos[0], c[2]-b.pos[2]); distance > 0.8 && distance < 6 && b.safeDir(dir) {
+							s = dir // roll toward cover instead of just sideways
+						}
+					}
+				}
+				b.rollTokens--
 				t := now
 				b.rollT0, b.rollDir, b.rollOff = &t, s, false
 				a.RollEdge = true
@@ -895,7 +942,16 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 		if b.chasing {
 			if now >= b.nextPlan || len(b.path) == 0 {
 				b.nextPlan = now + 0.25
-				b.path = b.plan(nav.Vec{hx, hy, hz})
+				goal := nav.Vec{hx, hy, hz}
+				if dist > stop+2 && b.MeleeSpeed > 0 {
+					leadT := math.Min(0.65, dist/b.MeleeSpeed)
+					goal[0] += b.hostVel[0] * leadT
+					goal[2] += b.hostVel[2] * leadT
+				}
+				b.path = b.plan(goal)
+				if len(b.path) == 0 {
+					b.path = b.plan(nav.Vec{hx, hy, hz})
+				}
 			}
 			if b.MeleeSpeed > 0 {
 				speed = b.MeleeSpeed
@@ -991,15 +1047,28 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 				// this bot stands still to shoot
 				b.State, b.path, moving = "fight", nil, false
 			} else if dist < near*0.65 {
-				// too close: back off, keeping the gun on the target
+				// too close: back off, keeping the gun on the target; prefer a real cover spot when the map allows
 				b.State, b.path = "retreat", nil
-				away := wrap(look + math.Pi)
-				for _, off := range []float64{0, -.6, .6, -1.2, 1.2} {
-					d := wrap(away + off)
-					if b.safeDir(d) {
-						b.stepTo(b.pos[0]+math.Sin(d), b.pos[2]+math.Cos(d), dt, speed)
-						b.moveYaw, moving = d, true
-						break
+				if b.Map != nil {
+					if now >= b.nextPlan || len(b.path) == 0 {
+						b.nextPlan = now + uniform(0.5, 0.9)
+						if c, ok := b.pickCover(hx, hy, hz); ok {
+							b.path = b.plan(c)
+						}
+					}
+					if len(b.path) > 0 {
+						moving = b.followPath(dt, speed)
+					}
+				}
+				if !moving {
+					away := wrap(look + math.Pi)
+					for _, off := range []float64{0, -.6, .6, -1.2, 1.2} {
+						d := wrap(away + off)
+						if b.safeDir(d) {
+							b.stepTo(b.pos[0]+math.Sin(d), b.pos[2]+math.Cos(d), dt, speed)
+							b.moveYaw, moving = d, true
+							break
+						}
 					}
 				}
 				if !moving && b.Map != nil {
@@ -1024,7 +1093,7 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 			} else if b.c.MoveShoot {
 				// in the preferred band: keep moving sideways, so the bot is not an easy target
 				b.State = "fight"
-				if now > b.until && b.Map != nil && rand.Float64() < 0.6 {
+				if now > b.until && b.Map != nil && rand.Float64() < 0.35+0.5*persona.Cunning {
 					// every few seconds, move to a new spot with a view of the target (flank, cover)
 					b.until = now + uniform(2.5, 5.5)
 					b.path = b.plan(b.pickSpot(hx, hz, hy))
@@ -1038,7 +1107,7 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 				}
 				if !moving {
 					if now >= b.nextStrafe || !b.strafeOK || !b.safeDir(b.strafeDir) {
-						b.nextStrafe = now + uniform(0.45, 1.3)
+						b.nextStrafe = now + uniform(0.45, 1.3)/(0.75+0.5*persona.Impulse)
 						b.strafeDir, b.strafeOK = 0, false
 						if s, ok := b.sideDir(look); ok {
 							b.strafeDir, b.strafeOK = s, true
@@ -1084,8 +1153,9 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 	if canShoot {
 		if b.burstLeft <= 0 && now > b.nextBurst {
 			b.burstLeft = b.c.Burst[0] + rand.IntN(max(1, b.c.Burst[1]-b.c.Burst[0]+1))
-			sp := math.Max(0, b.c.Spread)
-			if rand.Float64() < b.c.MissChance {
+			_, missChance, spreadNow, _ := b.aimSkill()
+			sp := math.Max(0, spreadNow)
+			if rand.Float64() < missChance {
 				ang, r := uniform(0, 2*math.Pi), uniform(1.2, 2.2)
 				b.aimOff = nav.Vec{math.Cos(ang) * r, uniform(-0.3, 0.4), math.Sin(ang) * r}
 			} else {
@@ -1093,13 +1163,14 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 			}
 		}
 		// aim where the target is going, not where it was
-		lx, lz := b.hostVel[0]*b.c.Lead, b.hostVel[2]*b.c.Lead
+		trackNow, _, _, leadNow := b.aimSkill()
+		lx, lz := b.hostVel[0]*leadNow, b.hostVel[2]*leadNow
 		target := nav.Vec{hx + lx + b.aimOff[0], hy + 1.15 + b.aimOff[1], hz + lz + b.aimOff[2]}
 		if b.aimPt == nil {
 			t := target
 			b.aimPt = &t
 		}
-		k := math.Min(1, math.Max(1, b.c.AimTrack)*dt)
+		k := math.Min(1, math.Max(1, trackNow)*dt)
 		for i := range 3 {
 			b.aimPt[i] += (target[i] - b.aimPt[i]) * k
 		}

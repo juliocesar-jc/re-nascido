@@ -57,36 +57,40 @@
   "catchup": 24.0,
   "warp": 150.0,
   "aim_cone_deg": 12.0,
-  "roll_chance": 0.7,
-  "dodge_cooldown": 1.8,
+  "roll_chance": 0.82,
+  "dodge_cooldown": 1.5,
   "shoot": true,
   "move_shoot": true,
   "aim_speed": 1.8,
-  "shoot_range": 28.0,
-  "fire_rate": 8.0,
+  "shoot_range": 30.0,
+  "fire_rate": 8.5,
   "burst": [
    5.0,
-   10.0
+   11.0
   ],
   "burst_pause": [
-   0.4,
+   0.38,
    1.0
   ],
   "creature": true,
   "reaction": [
-   0.3,
-   0.7
+   0.28,
+   0.68
   ],
-  "aim_track": 24.0,
-  "lead": 0.22,
-  "memory": 3.0,
-  "skill_chance": 0.85,
+  "aim_track": 28.0,
+  "lead": 0.25,
+  "memory": 4.0,
+  "skill_chance": 0.95,
+  "ai_level": 2,
+  "creature_heavy_bits": 8,
+  "creature_skill_bits": 16,
+  "creature_ultimate_bits": 32,
   "survivor_skills": true,
   "reload_threshold": 12.0,
   "spacing": 9.0,
   "roam_chance": 0.3,
   "turn_rate": 7.0,
-  "spread": 0.25,
+  "spread": 0.22,
   "infinite_ammo": false,
   "miss_chance": 0.05
  },

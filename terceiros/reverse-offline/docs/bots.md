@@ -15,8 +15,12 @@ join messages, loading answers, ownership acceptances and an input stream.
    and `SurvivorReady`, then starts its input stream.
 4. **Playing**: an 80 Hz tick reads the tracker's latest positions, asks the brain what to do, builds a
    5-command input window and sends it. Logs include `foe=<slot>` when a target is chosen; with no target a bot roams.
-5. **Death and respawn**: when the host claims a new body for the bot, the stream switches to it. Bodies
-   alternate survivor → creature → survivor; a new survivor body gets a full magazine.
+5. **Death, transformation and respawn**: every body creation record carries `Character/Player/<variant>` or
+   `Character/BOW/<variant>`; the bots use that prefab as the authoritative form (survivor or creature and which
+   character/bioweapon), never spawn-number parity. When the host claims a new body the stream switches to it, old
+   target/aim/skill state is reset, a new survivor gets a full magazine, and the bot's grudges/mood stay with it — it
+   is the same person in another body. Tracked body names refresh every 400 ms and a creation record updates the
+   form immediately, even while the tracker still shows the previous name.
 
 All bots share one process. Bot state is keyed by (your peer, bot peer).
 
@@ -35,13 +39,22 @@ strafing and holding a spot), **flank** (relocate to another spot in the band), 
 the magazine refills), **dodge** (roll or strafe), **search** (no target: walk reachable spots and look around)
 and, for creatures, **chase**.
 
-- **Targets** (`target.go`): every 1-2 s a bot picks who to go after among everyone in the match, people and bots.
-  Bodies carry their kind (`Survivor` or `Creature`, tracked in `internal/bots/kinds.go` from body spawn changes and
-  from the bot's own state). Survivor bots score targets as before (closest, bonus for the current target and those
-  in sight, cost for each other bot on them; someone who just came back is left alone for 5 s). Creature bots only
-  target survivors and ignore other creatures; if the current target turns into a creature they switch at once.
-  A survivor also gives a creature within ~6 m priority over a distant survivor, and a far target beyond `catchup`
-  makes the bot sprint toward the fight with the gun down. Below, "you" is that target.
+- **Targets** (`target.go`): every 1-2 s a bot scores everyone in the match, people and bots, survivor or creature.
+  A transformed player is still the same opponent: transforming into a creature never gets respawn grace, and a
+  target whose body changes form in the same slot is tracked and re-scored immediately. Creatures can hurt and be
+  hurt by other creatures in RE:Verse, so creature bots do not ignore transformed players or other bioweapons; a
+  body within ~4.2 m interrupts the choice lock and wins over distant targets. Survivor respawns keep a short 2 s
+  safety window, creatures get none. Creature urgency fades over ~16 m; a grudge can tilt the choice between
+  similar targets, but its bounded bonus never makes a bot run past someone right in front of it. Beyond
+  `catchup` a survivor sprints with the gun down. Below, "you" is the chosen target.
+- **Mood, grudges and rage** (`internal/bots/social.go`): a bot is one entity across survivor/creature forms and
+  matches of a launcher session. Deaths are blamed on the most recent player aiming at the bot (or its last fight
+  target) and accumulate a per-slot grudge that survives the victim transforming and the bot changing bodies. Rage
+  grows with deaths, improves focus/aim and skill eagerness against that player, pushes movement/aggression and
+  adds impulsive mistakes; it is bounded so closer visible threats still take priority. The mood changes every few
+  seconds like an unpredictable person (calm, aggressive, vengeful, cautious, unpredictable, hot-headed,
+  strategist), scaled by AI level; each mood adjusts target choice, distance, strafing/relocation, roll chance,
+  aim/lead/spread, reaction time and skill cadence.
 - **Navigation**: paths come from the map's walkability grid (`internal/nav`): A* over 0.5 m cells, straightened.
   When the game holds the bot back (its commanded position and the position your game resolved drift apart for
   0.4 s), the bot snaps to the real position, blocks that cell for 20 s and re-plans. Maps without a grid fall
@@ -51,12 +64,15 @@ and, for creatures, **chase**.
   and doesn't cross the map. With `roam_chance` a survivor instead occasionally relocates 18-35 m away from a
   visible target for 12-25 s. With no target at all, both survivors and creatures visit reachable spots (or trail
   nodes) and look around instead of standing still.
-- **Creatures**: a creature always chases its survivor target at `creature_speed` (the start phase of the gait
-  covers 1.4 m/s) and stops at `creature_follow` m to strike. It cycles normal, special and ultimate attacks
-  (`creature_attack_bits`, `creature_skill_bits`, `creature_ultimate_bits`) according to `skill_chance`, with
-  cooldowns, instead of only walking or only attacking when a timer allows it.
+- **Creatures**: a creature chases and intercepts its target (leading the target's velocity) at `creature_speed`
+  and stops at `creature_follow` m to strike. Each bioweapon variant has its own skill ranges (`internal/bots/creatures.go`):
+  Nemesis fires its rocket/lock-on skills at range, Hunter uses its ranged acid, gap closers such as Tyrant/Jack/Lycan
+  dash from mid range, and Fat Molded stays close. Ranged skills send `LookAt` with an aim ray, have separate
+  special/ultimate/heavy cooldowns and stop the chase at skill range while a ranged skill is ready. Hard/Nightmare
+  also use `HEAVY_ATTACK` (`0x8`) against close targets; Easy/Medium do not. Normal attacks obey
+  `creature_attack_pause`; specials/ultimates are never gated to the 1.9 m melee reach anymore.
 - **Shooting**: only with line of sight on the grid, within `shoot_range`, after a `reaction` delay and outside
-  a 5 s grace period after the target respawns. With `move_shoot` (default) a bot keeps walking its path while the gun
+  a 2 s grace period after the target respawns (never after a creature transformation). With `move_shoot` (default) a bot keeps walking its path while the gun
   is up, at `aim_speed` instead of `speed`; without `move_shoot` it stands still to shoot and does not strafe in
   the band. One aim offset per burst (`miss_chance` of them clear misses 1.2-2.2 m beside the
   target, otherwise within `spread`), eased toward at `aim_track` and led `lead` s ahead of where the target is
@@ -71,10 +87,14 @@ and, for creatures, **chase**.
   at 15 m to 3° at 40 m), it rolls (`roll_chance`) or strafes sideways onto walkable floor, at most every
   `dodge_cooldown` s. A failed side-step does not consume the cooldown. In a fight, bots also strafe sideways in
   the band.
-- **Skills**: with `skill_chance` a survivor pulses one of the four character skill orders (`Precede` bits
-  0x1000..0x8000) while standing in a fight (not while approaching, reloading, rolling or already pulsing a
-  skill); the host rejects the ones not currently executable, so the bot cycles through them (`survivor_skills`,
-  default true). Creatures prefer their special/ultimate attack when allowed and the cooldown has passed.
+- **Skills** (`internal/bots/skills.go`): each character variant maps two active skills with their motion type
+  (full/upper body, melee/device/toggle range and hold); the bot can start skills in approach, fight, retreat or
+  push whenever a target is in range, never while reloading/rolling. The command sets both the matching `Precede`
+  order (`0x1000..0x8000`) and non-zero `St8c` skillBits (Active|Trigger edge, then Active, released with a
+  PrecedeID bump; full-body skills drop `FOCUS_HOLD` and aim ray). Cadence scales from ~30-60 s on Easy to
+  ~1.3-3 s on Nightmare and shortens with rage/SkillLove; `skill_chance` multiplies it and is configurable.
+  Creature specials/ultimates use per-variant ranges, `LookAt` aim for ranged attacks, separate cooldowns, and
+  are used on both approach and melee; `creature_heavy_bits` enables heavy attacks on Hard/Nightmare.
 - **Height**: from the position your game resolved, otherwise from the grid's floor.
 
 ## Characters
@@ -99,12 +119,14 @@ different learned characters; the panel can pin one per bot (`bot_characters` in
 | `creature_attack_bits` | 4 | creature normal attack input (4 = normal attack, 0 = never attack) |
 | `creature_skill_bits` | 16 (0x0010) | creature special skill input bit |
 | `creature_ultimate_bits` | 32 (0x0020) | creature ultimate input bit |
+| `creature_heavy_bits` | 8 (0x0008) | creature heavy attack bit (used on Hard/Nightmare) |
+| `ai_level` | 2 | 0 Easy, 1 Medium, 2 Hard, 3 Nightmare; scales advanced tactics, mood intensity, skill cadence and creature abilities |
 | `creature_attack_range` | 1.9 | m: press the attack when this close to the target |
 | `creature_speed` | 4.2 | m/s of the creature's walk loop (its start phase covers 1.4 m/s) |
 | `creature_follow` | 1.3 | m: distance at which the creature stops and strikes |
 | `creature_attack_pause` | [0.8, 1.5] | s between normal attacks |
 | `survivor_skills` | true | survivor bots try their character skills in combat |
-| `skill_chance` | 0.85 | chance/weight for using special attacks and skills |
+| `skill_chance` | 0.95 | scaling factor for using special attacks and skills (multiplies the cooldown gap) |
 | `reload_threshold` | 12 | start a reload during a lull when the magazine is this low (0 = off) |
 | `fire_rate` | 8 | shots per second within a burst |
 | `burst` | [5, 10] | shots per burst (min, max) |

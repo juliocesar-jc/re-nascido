@@ -86,7 +86,8 @@ type botPrefs struct {
 	AimTrack     float64    `json:"aim_track"`    // how fast the aim follows a moving target (1/s)
 	Lead         float64    `json:"lead"`         // seconds of the target's movement aimed ahead
 	Memory       float64    `json:"memory"`       // seconds a bot stays alert after losing sight
-	SkillChance  float64    `json:"skill_chance"` // how often creature abilities are used
+	SkillChance  float64    `json:"skill_chance"` // how often abilities and skills are used
+	AILevel      int        `json:"ai_level"`     // 0 easy, 1 medium, 2 hard, 3 nightmare
 }
 
 // prefs is the part of panel.Settings the player changes here.
@@ -181,28 +182,38 @@ func decode(answer map[string]any, v any) error {
 	return json.Unmarshal(b, v)
 }
 
-// level is one difficulty: how the bots shoot, dodge and move.
+// level is one difficulty: how the bots shoot, dodge, use abilities and move. AI is 0 easy, 1 medium, 2 hard and
+// 3 nightmare; the bots use it to scale advanced mechanics (skills, rage, personalities, pincers, creature abilities).
 type level struct {
 	Miss, Spread, Fire, Burst, Pause, React, Roll, Range, Speed, AimSpeed, Near, Far float64
 	AimTrack, Lead, Memory, SkillChance                                              float64
+	AI                                                                               int
 }
 
 var levels = []level{
-	{.55, .9, 4, 4, 1.5, .9, .3, 28, 3.9, 1.8, 7, 14, 8, .08, 1.2, .25},
-	{.3, .5, 6, 7, .8, .5, .5, 28, 3.9, 1.8, 7, 14, 14, .16, 2, .5},
-	{.05, .25, 8, 10, .4, .3, .7, 28, 3.9, 1.8, 7, 14, 24, .22, 3, .85},
+	{.55, .85, 4.5, 5, 1.3, .85, .30, 28, 3.9, 1.8, 7, 14, 8, .08, 1.2, .25, 0},   // easy
+	{.25, .42, 6.5, 9, .65, .50, .55, 28, 3.9, 1.8, 7, 14, 18, .18, 2.5, .65, 1},  // medium
+	{.05, .22, 8.5, 11, .38, .28, .82, 30, 3.9, 1.8, 7, 14, 28, .25, 4.0, .95, 2}, // hard
+	{.02, .15, 9.5, 12, .22, .20, .92, 38, 3.9, 1.8, 7, 14, 36, .30, 5.0, 1.0, 3}, // nightmare
 }
 
 func (b botPrefs) level() level {
 	return level{b.Miss, b.Spread, b.FireRate, b.Burst[1], b.BurstPause[0], b.Reaction[0], b.Roll, b.Range, b.Speed, b.AimSpeed,
-		b.Near, b.Far, b.AimTrack, b.Lead, b.Memory, b.SkillChance}
+		b.Near, b.Far, b.AimTrack, b.Lead, b.Memory, b.SkillChance, b.AILevel}
 }
 
 // near compares two difficulties that went through a file.
 func (l level) near(o level) bool {
 	a, b := reflect.ValueOf(l), reflect.ValueOf(o)
 	for i := range a.NumField() {
-		if math.Abs(a.Field(i).Float()-b.Field(i).Float()) > .001 {
+		fa, fb := a.Field(i), b.Field(i)
+		if fa.Kind() == reflect.Int {
+			if fa.Int() != fb.Int() {
+				return false
+			}
+			continue
+		}
+		if math.Abs(fa.Float()-fb.Float()) > .001 {
 			return false
 		}
 	}
@@ -212,7 +223,7 @@ func (l level) near(o level) bool {
 func (b *botPrefs) setLevel(l level) {
 	b.Miss, b.Spread, b.FireRate, b.Roll = l.Miss, l.Spread, l.Fire, l.Roll
 	b.Range, b.Speed, b.AimSpeed, b.Near, b.Far = l.Range, l.Speed, l.AimSpeed, l.Near, l.Far
-	b.AimTrack, b.Lead, b.Memory, b.SkillChance = l.AimTrack, l.Lead, l.Memory, l.SkillChance
+	b.AimTrack, b.Lead, b.Memory, b.SkillChance, b.AILevel = l.AimTrack, l.Lead, l.Memory, l.SkillChance, l.AI
 	b.Burst, b.BurstPause, b.Reaction = [2]float64{1, l.Burst}, [2]float64{l.Pause, 0}, [2]float64{l.React, l.React + .4}
 }
 
