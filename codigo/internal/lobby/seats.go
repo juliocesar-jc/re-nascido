@@ -95,7 +95,9 @@ func (l *Lobby) balance() {
 		if !s.private() || s.JoinDisabled || !s.allJoined() {
 			continue
 		}
-		if l.Bots == 0 || !s.reservedHas(HostAccount) {
+		// A room opened by a friend gets no bots: its match runs on the friend's game, which the bots cannot answer.
+		// It waited half a minute for them and then put them out, and until then nobody could start.
+		if l.Bots == 0 || s.Representative != HostAccount {
 			for s.spareBot() != "" {
 				l.leaveSession(s, s.spareBot(), "")
 			}
