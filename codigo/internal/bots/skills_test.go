@@ -335,3 +335,10 @@ func TestCreatureSkillsObeyEnergy(t *testing.T) {
 		t.Fatalf("Nemesis stops at %.1f m for a skill it cannot pay for", rr)
 	}
 }
+
+func TestSkillActiveBit(t *testing.T) {
+	// Stealth is pressed with 0x5 (active + trigger) on slot 1 and the blade with 0x50 on slot 2.
+	if skillActiveBit(1)|skillTriggerBit(1) != 0x5 || skillActiveBit(2)|skillTriggerBit(2) != 0x50 {
+		t.Fatal("skill bits do not add up to the pressed values")
+	}
+}

@@ -387,11 +387,13 @@ func TestPressureClosesDistance(t *testing.T) {
 	}
 }
 
-// Trigger discipline shortens bursts at long range instead of dumping a full magazine.
+// Trigger discipline shortens bursts at long range instead of dumping a full magazine, and how much is the
+// difficulty: a Medium bot taps at range, a Nightmare one keeps the trigger down.
 func TestBurstDisciplineByDistance(t *testing.T) {
-	run := func(dist float64) int {
+	run := func(level int, dist float64) int {
 		Reset()
 		cfg := Defaults()
+		cfg.AILevel = level
 		cfg.Burst, cfg.Far, cfg.Catchup, cfg.ShootRange = [2]int{10, 10}, 10, 100, 50
 		cfg.Reaction, cfg.TurnRate = [2]float64{0, 0}, 100
 		b := New(cfg, nil)
@@ -405,10 +407,13 @@ func TestBurstDisciplineByDistance(t *testing.T) {
 		b.Step(0.1, 0.01, Host{X: dist}, &res)
 		return b.burstLeft
 	}
-	near, far := run(5), run(25)
+	near, far := run(1, 5), run(1, 25)
 	// One burst in ten varies by a round either way, so a bot does not always fire the same count.
 	if near < 9 || near > 11 || far >= near || far < 1 || far > 5 {
 		t.Fatalf("burst sizes near=%d far=%d, want about 10 at 5 m and a short burst (2-4, give or take one) at 25 m", near, far)
+	}
+	if hard := run(3, 25); hard < 7 {
+		t.Fatalf("a Nightmare bot fires only %d rounds at 25 m: it hesitates", hard)
 	}
 }
 
