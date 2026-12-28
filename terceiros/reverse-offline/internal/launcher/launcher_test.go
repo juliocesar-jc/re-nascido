@@ -2,6 +2,7 @@ package launcher
 
 import (
 	"os"
+
 	"path/filepath"
 	"regexp"
 	"testing"
@@ -73,7 +74,7 @@ func TestPrefs(t *testing.T) {
 	if f, ok := b["friends"].([]any); !ok || len(f) != 0 { // without it, the last friend could not be removed
 		t.Error(b["friends"])
 	}
-	if r := b["bot"].(map[string]any)["burst"].([]any); r[1].(float64) != 10 {
+	if r := b["bot"].(map[string]any)["burst"].([]any); r[1].(float64) != 11 {
 		t.Error(r)
 	}
 }
@@ -87,5 +88,21 @@ func TestAnyoneHere(t *testing.T) {
 	}
 	if anyoneHere(nil) {
 		t.Error("nobody is somebody")
+	}
+}
+
+func TestNightmareLevel(t *testing.T) {
+	if len(levels) != 4 || levels[3].AI != 3 {
+		t.Fatalf("level table: %+v", levels)
+	}
+	var p prefs
+	p.Bot.setLevel(levels[3])
+	if p.Bot.level() != levels[3] || p.Bot.AILevel != 3 {
+		t.Fatalf("nightmare level: %+v", p.Bot)
+	}
+	for i := 0; i < 3; i++ {
+		if !(levels[i+1].Miss < levels[i].Miss && levels[i+1].SkillChance > levels[i].SkillChance && levels[i+1].React < levels[i].React) {
+			t.Errorf("difficulty %d not harder than %d: %+v vs %+v", i+1, i, levels[i+1], levels[i])
+		}
 	}
 }

@@ -48,7 +48,7 @@ O servidor oficial do Resident Evil Re:Verse foi desligado, e sem ele o jogo nã
 | **Conquistas** | Ganhe jogando, com aviso dentro do jogo, ou libere todas ou só as que quiser |
 | **Tudo liberado** | Passe Premium, itens da loja e os pacotes que eram vendidos à parte |
 | **Amigos** | Uma lista de quem você conhece: quem está hospedando, quem entra direto e quem está bloqueado |
-| **Bots do seu jeito** | Três dificuldades prontas, 11 personagens, nomes e 16 ajustes finos |
+| **Bots do seu jeito** | Quatro dificuldades (Fácil a Pesadelo), 11 personagens, personalidades e fúria, nomes e 16 ajustes finos |
 | **Três idiomas** | Português, inglês e espanhol, trocados na hora |
 | **Steam ou pasta** | Acha o jogo pela Steam ou usa a pasta que você apontar |
 | **Diagnóstico** | Um botão testa tudo e diz, em português claro, o que falta |
@@ -150,7 +150,7 @@ Pode trocar entre o controle, o teclado e o mouse a qualquer momento.
 | Item | O que muda |
 |---|---|
 | **Bots** | De 1 a 5 |
-| **Dificuldade** | Fácil, Médio, Difícil ou Personalizada. Na Personalizada, dezesseis ajustes de mira, tiro, movimento e habilidades aparecem logo abaixo |
+| **Dificuldade** | Fácil, Médio, Difícil, **Pesadelo** ou Personalizada. Na Personalizada, dezesseis ajustes de mira, tiro, movimento e habilidades aparecem logo abaixo; os bots usam habilidades, esquivas, fúria e personalidades que mudam durante a partida |
 | **Mapa** | Aleatório, Delegacia de Raccoon City, Casa dos Baker, Vilarejo, Tutorial ou Área de treino. Escolher o mapa é experimental |
 | **Duração** | De 1 a 30 minutos. O padrão do jogo é 5, e mudar é experimental |
 | **Nomes e personagens** | Abre a aba Bots, em Opções |
