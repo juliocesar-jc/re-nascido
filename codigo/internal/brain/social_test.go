@@ -51,3 +51,34 @@ func TestRageSurvivesVictimTransformation(t *testing.T) {
 		t.Fatalf("grace applied to transformed grudge victim: %.2f", b.graceUntil)
 	}
 }
+
+func TestAimErrsLikeAHand(t *testing.T) {
+	b := New(Defaults(), nil)
+	b.pos = &nav.Vec{}
+	calm := func() float64 { b.settle = 1; b.hostVel = nav.Vec{}; return b.aimStrain(0, 10, 10) }
+	if got := calm(); got != 1 {
+		t.Fatalf("a still target at close range, after the first burst: strain %v, want 1", got)
+	}
+	b.settle, b.hostVel = 0, nav.Vec{}
+	first := b.aimStrain(0, 10, 10)
+	b.settle = 3
+	steady := b.aimStrain(0, 10, 10)
+	if !(first > 1 && steady < 1) {
+		t.Errorf("first burst %v should be harder and the fourth %v easier than 1", first, steady)
+	}
+	b.settle = 1
+	if near, far := b.aimStrain(0, 10, 10), b.aimStrain(0, 28, 28); !(far > near*1.5 && far <= 2.2) {
+		t.Errorf("far %v should be clearly harder than near %v, and bounded", far, near)
+	}
+	b.hostVel = nav.Vec{4, 0, 0} // running across
+	across := b.aimStrain(0, 10, 10)
+	b.hostVel = nav.Vec{0, 0, 4} // running straight away
+	along := b.aimStrain(0, 10, 10)
+	if !(across > along && along == 1) {
+		t.Errorf("across %v should be harder than along %v (want 1)", across, along)
+	}
+	b.settle, b.hostVel = 0, nav.Vec{9, 0, 0}
+	if worst := b.aimStrain(0, 60, 60); worst > 2.2*1.6*1.35+1e-9 {
+		t.Errorf("strain is not bounded: %v", worst)
+	}
+}

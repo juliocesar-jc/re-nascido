@@ -54,6 +54,7 @@ type State struct {
 	Pad                  string // one of Chords, or Off
 	HasPad               bool   // there is a controller; the overlay finds out by itself
 	Quiet                bool   // no notices over the game
+	SkipIntro            bool   // skip the logos the game opens with
 	InMatch              bool
 }
 

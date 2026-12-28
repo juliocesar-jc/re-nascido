@@ -24,6 +24,7 @@ import (
 	"renascido/internal/bots"
 	"renascido/internal/door"
 	"renascido/internal/httpapi"
+	"renascido/internal/keeper"
 	"renascido/internal/logx"
 	"renascido/internal/overlay"
 	"renascido/internal/server"
@@ -84,8 +85,9 @@ type Settings struct {
 	// The overlay over the game (internal/overlay): its key, or "off", and whether it also shows short notices.
 	OverlayKey   string `json:"overlay_key"`
 	OverlayQuiet bool   `json:"overlay_quiet"`
-	OverlayPad   string `json:"overlay_pad"`         // one of overlay.Chords, or "off"
-	WonQuiet     bool   `json:"won_quiet,omitempty"` // no notice over the game for an achievement
+	OverlayPad   string `json:"overlay_pad"`          // one of overlay.Chords, or "off"
+	WonQuiet     bool   `json:"won_quiet,omitempty"`  // no notice over the game for an achievement
+	SkipIntro    bool   `json:"skip_intro,omitempty"` // the overlay skips the logos the game opens with
 	// Where the game comes from (setup.Source): "steam", "external" or "" = as in the installer; GameExe is the
 	// program found in the chosen folder, kept when the player goes back to Steam.
 	Source  string `json:"source,omitempty"`
@@ -232,6 +234,9 @@ func (p *Panel) clean(in map[string]any) Settings {
 	}
 	if v, ok := in["won_quiet"].(bool); ok {
 		s.WonQuiet = v
+	}
+	if v, ok := in["skip_intro"].(bool); ok {
+		s.SkipIntro = v
 	}
 	if v, ok := in["friend_bots"].(bool); ok {
 		s.FriendBots = v
@@ -1219,6 +1224,7 @@ func (p *Panel) Prepare() {
 	go p.look()
 	go p.lookForUpdate()
 	p.over = overlay.Start(overlay.Source{State: p.overlayState, Logo: Logo, Do: p.overlayDo})
+	keeper.Start(tracker.GameExe) // the game keeps the Premium Pass and the packs when it goes back to the title
 	go p.watchWon()
 	os.MkdirAll(p.r().Logs(), 0o755)
 	if f, err := os.Create(p.r().Logs("falha.log")); err == nil { // the window closes with a crash; its text stays here
