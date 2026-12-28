@@ -209,7 +209,7 @@ different learned characters; the panel can pin one per bot (`bot_characters` in
 | `shoot_range` | 28 | m |
 | `reaction` | [0.3, 0.7] | s before opening fire after seeing you |
 | `memory` | 3 | s a bot stays alert after losing sight of a target: if it reappears within this it fires without a new reaction delay |
-| `lead` | 0.22 | s of the target's movement the bot aims ahead of it |
+| `lead` | 0.22 | how much of the delay the bot makes up for when aiming at a moving target: 0.29 is all of it, 0 none (the delay itself, about 0.03 to 0.18 s, is measured, see `leadTime`) |
 | `aim_track` | 24 | how fast the aim follows its target, 1/s (higher snaps faster) |
 | `speed` | 3.9 | run speed, m/s |
 | `near`, `far` | 7, 14 | preferred distance from you, m |

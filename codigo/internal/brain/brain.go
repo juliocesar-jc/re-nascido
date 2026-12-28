@@ -685,6 +685,26 @@ func (b *Brain) trackHost(now, hx, hy, hz float64) {
 	b.hostPrev = &[4]float64{hx, hy, hz, now}
 }
 
+// fullLead is the `lead` setting of the best difficulty: the one that makes up for all of the delay.
+const (
+	fullLead  = 0.29
+	shotDelay = 0.03 // s from the bot's command to the host casting the ray
+)
+
+// leadTime is how far ahead of the target's last known position the bot aims, in seconds. Guns here hit the instant
+// they fire, so the only thing to make up for is how old the bot's picture of the target is: the position is read
+// from the game every 100 ms and the shot takes a moment to reach the host. A perfect player leads by exactly
+// that; `lead` (0..fullLead) says how much of it this bot manages, so the weaker ones trail behind a runner.
+// Leading by the setting itself, up to 0.29 s, put the aim 1.4 m in front of anyone running: only people standing
+// still got hit, at every difficulty, and the better the bot the worse it missed.
+func (b *Brain) leadTime(now, lead float64) float64 {
+	age := 0.05
+	if b.hostPrev != nil {
+		age = math.Max(0, math.Min(0.15, now-b.hostPrev[3]))
+	}
+	return (age + shotDelay) * math.Max(0, math.Min(1.1, lead/fullLead))
+}
+
 // place keeps the bot at its real position when the game reports one, detects being blocked by a prop and sets the
 // floor height. false = the body has no position yet.
 func (b *Brain) place(now, dt float64, resolved *nav.Vec) bool {
@@ -1345,7 +1365,8 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 		}
 		// aim where the target is going, not where it was
 		trackNow, _, _, leadNow := b.aimSkill()
-		lx, lz := b.hostVel[0]*leadNow, b.hostVel[2]*leadNow
+		leadT := b.leadTime(now, leadNow)
+		lx, lz := b.hostVel[0]*leadT, b.hostVel[2]*leadT
 		target := nav.Vec{hx + lx + b.aimOff[0], hy + 1.15 + b.aimOff[1], hz + lz + b.aimOff[2]}
 		if b.aimPt == nil {
 			t := target
