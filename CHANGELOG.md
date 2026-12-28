@@ -24,7 +24,7 @@
   - **Criaturas com a barra de energia de verdade:** as habilidades das criaturas gastam a mesma energia que gastam para uma pessoa e esperam a barra encher.
   - **Combos:** colada em você, a criatura emenda um ataque no outro. No Pesadelo ela não dá respiro enquanto você estiver ao alcance; no Fácil e no Médio sobra uma brecha entre os combos para fugir ou revidar.
   - **Criatura não larga a vítima:** fica em cima do mesmo alvo até ele morrer. Só desiste se o perder de vista por 6 segundos, ou para revidar em quem bate nela de perto.
-  - **Criatura parada atrás de parede:** ela parava na distância de uma habilidade mesmo sem ver o alvo, e ficava ali. Agora só para com o alvo à vista.
+  - **Criatura parada perto do alvo:** ela parava na distância de uma habilidade pronta mesmo sem ver o alvo, ou sem conseguir usá-la, e ficava ali sem atacar. Agora só para com o alvo à vista, e se a habilidade não sair em meio segundo ela parte para o corpo a corpo.
   - **Golpe de perto:** com o chute, o soco, a lâmina ou a investida prontos, o bot vem para cima atirando, acerta e volta a atirar, em qualquer dificuldade.
   - **Hunk furtivo:** fica invisível, para de atirar e vai buscar você com a lâmina. No Difícil e no Pesadelo ele dá a volta para chegar pelas costas.
   - **Contra criatura:** o bot sobrevivente recua atirando e rola para fora do alcance quando ela encosta.
