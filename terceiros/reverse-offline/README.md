@@ -112,7 +112,7 @@ Needs Go 1.23+: `scripts/linux/build.sh` (builds both `reverse-offline` and `rev
 `scripts\windows\build.bat`.
 
 ## Known limitations
-- Bots in creature form (after dying) close in and use the normal attack only; the attack input is new and little tested.
+- Bots in creature form use per-bioweapon normal/heavy/special/ultimate attacks at their proper ranges (with look-at aim for ranged skills) and chase transformed players; see `docs/bots.md` for the new ability tables, rage/moods and Nightmare difficulty.
 - Furniture and small props are not in the navigation grids; bots learn those spots by bumping into them.
 - An intermittent stall at 92% loading with 3 bots; a fix is in, unconfirmed. Restarting the server clears it.
 - Bot hosts mode is a replay: that bot doesn't move or fight on its own.

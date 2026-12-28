@@ -21,7 +21,7 @@ import (
 
 // Version is of this program. The release it goes in is called "v" + Version, and has the program as Asset. Release
 // builds may override it with -ldflags -X so the tag and the binary can never disagree.
-var Version = "1.0.0-rc4"
+var Version = "1.0.0-rc5"
 
 const (
 	Asset   = "RE-NASCIDO.exe"

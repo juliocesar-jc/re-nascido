@@ -6,8 +6,10 @@ import (
 	"reverse-offline/internal/nav"
 )
 
-// Who a bot goes after. Everyone in the match is fair game, people and bots alike: the closest one it can see, with
-// some loyalty to the one it is already fighting and some reluctance to join a crowd.
+// Who a bot goes after. Every body in the match is fair game, people and bots alike and in either form: in
+// RE:Verse a transformed player is still the same opponent, and bioweapons can hurt other bioweapons. The bot
+// prefers nearby, visible targets, reacts immediately to someone in its face, and lets its mood and grudges tilt
+// the choice without ever ignoring an obvious threat right beside it.
 
 // Kind is what a body is in the match: a survivor or a creature (bioweapon).
 type Kind uint8
@@ -20,20 +22,22 @@ const (
 // Body is someone else in the match, as the tracker sees them.
 type Body struct {
 	Host
-	Slot int
-	Name string // changes with each new life
-	Bot  bool
-	Kind Kind
+	Slot    int
+	Name    string // changes with each new life
+	Bot     bool
+	Kind    Kind
+	Variant string // prefab variant: Leon, Jill, FatMolded, Nemesis...
 }
 
 const (
-	graceTime            = 5.0  // s a player who just came back is left alone
+	graceTime            = 2.0  // s a respawned survivor is left alone (creature transformation never gets grace)
 	respawnJump          = 15.0 // m in one look: nobody runs that fast
 	keepBonus            = 8.0  // m the current target counts as closer
 	seenBonus            = 14.0 // m closer when in sight
 	crowdCost            = 7.0  // m further for each other bot on them
-	creatureCloseRange   = 6.0  // m: a creature this close is in the survivor's face
-	creatureCloseBonus   = 25.0 // m closer for a survivor: deal with the creature first
+	creatureCloseRange   = 6.0  // m: a creature this close is in the bot's face
+	creatureCloseBonus   = 24.0 // weight of creature urgency at point blank
+	creatureThreatRange  = 16.0 // m over which creature urgency fades
 	floorCost            = 8.0  // m further on another floor
 	threatRange          = 40.0
 	aimConeCloseDistance = 15.0
@@ -43,12 +47,14 @@ const (
 	noTarget             = -1
 	eyeHeight            = 1.4
 	otherFloorDY         = 2.5
+	interruptRange       = 4.2 // m: someone this close interrupts the choice lock
+	rageTargetRange      = 35.0
 )
 
 type sighting struct {
 	name string
 	x, z float64
-	safe float64 // until when to leave them alone
+	safe float64 // until when to leave a respawned survivor alone
 }
 
 // together tells whether a bot is in this match: those of earlier ones stopped at some other time.
@@ -62,24 +68,41 @@ func (b *Brain) Choose(now float64, me nav.Vec, bodies []Body) (Body, bool) {
 	b.threats = bodies
 	for _, x := range bodies {
 		s, known := b.seen[x.Slot]
-		if known && (s.name != x.Name || dist2(s.x, s.z, x.X, x.Z) > respawnJump) {
-			s.safe = now + graceTime
+		changed := known && (s.name != x.Name || dist2(s.x, s.z, x.X, x.Z) > respawnJump)
+		if changed {
+			if x.Kind == Survivor {
+				s.safe = now + graceTime // a respawned survivor has a short invulnerability
+			} else {
+				s.safe = 0 // transforming into a creature must never make the bot look away
+			}
 		}
 		s.name, s.x, s.z = x.Name, x.X, x.Z
 		b.seen[x.Slot] = s
 	}
+
 	at := -1
 	for i, x := range bodies {
 		if x.Slot == b.target {
 			at = i
 		}
 	}
-	if at >= 0 && now < b.nextChoice && (!b.Melee || bodies[at].Kind == Survivor) {
-		return bodies[at], true
+	// Same slot, new body/form (transformation or respawn): reset tracking without dropping the fight.
+	if at >= 0 && (b.targetName != bodies[at].Name || b.targetKind != bodies[at].Kind) {
+		b.adoptTarget(bodies[at], now)
+	}
+	// Someone literally in the bot's face interrupts the choice lock, including a player who just transformed.
+	near := b.nearestThreat(me, bodies)
+	if at >= 0 && now < b.nextChoice {
+		if near < 0 || near == at || dist2(me[0], me[2], bodies[at].X, bodies[at].Z) <= dist2(me[0], me[2], bodies[near].X, bodies[near].Z)+0.8 {
+			return bodies[at], true
+		}
+		b.adoptTarget(bodies[near], now)
+		b.nextChoice = now + uniform(choiceLo, choiceHi)
+		return bodies[near], true
 	}
 	b.nextChoice = now + uniform(choiceLo, choiceHi)
 	if len(bodies) == 0 {
-		b.retarget(noTarget)
+		b.clearTarget()
 		return Body{}, false
 	}
 	crowd := map[int]int{}
@@ -90,15 +113,15 @@ func (b *Brain) Choose(now float64, me nav.Vec, bodies []Body) (Body, bool) {
 		}
 	}
 	teamMu.Unlock()
+	persona := b.social.p
 	best, cost := -1, math.Inf(1)
 	for i, x := range bodies {
-		if b.Melee && x.Kind != Survivor {
-			continue // a creature only hunts survivors; chasing other creatures is pointless
-		}
 		d := dist2(me[0], me[2], x.X, x.Z)
-		c := d + crowdCost*float64(crowd[x.Slot])
-		if !b.Melee && x.Kind == Creature && d <= creatureCloseRange {
-			c -= creatureCloseBonus // a creature in the face beats a distant survivor
+		// Aggressive moods care a little less about distance; cautious ones keep their distance.
+		c := d * (1 + 0.22*(0.5-persona.Aggression))
+		c += crowdCost * float64(crowd[x.Slot])
+		if x.Kind == Creature && d < creatureThreatRange {
+			c -= creatureCloseBonus * (1 - d/creatureThreatRange)
 		}
 		if math.Abs(x.Y-me[1]) > otherFloorDY {
 			c += floorCost
@@ -106,59 +129,141 @@ func (b *Brain) Choose(now float64, me nav.Vec, bodies []Body) (Body, bool) {
 		if x.Slot == b.target {
 			c -= keepBonus
 		}
-		if now < b.seen[x.Slot].safe {
+		if now < b.seen[x.Slot].safe && x.Kind == Survivor {
 			c += seenBonus
 		} else if b.Map != nil && b.Map.LOS(nav.Vec{me[0], me[1] + eyeHeight, me[2]}, nav.Vec{x.X, x.Y + eyeHeight, x.Z}) {
 			c -= seenBonus
+		}
+		// A grudge tilts the choice between similar targets but never makes the bot run past someone in its face:
+		// the discount is bounded and falls off with distance. Vengeful moods feel it more.
+		if r := b.RageAt(x.Slot); r > 0 && d <= rageTargetRange {
+			v := 0.6 + 0.8*persona.Vengeance // 1.0 at neutral
+			bonus := math.Min(12.0, (3.5+4.5*math.Min(1.5, r))*v)
+			bonus *= 1 - 0.35*d/rageTargetRange
+			c -= bonus
+		}
+		if x.Slot == b.social.lastAttacker && now-b.social.lastAttackerAt < 4 {
+			c -= 2 + 3*math.Min(1, b.RageAt(x.Slot))
 		}
 		if c < cost {
 			best, cost = i, c
 		}
 	}
 	if best < 0 {
-		b.retarget(noTarget)
+		b.clearTarget()
 		return Body{}, false
 	}
-	b.retarget(bodies[best].Slot)
+	b.adoptTarget(bodies[best], now)
 	return bodies[best], true
 }
 
-// retarget turns to someone else. What was known about the last one (speed, reaction, aim) says nothing about them.
-func (b *Brain) retarget(slot int) {
-	if slot == b.target {
+// nearestThreat returns the index of the closest body literally in the bot's face, or -1.
+func (b *Brain) nearestThreat(me nav.Vec, bodies []Body) int {
+	best, bestD := -1, math.Inf(1)
+	reach := interruptRange + 0.8*(b.social.p.Aggression-0.5)
+	for i, x := range bodies {
+		d := dist2(me[0], me[2], x.X, x.Z)
+		if d <= reach && math.Abs(x.Y-me[1]) <= otherFloorDY && d < bestD {
+			best, bestD = i, d
+		}
+	}
+	return best
+}
+
+// adoptTarget switches to a body, resetting tracking state that belonged to the last one. A same-slot body change
+// (transformation) keeps the fight but gets a short human reaction instead of a full one.
+func (b *Brain) adoptTarget(x Body, now float64) {
+	sameSlot := x.Slot == b.target
+	if sameSlot && b.targetName == x.Name && b.targetKind == x.Kind {
 		return
 	}
-	b.target = slot
+	b.target, b.targetName, b.targetKind = x.Slot, x.Name, x.Kind
 	teamMu.Lock()
-	aims[b] = slot
+	aims[b] = x.Slot
 	teamMu.Unlock()
 	b.hostPrev, b.hostVel, b.lastHost, b.trailCut = nil, nav.Vec{}, nil, true
 	b.seenSince, b.lostAt, b.losT, b.LOS = nil, 0, -1, false
 	b.burstLeft, b.wasFiring, b.aimPt = 0, false, nil
 	b.sawAt, b.lastSeen, b.strafeTill, b.strafeOK, b.nextStrafe = 0, nav.Vec{}, 0, false, 0
-	b.graceUntil = b.seen[slot].safe
+	b.graceUntil = 0
+	if x.Kind == Survivor {
+		b.graceUntil = b.seen[x.Slot].safe
+	}
+	if sameSlot {
+		// The same player changed form in front of the bot: notice quickly, but still like a person.
+		delay := math.Max(0.04, math.Min(0.14, b.c.Reaction[0]*0.35))
+		t := now + delay
+		b.seenSince = &t
+		b.nextChoice = now + 0.35
+	}
 }
 
-// aimedAt tells whether the target, or any person, points a gun this way. The aim cone is full up to 15 m and tapers
-// linearly to 3 degrees at 40 m, so a distant glance does not cancel a burst or trigger a roll.
-func (b *Brain) aimedAt(target Host) bool {
-	at := func(h Host) bool {
-		dx, dz := b.pos[0]-h.X, b.pos[2]-h.Z
-		d := math.Hypot(dx, dz)
-		if !h.HasYaw || d >= threatRange {
-			return false
-		}
-		cone := b.c.AimConeDeg
-		if d > aimConeCloseDistance {
-			cone += (aimConeFarDeg - cone) * (d - aimConeCloseDistance) / (threatRange - aimConeCloseDistance)
-		}
-		return math.Abs(wrap(yawTo(dx, dz)-h.Yaw)) < cone*math.Pi/180
+func (b *Brain) clearTarget() {
+	b.target, b.targetName, b.targetKind = noTarget, "", Survivor
+	b.nextChoice = 0
+	b.graceUntil = 0
+	teamMu.Lock()
+	delete(aims, b)
+	teamMu.Unlock()
+}
+
+// aimingAt tells whether h points a gun/claw this way, with line of sight when the map is known.
+func (b *Brain) aimingAt(h Host) bool {
+	if b.pos == nil || !h.HasYaw {
+		return false
 	}
-	if at(target) {
+	dx, dz := b.pos[0]-h.X, b.pos[2]-h.Z
+	d := math.Hypot(dx, dz)
+	if d >= threatRange {
+		return false
+	}
+	cone := b.c.AimConeDeg
+	if d > aimConeCloseDistance {
+		cone += (aimConeFarDeg - cone) * (d - aimConeCloseDistance) / (threatRange - aimConeCloseDistance)
+	}
+	if math.Abs(wrap(yawTo(dx, dz)-h.Yaw)) >= cone*math.Pi/180 {
+		return false
+	}
+	if b.Map != nil {
+		return b.Map.LOS(nav.Vec{b.pos[0], b.pos[1] + eyeHeight, b.pos[2]}, nav.Vec{h.X, h.Y + eyeHeight, h.Z})
+	}
+	return true
+}
+
+// scanThreats returns whether anyone aims at the bot and remembers the closest attacker for when the bot dies.
+func (b *Brain) scanThreats(now float64, target Host) bool {
+	aimed := false
+	best, bestD := noTarget, math.Inf(1)
+	try := func(slot int, h Host) {
+		if !b.aimingAt(h) {
+			return
+		}
+		aimed = true
+		d := dist2(b.pos[0], b.pos[2], h.X, h.Z)
+		if d < bestD {
+			best, bestD = slot, d
+		}
+	}
+	try(b.target, target)
+	for _, x := range b.threats {
+		if x.Slot != b.target {
+			try(x.Slot, x.Host)
+		}
+	}
+	if best != noTarget {
+		b.social.lastAttacker, b.social.lastAttackerAt = best, now
+	}
+	return aimed
+}
+
+// aimedAt tells whether the target, or any person/creature, points a gun this way. The aim cone is full up to 15 m
+// and tapers linearly to 3 degrees at 40 m, so a distant glance does not cancel a burst or trigger a roll.
+func (b *Brain) aimedAt(target Host) bool {
+	if b.aimingAt(target) {
 		return true
 	}
 	for _, x := range b.threats {
-		if !x.Bot && at(x.Host) {
+		if b.aimingAt(x.Host) {
 			return true
 		}
 	}

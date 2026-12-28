@@ -200,7 +200,7 @@ func (t *Tracker) run() {
 		var hostName string
 		for p.Alive() {
 			now := time.Now()
-			if slots == nil || now.Sub(lastScan) > 3*time.Second {
+			if slots == nil || now.Sub(lastScan) > 400*time.Millisecond {
 				lastScan = now
 				slots = m.findAll()
 				if h, ok := slots[0]; ok && h.name != hostName {

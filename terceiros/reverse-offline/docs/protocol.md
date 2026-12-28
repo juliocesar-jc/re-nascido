@@ -73,8 +73,11 @@ serial or joiner slot, 0, {...}]`; object messages start with a network object i
 ### Network object ids
 `id = MurmurHash3_x86_32(UTF-16LE(prefix + name), seed 0xffffffff)` (`internal/netid`). Prefixes: `RPC` managers and
 RPC targets, `RPF` RemoteSlots (via.puppet RemotePrefab), `RGO` scene/game objects, also `RPA RPB RPQ RBF MPNP`.
-Player bodies are `obj_RemoteSlot_<slot><life>_<n>`: slot 00 is the host, `<life>` counts lives (01 first life),
-and `<n>` is a per-process spawn counter. A bot's bodies alternate survivor → creature → survivor.
+Player bodies are `obj_RemoteSlot_<slot><group>_<n>`: slot 00 is the host, `<group>` is 01 on some survivor spawns
+but 02 on both survivor and creature bodies (it is not a kind or life counter), and `<n>` is a per-slot spawn counter.
+The authoritative form and variant are in the creation record's prefab path:
+`Character/Player/<variant>/Prefab/...` (survivor) or `Character/BOW/<variant>/Prefab/...` (creature). The bots parse
+that path and pair it with the body name in the same packet; the old alternation-by-name heuristic is gone.
 
 Message types and method ids are the RE Engine type hash (`fqn_hash`) from the type database
 (`data/game/tdb_type_hashes.json`; `reverse-offline tools tdb <name>` prints fields).
@@ -152,6 +155,12 @@ follows), bWeaponCritical, petientBits, precedeBits, precedeID, skillBits, camSh
 B), weaponSync (`v90`), shellSync, shellSpread (`v94`).
 
 Both bit fields are sets of orders: bit `value - 1` of the enums in `app.village.SurvivorDefine.ActionOrder`.
+`skillBits` (`St8c`) is the client-to-host `SkillBitsUL` low 16 bits, a 4-bit group per active skill slot:
+slot 1 `0x0001` Active, `0x0002` Ctl, `0x0004` Trigger, `0x0008` Ex; slot 2 the same shifted to
+`0x0010/0x0020/0x0040/0x0080`. Clients send only the low 16 (never the DL high bits). A skill press carries
+Active|Trigger for ~0.12 s, then Active for the hold, and releases both with a `precedeID` bump; full-body skills
+release `FOCUS_HOLD` and use idle/jog while they run. Sending zero `skillBits` (as the old bots did) means the skill
+condition state machines never run even if a Precede animation order was sent.
 
 | Bit | `Petient` | `Precede` |
 |---|---|---|
