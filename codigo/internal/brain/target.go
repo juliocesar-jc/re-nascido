@@ -53,6 +53,8 @@ const (
 	passByRange          = 9.0 // a visible enemy this near is never left to the others
 	maxOnTarget          = 2   // bots on one target; a third looks elsewhere unless that target is in its face
 	crowdedCost          = 60.0
+	flankFresh           = 1.5 // s somebody's aim on the bot counts as happening now
+	flankBonus           = 4.0 // m closer the one aiming at the bot counts, per difficulty above Medium
 
 	rageTargetRange = 35.0
 )
@@ -157,6 +159,11 @@ func (b *Brain) Choose(now float64, me nav.Vec, bodies []Body) (Body, bool) {
 			return bodies[at], true
 		}
 	}
+	// Somebody other than its target has a weapon on this bot. A beginner finishes its thought first; the better
+	// players look round at once, wherever the threat comes from: side, back or far end of the room.
+	if flank := b.flanked(now); flank > 0 && at >= 0 && now < b.nextChoice {
+		b.nextChoice = math.Min(b.nextChoice, now+flank)
+	}
 	if at >= 0 && now < b.nextChoice && !over {
 		if near < 0 || near == at || dist2(me[0], me[2], bodies[at].X, bodies[at].Z) <= dist2(me[0], me[2], bodies[near].X, bodies[near].Z)+0.8 {
 			return bodies[at], true
@@ -221,6 +228,10 @@ func (b *Brain) Choose(now float64, me nav.Vec, bodies []Body) (Body, bool) {
 		}
 		if x.Slot == b.social.lastAttacker && now-b.social.lastAttackerAt < 4 {
 			c -= 2 + 3*math.Min(1, b.RageAt(x.Slot))
+			// To the better players the one aiming at them right now matters as much as the one they were on.
+			if now-b.social.lastAttackerAt < flankFresh {
+				c -= flankBonus * float64(max(0, b.c.AILevel-1))
+			}
 		}
 		if c < cost {
 			best, cost = i, c
@@ -232,6 +243,22 @@ func (b *Brain) Choose(now float64, me nav.Vec, bodies []Body) (Body, bool) {
 	}
 	b.adoptTarget(bodies[best], now)
 	return bodies[best], true
+}
+
+// flanked tells whether somebody who is not the bot's target is aiming at it right now, as the number of seconds
+// this bot takes to look round (0 = it does not: nobody is, it is a creature on its victim, or it is a beginner).
+func (b *Brain) flanked(now float64) float64 {
+	if b.Melee || b.social.lastAttacker == noTarget || b.social.lastAttacker == b.target ||
+		now-b.social.lastAttackerAt > 0.3 {
+		return 0
+	}
+	switch {
+	case b.c.AILevel >= 3:
+		return 0.3
+	case b.c.AILevel == 2:
+		return 0.6
+	}
+	return 0
 }
 
 // nearestThreat returns the index of the closest body literally in the bot's face, or -1.
