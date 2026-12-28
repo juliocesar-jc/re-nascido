@@ -99,11 +99,11 @@ const settingsRev = 1
 func defaults() Settings {
 	return Settings{Rev: settingsRev, Mode: "host", Bots: maxBots, FriendBots: true, People: 1, Port: 5080, TU: httpapi.DefaultTU, OverlayKey: overlay.DefaultKey, OverlayPad: overlay.DefaultChord, PlayerName: "Player", BotNames: []string{"Bot 1", "Bot 2", "Bot 3", "Bot 4", "Bot 5"},
 		BotChars: []string{"Random", "Random", "Random", "Random", "Random"},
-		Bot: map[string]any{"shoot": true, "fire_rate": 8.0, "burst": []any{5.0, 10.0}, "burst_pause": []any{0.4, 1.0},
-			"miss_chance": 0.05, "spread": 0.25, "shoot_range": 28.0, "reaction": []any{0.3, 0.7}, "speed": 3.9,
-			"near": 7.0, "far": 14.0, "roll_chance": 0.7, "dodge_cooldown": 1.8, "aim_cone_deg": 12.0, "creature": true,
+		Bot: map[string]any{"shoot": true, "fire_rate": 8.5, "burst": []any{5.0, 11.0}, "burst_pause": []any{0.38, 1.0},
+			"miss_chance": 0.05, "spread": 0.22, "shoot_range": 30.0, "reaction": []any{0.28, 0.68}, "speed": 3.9,
+			"near": 7.0, "far": 14.0, "roll_chance": 0.82, "dodge_cooldown": 1.5, "aim_cone_deg": 12.0, "creature": true,
 			"move_shoot": true, "aim_speed": 1.8, "infinite_ammo": false,
-			"aim_track": 24.0, "lead": 0.22, "memory": 3.0, "skill_chance": 0.85, "reload_threshold": 12.0}}
+			"aim_track": 28.0, "lead": 0.25, "memory": 4.0, "skill_chance": 0.95, "reload_threshold": 12.0, "ai_level": 2.0}}
 }
 
 // Panel serves the UI and runs the server.
@@ -299,6 +299,9 @@ func (p *Panel) clean(in map[string]any) Settings {
 	setf("memory", 0, 10)
 	setf("skill_chance", 0, 1)
 	setf("reload_threshold", 0, 50)
+	if v, ok := num(nb["ai_level"]); ok {
+		s.Bot["ai_level"] = float64(int(clampf(v, 0, 3) + 0.5))
+	}
 	if n, _ := num(s.Bot["near"]); true {
 		if f, _ := num(s.Bot["far"]); f < n+1 {
 			s.Bot["far"] = n + 1
@@ -377,41 +380,15 @@ func writeAtomic(path string, b []byte, perm os.FileMode) error {
 	return nil
 }
 
-// migrateBotSettings fills the bot tuning fields added after the first release. A saved difficulty from before them
-// keeps the matching level's new values instead of silently mixing the hard defaults (see internal/launcher/host.go).
+// migrateBotSettings fills the bot tuning fields added after older releases and upgrades saved presets to the
+// current values. Custom settings keep their numbers (only gaining a sensible AI level). The preset tables mirror
+// internal/launcher/host.go; easy/medium/hard from the first release and from RC4 are recognized separately.
 func migrateBotSettings(bot map[string]any) {
 	if bot == nil {
 		return
 	}
-	legacy := false
-	for _, k := range []string{"miss_chance", "spread", "fire_rate", "burst", "burst_pause", "reaction", "roll_chance"} {
-		if _, ok := bot[k]; ok {
-			legacy = true
-			break
-		}
-	}
-	if !legacy {
-		return
-	}
-	missing := false
-	for _, k := range []string{"aim_track", "lead", "memory", "skill_chance"} {
-		if _, ok := bot[k]; !ok {
-			missing = true
-		}
-	}
-	if !missing {
-		return
-	}
-	type preset struct {
-		miss, spread, fire, burst, pause, react, roll, shootRange, speed, aimSpeed, near, far float64
-	}
-	old := []preset{
-		{.55, .9, 4, 4, 1.5, .9, .3, 28, 3.9, 1.8, 7, 14},  // easy
-		{.3, .5, 6, 7, .8, .5, .5, 28, 3.9, 1.8, 7, 14},    // medium
-		{.05, .25, 8, 10, .4, .3, .7, 28, 3.9, 1.8, 7, 14}, // hard
-	}
-	fresh := [][4]float64{{8, .08, 1.2, .25}, {14, .16, 2, .5}, {24, .22, 3, .85}}
 	num := func(v any) (float64, bool) { f, ok := v.(float64); return f, ok }
+	eq := func(v float64, ok bool, want float64) bool { return ok && math.Abs(v-want) < .001 }
 	array := func(k string, i int) (float64, bool) {
 		a, ok := bot[k].([]any)
 		if !ok || len(a) <= i {
@@ -419,9 +396,31 @@ func migrateBotSettings(bot map[string]any) {
 		}
 		return num(a[i])
 	}
-	eq := func(v float64, ok bool, want float64) bool { return ok && math.Abs(v-want) < .001 }
-	match := -1
-	for i, p := range old {
+	type preset struct {
+		miss, spread, fire, burst, pause, react, roll, shootRange, speed, aimSpeed, near, far float64
+		aimTrack, lead, memory, skill                                                         float64
+		ai                                                                                    int
+	}
+	old12 := []preset{
+		{.55, .9, 4, 4, 1.5, .9, .3, 28, 3.9, 1.8, 7, 14, 0, 0, 0, 0, 0},
+		{.3, .5, 6, 7, .8, .5, .5, 28, 3.9, 1.8, 7, 14, 0, 0, 0, 0, 0},
+		{.05, .25, 8, 10, .4, .3, .7, 28, 3.9, 1.8, 7, 14, 0, 0, 0, 0, 0},
+	}
+	oldFresh := [][4]float64{{8, .08, 1.2, .25}, {14, .16, 2, .5}, {24, .22, 3, .85}}
+	// RC4 stored presets (panel-clean values; burst_pause high and reaction high are derived from the first value).
+	oldRC4 := []preset{
+		{.55, .9, 4, 4, 1.5, .9, .3, 28, 3.9, 1.8, 7, 14, 8, .08, 1.2, .25, 0},
+		{.3, .5, 6, 7, .8, .5, .5, 28, 3.9, 1.8, 7, 14, 14, .16, 2, .5, 1},
+		{.05, .25, 8, 10, .4, .3, .7, 28, 3.9, 1.8, 7, 14, 24, .22, 3, .85, 2},
+	}
+	// Current presets, matching internal/launcher/host.go after panel.clean.
+	fresh := []preset{
+		{.55, .85, 4.5, 5, 1.3, .85, .30, 28, 3.9, 1.8, 7, 14, 8, .08, 1.2, .25, 0},
+		{.25, .42, 6.5, 9, .65, .50, .55, 28, 3.9, 1.8, 7, 14, 18, .18, 2.5, .65, 1},
+		{.05, .22, 8.5, 11, .38, .28, .82, 30, 3.9, 1.8, 7, 14, 28, .25, 4.0, .95, 2},
+		{.03, .16, 9.2, 11, .25, .22, .90, 36, 3.9, 1.8, 7, 14, 34, .29, 4.8, 1.0, 3},
+	}
+	matches := func(p preset, checkAim bool) bool {
 		ok := true
 		check := func(k string, want float64) {
 			v, exists := num(bot[k])
@@ -444,20 +443,78 @@ func migrateBotSettings(bot map[string]any) {
 			v, exists := array(q.k, q.i)
 			ok = ok && eq(v, exists, q.w)
 		}
-		if ok {
-			match = i
+		if checkAim {
+			check("aim_track", p.aimTrack)
+			check("lead", p.lead)
+			check("memory", p.memory)
+			check("skill_chance", p.skill)
+		}
+		return ok
+	}
+	setPreset := func(p preset) {
+		for k, v := range map[string]float64{"miss_chance": p.miss, "spread": p.spread, "fire_rate": p.fire,
+			"shoot_range": p.shootRange, "speed": p.speed, "aim_speed": p.aimSpeed, "near": p.near, "far": p.far,
+			"roll_chance": p.roll, "aim_track": p.aimTrack, "lead": p.lead, "memory": p.memory, "skill_chance": p.skill} {
+			bot[k] = v
+		}
+		bot["burst"] = []any{float64(max(1, p.burst/2)), p.burst}
+		bot["burst_pause"] = []any{p.pause, float64(int(p.pause*25+0.5)) / 10}
+		bot["reaction"] = []any{p.react, p.react + .4}
+		bot["ai_level"] = float64(p.ai)
+	}
+	base := true
+	for _, k := range []string{"miss_chance", "spread", "fire_rate", "burst", "burst_pause", "reaction", "roll_chance"} {
+		if _, ok := bot[k]; !ok {
+			base = false
 			break
 		}
 	}
-	vals := [4]float64{14, .2, 2, .55} // custom difficulty from before these settings used the old brain defaults
-	if match >= 0 {
-		vals = fresh[match]
+	if !base {
+		return
 	}
-	for i, k := range []string{"aim_track", "lead", "memory", "skill_chance"} {
-		if _, ok := bot[k]; !ok {
+	// First migration (pre-RC4 saved settings, without the four fields): add them from the matching old level.
+	if _, ok := bot["aim_track"]; !ok {
+		match := -1
+		for i, p := range old12 {
+			if matches(p, false) {
+				match = i
+				break
+			}
+		}
+		vals := [4]float64{14, .2, 2, .55}
+		if match >= 0 {
+			vals = oldFresh[match]
+		}
+		for i, k := range []string{"aim_track", "lead", "memory", "skill_chance"} {
 			bot[k] = vals[i]
 		}
 	}
+	// The development RC5 preview had a Nightmare preset that maxed every raw stat; upgrade exact matches to
+	// the current tactical Nightmare (keeps custom tweaks untouched).
+	oldPreviewNightmare := preset{.02, .15, 9.5, 12, .22, .20, .92, 38, 3.9, 1.8, 7, 14, 36, .30, 5.0, 1.0, 3}
+	if matches(oldPreviewNightmare, true) {
+		setPreset(fresh[3])
+		return
+	}
+	if _, ok := bot["ai_level"]; ok {
+		return
+	}
+	// RC4 saved preset -> current preset (all fields upgraded, including the new AI level).
+	for i, p := range oldRC4 {
+		if matches(p, true) {
+			setPreset(fresh[i])
+			return
+		}
+	}
+	// Already current values without ai_level (e.g. a fresh template): keep the numbers and set the level.
+	for i, p := range fresh {
+		if matches(p, true) {
+			bot["ai_level"] = float64(i)
+			return
+		}
+	}
+	// Custom tuning from RC4: keep every number, give it the hard-level AI mechanics baseline.
+	bot["ai_level"] = 2.0
 }
 
 func (p *Panel) apply(s Settings) error {
