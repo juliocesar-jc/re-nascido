@@ -28,9 +28,9 @@ func TestLines(t *testing.T) {
 		{State{Server: true, Match: m}, m, "back bots stage minutes stop panel"},
 		{State{Server: true, Match: m}, Match{Bots: 4}, "back bots stage minutes restart stop panel"},
 		{State{Server: true, Recorded: true, Match: m}, Match{Bots: 4}, "back stop panel"},
-		{State{Server: true, Online: true, Match: m}, m, "back stop panel"},
-		{State{Server: true, Online: true, Match: m, Requests: []Request{{"a1", "Ana"}}}, m, "accept a1 refuse a1 back stop panel"},
-		{State{Server: true, Online: true, Room: "0042", Match: m}, m, "back type copy stop panel"},
+		{State{Server: true, Online: true, Match: m}, m, "back fbots stop panel"},
+		{State{Server: true, Online: true, Match: m, Requests: []Request{{"a1", "Ana"}}}, m, "accept a1 refuse a1 back fbots stop panel"},
+		{State{Server: true, Online: true, Room: "0042", Match: m}, m, "back type copy fbots stop panel"},
 	} {
 		if got := ids(lines(c.s, c.m)); got != c.want {
 			t.Errorf("%+v: %s, want %s", c.s, got, c.want)
