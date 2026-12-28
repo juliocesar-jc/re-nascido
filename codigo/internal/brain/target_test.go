@@ -263,3 +263,104 @@ func TestAimedAtTaper(t *testing.T) {
 		t.Fatal("distant glancing person counted as aimed at")
 	}
 }
+
+// A creature stays on its victim: someone else walking closer does not pull it away, losing sight for a while does.
+func TestCreatureSticksToVictim(t *testing.T) {
+	Reset()
+	b := New(Defaults(), nil)
+	b.Melee = true
+	victim, other := at(0, 12, 0, false), at(1, 30, 0, false)
+	x, _ := b.Choose(10, nav.Vec{}, []Body{victim, other})
+	if x.Slot != 0 {
+		t.Fatalf("first victim: %d", x.Slot)
+	}
+	other = at(1, 5, 0, false) // walks in closer than the victim
+	for now := 10.5; now < 40; now += 0.5 {
+		b.sawAt = now // the victim stays in sight
+		if x, _ = b.Choose(now, nav.Vec{}, []Body{victim, other}); x.Slot != 0 {
+			t.Fatalf("at %.1f s it left its victim for slot %d", now, x.Slot)
+		}
+	}
+	// someone hits it from arm's length while the victim is out of reach: it turns on that one
+	b.social.lastAttacker, b.social.lastAttackerAt = 1, 40
+	if x, _ = b.Choose(40.2, nav.Vec{}, []Body{victim, at(1, 2, 0, false)}); x.Slot != 1 {
+		t.Fatalf("it ignored the attacker in its face: %d", x.Slot)
+	}
+	// out of sight for longer than stickLost: free to choose again
+	Reset()
+	b = New(Defaults(), nil)
+	b.Melee = true
+	b.Choose(10, nav.Vec{}, []Body{victim})
+	b.sawAt = 11
+	if x, _ = b.Choose(11+stickLost+2.5, nav.Vec{}, []Body{victim, at(1, 5, 0, false)}); x.Slot != 1 {
+		t.Fatalf("it kept a victim it lost %.0f s ago: %d", stickLost+2.5, x.Slot)
+	}
+}
+
+// Between a person and a bot at the same distance, the person is hunted; a bot clearly closer still is.
+func TestPrefersPeopleSlightly(t *testing.T) {
+	for i := 0; i < 20; i++ {
+		Reset()
+		b := New(Defaults(), nil)
+		if x, _ := b.Choose(10, nav.Vec{}, []Body{at(1, 0, 12, true), at(0, 12, 0, false)}); x.Slot != 0 {
+			t.Fatalf("picked the bot over a person at the same distance")
+		}
+		Reset()
+		b = New(Defaults(), nil)
+		if x, _ := b.Choose(10, nav.Vec{}, []Body{at(1, 0, 6, true), at(0, 30, 0, false)}); x.Slot != 1 {
+			t.Fatalf("ran past a bot at 6 m for a person at 30 m")
+		}
+	}
+}
+
+// One person, five bots: at most two are on the person, unless the person is in a bot's face.
+func TestAtMostTwoBotsPerTarget(t *testing.T) {
+	Reset()
+	person := at(0, 0, 0, false)
+	var bots []*Brain
+	pos := []nav.Vec{{6, 0, 0}, {8, 0, 0}, {10, 0, 0}, {12, 0, 0}, {14, 0, 0}}
+	for range pos {
+		bots = append(bots, New(Defaults(), nil))
+	}
+	on := 0
+	for round := 0; round < 3; round++ {
+		on = 0
+		now := 10 + float64(round)*3
+		for i, b := range bots {
+			team[b] = teamEntry{pos[i][0], pos[i][1], pos[i][2], now}
+			bodies := []Body{person}
+			for j := range bots {
+				if j != i {
+					bodies = append(bodies, at(1+j, pos[j][0], pos[j][2], true))
+				}
+			}
+			if x, ok := b.Choose(now, pos[i], bodies); ok && x.Slot == 0 {
+				on++
+			}
+		}
+	}
+	if on > maxOnTarget {
+		t.Fatalf("%d bots on the one person", on)
+	}
+	if on == 0 {
+		t.Fatal("nobody goes after the person")
+	}
+	// two bots are already on the person, but the person is in a third one's face: that one may defend itself
+	Reset()
+	b1, b2, b3 := New(Defaults(), nil), New(Defaults(), nil), New(Defaults(), nil)
+	team[b1], team[b2], team[b3] = teamEntry{1, 0, 0, 10}, teamEntry{-2, 0, 0, 10}, teamEntry{0, 0, 3, 10}
+	b1.Choose(10, nav.Vec{1, 0, 0}, []Body{person})
+	b2.Choose(10, nav.Vec{-2, 0, 0}, []Body{person})
+	if x, _ := b3.Choose(10, nav.Vec{0, 0, 3}, []Body{person, at(5, 0, 23, true)}); x.Slot != 0 {
+		t.Fatalf("a bot ignores the person in its face: %d", x.Slot)
+	}
+	// the same bot further away leaves the person to the two that are on them
+	Reset()
+	b1, b2, b3 = New(Defaults(), nil), New(Defaults(), nil), New(Defaults(), nil)
+	team[b1], team[b2], team[b3] = teamEntry{1, 0, 0, 10}, teamEntry{-2, 0, 0, 10}, teamEntry{0, 0, 9, 10}
+	b1.Choose(10, nav.Vec{1, 0, 0}, []Body{person})
+	b2.Choose(10, nav.Vec{-2, 0, 0}, []Body{person})
+	if x, _ := b3.Choose(10, nav.Vec{0, 0, 9}, []Body{person, at(5, 0, 29, true)}); x.Slot != 5 {
+		t.Fatalf("a third bot piles on the person: %d", x.Slot)
+	}
+}
