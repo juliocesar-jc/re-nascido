@@ -3,6 +3,9 @@
 ## 1.0.0 RC6 (28/12/2026)
 
 ### Corrigido
+- **Arquivo novo que abria o programa antigo:** quem já tinha a RC6 instalada e abria um arquivo mais novo da mesma versão continuava no programa antigo, sem aviso. Agora o arquivo montado por último substitui o instalado.
+- **Habilidades dos bots humanos que não apareciam:** cada personagem tem as duas habilidades em uma ordem e com um tipo de animação próprios, e a tabela dos bots estava trocada para 8 dos 11 personagens. Dois em cada três usos pediam ao jogo uma habilidade que o personagem não tem. A tabela agora é a dos dados do jogo, e a invisibilidade do Hunk usa o lugar certo.
+- **Criatura parada dando golpe no ar:** os bots de criatura usavam um "ataque pesado" que nenhuma criatura tem; o jogo ignorava e o bot ficava parado. Era o golpe mais usado por eles. Saiu.
 - **Passe Premium e pacotes que sumiam:** o jogo apagava a lista de pacotes toda vez que voltava à tela de título (bastava a conexão cair) e mostrava "O seguinte conteúdo foi removido". Agora o RE:NASCIDO impede isso enquanto o jogo está aberto, e os pacotes ficam até você fechar o jogo. Nenhum arquivo do jogo é alterado.
 - **Partida com amigos e bots que travava em 96%:** o jogo de quem entrava nunca terminava de carregar quando havia bots na partida, e um minuto depois todos tinham que fechar o jogo. Os bots agora respondem ao jogo do amigo o que ele espera de cada participante, e a partida carrega e segue até o fim com amigos e bots juntos.
 - **Bots parados a partida inteira:** se o servidor encontrava o jogo no instante em que ele abria, ficava sem saber onde ler as posições e os bots não saíam do lugar até o jogo ser fechado. Agora ele tenta de novo até conseguir.

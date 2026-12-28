@@ -93,8 +93,19 @@ func InstalledVersion() string {
 	return regString(syscall.HKEY_CURRENT_USER, removeKey, "DisplayVersion")
 }
 
+// InstalledBuild is when the program in ProgramDir was built (update.Built), "" when that was not noted.
+func InstalledBuild() string {
+	if !exists(filepath.Join(ProgramDir(), ProgramFile)) {
+		return ""
+	}
+	return regString(syscall.HKEY_CURRENT_USER, removeKey, buildNote)
+}
+
+// buildNote is where InstallSelf notes the build, next to the version Windows shows.
+const buildNote = "RenascidoBuild"
+
 // InstallSelf copies exe to ProgramDir, waiting a little for the one there to close, and tells Windows about it.
-func InstallSelf(exe, version string, wait time.Duration) (string, error) {
+func InstallSelf(exe, version, build string, wait time.Duration) (string, error) {
 	dir := ProgramDir()
 	dst := filepath.Join(dir, ProgramFile)
 	var err error
@@ -115,7 +126,7 @@ func InstallSelf(exe, version string, wait time.Duration) (string, error) {
 	}
 	if err := regWrite(removeKey, map[string]any{"DisplayName": "RE:NASCIDO", "DisplayVersion": version, "Publisher": "RE:NASCIDO", "DisplayIcon": dst,
 		"InstallLocation": dir, "UninstallString": `"` + dst + `" remove`, "URLInfoAbout": "https://github.com/juliocesar-jc/re-nascido",
-		"NoModify": uint32(1), "NoRepair": uint32(1), "EstimatedSize": size}); err != nil {
+		"NoModify": uint32(1), "NoRepair": uint32(1), "EstimatedSize": size, buildNote: build}); err != nil {
 		return "", err
 	}
 	dropOldShortcuts(dst)

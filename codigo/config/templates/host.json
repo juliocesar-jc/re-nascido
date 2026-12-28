@@ -82,7 +82,7 @@
   "memory": 4.0,
   "skill_chance": 0.95,
   "ai_level": 2,
-  "creature_heavy_bits": 8,
+  "creature_heavy_bits": 0,
   "creature_skill_bits": 16,
   "creature_ultimate_bits": 32,
   "survivor_skills": true,

@@ -1,6 +1,7 @@
 package bots
 
 import (
+	"fmt"
 	"math"
 	"testing"
 
@@ -9,8 +10,34 @@ import (
 
 func TestSurvivorSkillMasksAndTable(t *testing.T) {
 	leon := survivorSkillPair("Leon")
-	if leon[0].name != "WingShooter" || leon[0].motion != "upper" || !leon[0].toggle || leon[1].name != "Kick" || leon[1].motion != "full" {
+	if leon[0].name != "WingShooter" || leon[0].motion != "none" || leon[0].slot != 2 || !leon[0].toggle ||
+		leon[1].name != "Kick" || leon[1].motion != "full" || leon[1].slot != 1 {
 		t.Fatalf("Leon skills: %+v", leon)
+	}
+	// The game's own data: the place of each skill in its character's list, and its kind of motion.
+	want := map[string][2]string{ // character: {slot 1, slot 2}
+		"Leon": {"Kick full", "WingShooter none"}, "Claire": {"ETrap upper", "FirstAid upper"},
+		"Hunk": {"HiddenBlade full", "Stealth none"}, "Jill": {"HotDogger full", "LandMine full"},
+		"Chris": {"ChargeFist full", "Tough full"}, "Ada": {"BackFlip full", "HookShot full"},
+		"UmberEyes": {"FlashGrenade upper", "NVD upper"}, "Canine": {"Turret full", "SmellSearch upper"},
+		"Lobo": {"AttackStance none", "Charge full"}, "NightHowl": {"SonicJam full", "Drone upper"},
+		"Tundra": {"KillerBeeShot upper", "FakeVirus upper"},
+	}
+	orders := map[string]uint16{"1 full": 0x1000, "2 full": 0x2000, "1 upper": 0x4000, "2 upper": 0x8000, "1 none": 0, "2 none": 0}
+	for who, w := range want {
+		got := [2]string{}
+		for _, d := range survivorSkillPair(who) {
+			if d.slot < 1 || d.slot > 2 || got[d.slot-1] != "" {
+				t.Fatalf("%s: slots of %+v", who, survivorSkillPair(who))
+			}
+			got[d.slot-1] = d.name + " " + d.motion
+			if o := skillPrecede(d.slot, d.motion); o != orders[fmt.Sprintf("%d %s", d.slot, d.motion)] {
+				t.Errorf("%s %s: order %#x", who, d.name, o)
+			}
+		}
+		if got != w {
+			t.Errorf("%s: skills %v, the game has %v", who, got, w)
+		}
 	}
 	if got := skillPrecede(1, "upper"); got != 0x4000 {
 		t.Errorf("slot 1 upper precede = %#x", got)

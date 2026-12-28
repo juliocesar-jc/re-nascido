@@ -4,6 +4,8 @@ param([string]$Tag = "")
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME) { $Tag = $env:GITHUB_REF_NAME }
 $ld = '-H windowsgui'
+# A hora da montagem vai no arquivo: entre dois arquivos da mesma versão, vale o montado por último.
+$ld += " -X renascido/internal/update.Built=$([DateTime]::UtcNow.ToString('yyyyMMddHHmm'))"
 if ($Tag) {
   if ($Tag -notmatch '^v\d+\.\d+\.\d+(-rc\d+)?$') { throw "Tag de versão inválida: $Tag" }
   $ld += " -X renascido/internal/update.Version=$($Tag.Substring(1))"

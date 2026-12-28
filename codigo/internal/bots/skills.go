@@ -39,25 +39,29 @@ func variantKey(v string) string {
 	return b.String()
 }
 
-// survivorSkillPair returns the two active skills for a character prefab variant. Names are evidence-based from the
-// game's USR skill resources; motion types follow their skill class (melee/device/heal full body, aim/gun buff upper
-// body). Unknown characters get a safe pair that still lets the bot try both skill slots.
+// survivorSkillPair returns the two active skills for a character prefab variant, as the game's own data has them:
+// slot is the place of the skill in the character's list (SurvivorConditionSetting; SkillSetting.getActionSkillSetting
+// 0x140fdf590 gives the first one slot 1), motion is ActionSkillSetting.skillMotionType (FULL_BODY, UPPER_BODY or
+// NONE). The host takes a remote's slot bits and motion order as sent, without checking them against the character
+// (RemoteSurvivor.usercmdHandler 0x140c9a1d0), so a wrong pair asks for a skill state the character does not have:
+// with the guessed table two presses in three did, and nobody saw the bots use a skill. The order of the two
+// entries here means nothing. Unknown characters get a pair that tries both slots.
 func survivorSkillPair(variant string) [2]skillDef {
 	switch variantKey(variant) {
 	case "leon":
 		return [2]skillDef{
-			{slot: 1, name: "WingShooter", motion: "upper", toggle: true, rangeM: 25, hold: .7, cooldown: 12},
-			{slot: 2, name: "Kick", motion: "full", rangeM: 3.0, hold: .6, melee: true, cooldown: 7},
+			{slot: 2, name: "WingShooter", motion: "none", toggle: true, rangeM: 25, hold: .7, cooldown: 12},
+			{slot: 1, name: "Kick", motion: "full", rangeM: 3.0, hold: .6, melee: true, cooldown: 7},
 		}
 	case "claire":
 		return [2]skillDef{
-			{slot: 1, name: "FirstAid", motion: "full", rangeM: 0, hold: .65, cooldown: 10},
-			{slot: 2, name: "ETrap", motion: "full", rangeM: 8, hold: .6, cooldown: 12},
+			{slot: 2, name: "FirstAid", motion: "upper", rangeM: 0, hold: .65, cooldown: 10},
+			{slot: 1, name: "ETrap", motion: "upper", rangeM: 8, hold: .6, cooldown: 12},
 		}
 	case "hunk":
 		return [2]skillDef{
-			{slot: 1, name: "Stealth", motion: "full", toggle: true, rangeM: 0, hold: .75, cooldown: 14, active: 10},
-			{slot: 2, name: "HiddenBlade", motion: "full", rangeM: 3.0, hold: .6, melee: true, cooldown: 7},
+			{slot: 2, name: "Stealth", motion: "none", toggle: true, rangeM: 0, hold: .75, cooldown: 14, active: 10},
+			{slot: 1, name: "HiddenBlade", motion: "full", rangeM: 3.0, hold: .6, melee: true, cooldown: 7},
 		}
 	case "jill":
 		return [2]skillDef{
@@ -66,38 +70,38 @@ func survivorSkillPair(variant string) [2]skillDef {
 		}
 	case "chris":
 		return [2]skillDef{
-			{slot: 1, name: "Tough", motion: "upper", toggle: true, rangeM: 0, hold: .65, cooldown: 10},
-			{slot: 2, name: "ChargeFist", motion: "full", rangeM: 4.0, hold: .65, melee: true, cooldown: 7},
+			{slot: 2, name: "Tough", motion: "full", toggle: true, rangeM: 0, hold: .65, cooldown: 10},
+			{slot: 1, name: "ChargeFist", motion: "full", rangeM: 4.0, hold: .65, melee: true, cooldown: 7},
 		}
 	case "ada":
 		return [2]skillDef{
-			{slot: 1, name: "HookShot", motion: "upper", rangeM: 12, hold: .55, cooldown: 12},
-			{slot: 2, name: "BackFlip", motion: "full", rangeM: 4.0, hold: .55, melee: true, cooldown: 7},
+			{slot: 2, name: "HookShot", motion: "full", rangeM: 12, hold: .55, cooldown: 12},
+			{slot: 1, name: "BackFlip", motion: "full", rangeM: 4.0, hold: .55, melee: true, cooldown: 7},
 		}
 	case "umbereyes":
 		return [2]skillDef{
-			{slot: 1, name: "NVD", motion: "upper", toggle: true, rangeM: 0, hold: .7, cooldown: 5},
-			{slot: 2, name: "FlashGrenade", motion: "full", rangeM: 10, hold: .55, cooldown: 10},
+			{slot: 2, name: "NVD", motion: "upper", toggle: true, rangeM: 0, hold: .7, cooldown: 5},
+			{slot: 1, name: "FlashGrenade", motion: "upper", rangeM: 10, hold: .55, cooldown: 10},
 		}
 	case "canine":
 		return [2]skillDef{
-			{slot: 1, name: "SmellSearch", motion: "upper", toggle: true, rangeM: 0, hold: .7, cooldown: 12},
-			{slot: 2, name: "Turret", motion: "full", rangeM: 12, hold: .6, cooldown: 10},
+			{slot: 2, name: "SmellSearch", motion: "upper", toggle: true, rangeM: 0, hold: .7, cooldown: 12},
+			{slot: 1, name: "Turret", motion: "full", rangeM: 12, hold: .6, cooldown: 10},
 		}
 	case "lobo":
 		return [2]skillDef{
-			{slot: 1, name: "AttackStance", motion: "upper", toggle: true, rangeM: 0, hold: .65, cooldown: 15},
+			{slot: 1, name: "AttackStance", motion: "none", toggle: true, rangeM: 0, hold: .65, cooldown: 15},
 			{slot: 2, name: "Charge", motion: "full", rangeM: 6.0, hold: .65, melee: true, cooldown: 7},
 		}
 	case "nighthowl":
 		return [2]skillDef{
-			{slot: 1, name: "Drone", motion: "upper", rangeM: 14, hold: .6, cooldown: 12},
-			{slot: 2, name: "SonicJam", motion: "upper", rangeM: 12, hold: .55, cooldown: 10},
+			{slot: 2, name: "Drone", motion: "upper", rangeM: 14, hold: .6, cooldown: 12},
+			{slot: 1, name: "SonicJam", motion: "full", rangeM: 12, hold: .55, cooldown: 10},
 		}
 	case "tundra":
 		return [2]skillDef{
 			{slot: 1, name: "KillerBeeShot", motion: "upper", rangeM: 22, hold: .6, cooldown: 7},
-			{slot: 2, name: "FakeVirus", motion: "full", rangeM: 8, hold: .55, cooldown: 5},
+			{slot: 2, name: "FakeVirus", motion: "upper", rangeM: 8, hold: .55, cooldown: 5},
 		}
 	default:
 		// Unknown/new character: try one full-body slot and one upper-body slot so both skill slots are exercised.
@@ -108,8 +112,12 @@ func survivorSkillPair(variant string) [2]skillDef {
 	}
 }
 
-// skillPrecede returns the Precede order bit matching slot and motion type.
+// skillPrecede returns the Precede order bit matching slot and motion type. A skill with no motion of its own
+// (motion "none": a real client never orders one for it) has none, and goes by its slot bits alone.
 func skillPrecede(slot int, motion string) uint16 {
+	if motion == "none" {
+		return 0
+	}
 	full := motion != "upper"
 	if full {
 		if slot == 1 {
