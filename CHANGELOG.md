@@ -172,5 +172,3 @@ Primeira versão candidata pública. A numeração recomeça em 1.0.0.
 - Um controle de verdade.
 - Os instaladores no PC de outra pessoa.
 
-### Créditos
-Feito a partir do [reverse-offline](https://github.com/Ryan6795/reverse-offline), de [Ryan6795](https://github.com/Ryan6795) (MIT).

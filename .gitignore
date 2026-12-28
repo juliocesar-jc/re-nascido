@@ -23,5 +23,5 @@ aviso.txt
 data00-1.bin
 localconfig.vdf*
 
-# binário pronto do projeto original, que não usamos
+# binário pronto, que não usamos: o nosso é compilado do código
 steam_api64.dll
