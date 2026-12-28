@@ -68,8 +68,16 @@ and, for creatures, **chase**.
   an unpredictable person (calm, aggressive, vengeful, cautious, unpredictable, hot-headed, strategist), scaled by
   AI level; each mood adjusts target choice, fight distance (aggressive/hot moods close in, patient/cautious ones
   hold distance), strafing/relocation, roll chance, burst length/pauses, aim/lead/spread, reaction time and skill
-  cadence. Nightmare bots also coordinate pressure more, close in for ready melee skills, and vary flank angles
-  instead of repeating one clock position.
+  cadence. Nightmare bots also coordinate pressure more and vary flank angles instead of repeating one clock
+  position.
+- **Who gets hunted**: a creature stays on its victim until the victim dies. It lets go only after the victim has
+  been out of sight for 6 s, or to turn on someone else who hits it from arm's length while the victim is out of
+  reach. Between a person and a bot that are otherwise alike, the person is chosen (a 5 m head start); a bot that
+  is clearly closer still wins. At most two bots go after the same target: a third looks elsewhere unless that
+  target is within 4.2 m of it.
+- **Against a creature**: a survivor walks backwards and to one side with the gun up (`kite`) while a creature
+  is within 10 m, and rolls out of its reach when it gets within 3 m (the lower tiers miss that moment more
+  often). It never walks up to a creature for a close-range move.
 - **Navigation**: paths come from the map's walkability grid (`internal/nav`): A* over 0.5 m cells, straightened.
   When the game holds the bot back (its commanded position and the position your game resolved drift apart for
   0.4 s), the bot snaps to the real position, blocks that cell for 20 s and re-plans. Maps without a grid fall
@@ -98,8 +106,18 @@ and, for creatures, **chase**.
   and is cancelled if the target dies, switches, goes up another floor, hides behind cover or leaves the action's
   range. A `0.12 s` recovery plus walk-start/stop hysteresis with a 0.35 m deadband around `creature_follow` stops
   the walk cycle from flipping every tick (the old "shaking in place" look). Ranged/gap skills stop the chase at
-  their real range while ready; buffs and Self Destruct do not. Hard/Nightmare also use `HEAVY_ATTACK` (`0x8`) in
-  melee reach; Easy/Medium do not. Normal attacks obey `creature_attack_pause`.
+  their real range while ready and affordable, and only with the victim in sight on the same floor; buffs and
+  Self Destruct do not.
+- **Creature skills cost what they cost a person**: a skill energy bar of 100 that refills per second (Fat Molded
+  5, Nemesis 8, the others 10), a cost per skill (Fat Molded Enrage 60; Hunter acid 25, devour 40; Nemesis rocket
+  50, tentacle 40; Jack, Super Tyrant and Lycan 50 each, the dearest value found, because their tables could not
+  be told apart) and the game's own short recharge after each use. The numbers were read from the game's
+  parameter files. A new creature starts at 60, because the game's starting value is not known. On top of that a
+  bot takes a moment to notice a skill is usable again: 0.1-0.35 s on Nightmare, 2.2-4.5 s on Easy.
+- **Combos**: in reach, normal attacks come in strings. Easy: 2-3 swings, then the full `creature_attack_pause`.
+  Medium: 3-4, then 65% of it. Hard: 4-6 closed by a heavy blow (`HEAVY_ATTACK`, `0x8`), then a third of it.
+  Nightmare: no rest at all for as long as the victim is in reach, with a heavy blow closing each string and
+  skills thrown in the moment the energy pays for them.
 - **Shooting**: only with line of sight on the grid, within `shoot_range`, after a `reaction` delay and outside
   a 2 s grace period after the target respawns (never after a creature transformation). With `move_shoot` (default) a bot keeps walking its path while the gun
   is up, at `aim_speed` instead of `speed`; without `move_shoot` it stands still to shoot and does not strafe in
@@ -132,12 +150,18 @@ and, for creatures, **chase**.
   the matching `Precede` order (`0x1000..0x8000`) and non-zero `St8c` skillBits (Active|Trigger edge, then Active,
   released with a PrecedeID bump; full-body skills drop `FOCUS_HOLD` and aim ray). Full-body skills root the brain
   movement and lock dodges until they finish; after a skill ends the bot sends one clean released frame
-  (PrecedeID bump + `0.16 s` grace) before chaining another, avoiding conflicting animation orders. Aggressive
-  Hard/Nightmare bots with a ready close skill (`Kick`, `HiddenBlade`, `HotDogger`, `ChargeFist`, `Charge`, etc.)
-  press into its range (`WantClose`/pressure) and pick it over a self-buff at close range. Per-slot reuse is longer
-  than the global cadence so the two skills alternate; cadence scales from ~30-60 s on Easy to ~1-2.2 s global
-  (~2-4 s per slot) on Nightmare and shortens with rage/SkillLove; `skill_chance` multiplies it and is
-  configurable. Full-body skill start suppresses this tick's movement too; upper-body skills keep aiming/moving.
+  (PrecedeID bump + `0.16 s` grace) before chaining another, avoiding conflicting animation orders. A bot with a ready close skill (`Kick`,
+  `HiddenBlade`, `HotDogger`, `ChargeFist`, `Charge`, etc.) presses into its range, firing as it goes
+  (`WantClose`/pressure), on every difficulty, and picks it over a self-buff at close range.
+- **Skill cooldowns are the game's own** (`cooldown` in `skills.go`, read from the game's parameter files: 5 to
+  15 s, with a new body arriving half charged). A skill is never pressed again before the game has recharged it.
+  The difficulty only changes how long the bot takes to notice it is back: at once on Nightmare (x1.0-1.08 of the
+  cooldown), x1.05-1.35 on Hard, x1.3-2.0 on Medium, x1.8-3.2 on Easy, shorter with rage/SkillLove;
+  `skill_chance` scales that extra wait. The two skills of a character can follow each other after a short pause
+  (0.25-0.7 s on Nightmare, 2.5-5 s on Easy).
+- **Hunk's ambush**: after Stealth (within 20 m of a survivor) the bot holds its fire and walks up for
+  `HiddenBlade` (`stalk`), as long as the blade will be charged by the time it arrives. Hard and Nightmare go
+  round to the target's back; Easy and Medium walk straight in. Full-body skill start suppresses this tick's movement too; upper-body skills keep aiming/moving.
   Survivor command conflicts are also removed at the firing stance: `HOLD_WHEEL|FOCUS_HOLD` is kept for the whole
   burst (not toggled only on shot frames), so high Nightmare fire rates no longer make the gun/body stutter.
 - **Height**: from the position your game resolved, otherwise from the grid's floor.
@@ -169,9 +193,9 @@ different learned characters; the panel can pin one per bot (`bot_characters` in
 | `creature_attack_range` | 1.9 | m: press the attack when this close to the target |
 | `creature_speed` | per BOW profile | override walk-loop speed, m/s (profile speeds: Fat Molded 3.10, Hunter 4.25, Jack 3.80, Super Tyrant 4.15, Nemesis 3.45, Lycan 4.35, default 3.90; start phase 1.4 m/s) |
 | `creature_follow` | 1.3 | m: distance at which the creature stops and strikes |
-| `creature_attack_pause` | [0.8, 1.5] | s between normal attacks (scaled by difficulty; skills have their own cooldowns) |
+| `creature_attack_pause` | [0.8, 1.5] | s of rest after a string of normal attacks (all of it on Easy, 65% on Medium, a third on Hard, none on Nightmare) |
 | `survivor_skills` | true | survivor bots try their character skills in combat |
-| `skill_chance` | 0.95 | scaling factor for using special attacks and skills (multiplies the cooldown gap) |
+| `skill_chance` | 0.95 | scaling factor for using special attacks and skills (below 1, the bot waits longer past the real cooldown) |
 | `reload_threshold` | 12 | lull reload threshold; also enables tactical reload between bursts at low ammo and caps low-magazine bursts (0 = off) |
 | `fire_rate` | 8 | shots per second within a burst |
 | `burst` | [5, 10] | shots per burst (min, max) |

@@ -56,38 +56,44 @@ type SlotPos struct {
 }
 
 type botState struct {
-	ao                *wire.AckOnly
-	slot              int
-	stageSeen         bool
-	timerSeen         bool
-	syncAt            map[string]time.Time // last time each round step was confirmed to the host (roundSync)
-	syncSerial        int
-	hostSD            *wire.StreamDecoder
-	accepted          map[string]bool
-	rpcDone           map[string]bool
-	serial            int
-	puppetOK          bool
-	char              *netid.Char
-	charID            []byte
-	kind              string
-	variant           string // prefab character/bioweapon name (Leon, Jill, FatMolded, Nemesis...)
-	hostChar          *netid.Char
-	hostCharID        []byte
-	hostKind          brain.Kind
-	hostVariant       string
-	wasCreature       bool // classification at the previous tick, to reset creature/survivor state on a correction
-	survSent          bool
-	survReadyFor      string // survivor body the survivor messages were last sent for (respawns need them again)
-	streamStarted     bool
-	brain             *brain.Brain
-	foe               int // slot of who it is after
-	win               []usercmd.Cmd
-	bowWin            []usercmd.BowCmd
-	bowAtkUntil       float64 // creature attack: button held until / next press at (stream seconds)
-	bowAtkNext        float64
-	bowAtkBits        uint16 // action bits of the attack being held (normal, heavy, special or ultimate)
-	bowAtkLook        bool   // held attack is a ranged/lock-on skill: send LookAt + aim ray
-	bowAtkCount       int
+	ao            *wire.AckOnly
+	slot          int
+	stageSeen     bool
+	timerSeen     bool
+	syncAt        map[string]time.Time // last time each round step was confirmed to the host (roundSync)
+	syncSerial    int
+	hostSD        *wire.StreamDecoder
+	accepted      map[string]bool
+	rpcDone       map[string]bool
+	serial        int
+	puppetOK      bool
+	char          *netid.Char
+	charID        []byte
+	kind          string
+	variant       string // prefab character/bioweapon name (Leon, Jill, FatMolded, Nemesis...)
+	hostChar      *netid.Char
+	hostCharID    []byte
+	hostKind      brain.Kind
+	hostVariant   string
+	wasCreature   bool // classification at the previous tick, to reset creature/survivor state on a correction
+	survSent      bool
+	survReadyFor  string // survivor body the survivor messages were last sent for (respawns need them again)
+	streamStarted bool
+	brain         *brain.Brain
+	foe           int // slot of who it is after
+	win           []usercmd.Cmd
+	bowWin        []usercmd.BowCmd
+	bowAtkUntil   float64 // creature attack: button held until / next press at (stream seconds)
+	bowAtkNext    float64
+	bowAtkBits    uint16 // action bits of the attack being held (normal, heavy, special or ultimate)
+	bowAtkLook    bool   // held attack is a ranged/lock-on skill: send LookAt + aim ray
+	bowAtkCount   int
+	bowCombo      int     // normal attacks left in the current string
+	bowEnergy     float64 // skill energy bar, refilled by bowEnergyNow
+	bowEnergyAt   float64
+	bowEnergySet  bool
+	stalkUntil    float64 // survivor: sneaking up on the target under Stealth until (stream seconds)
+
 	bowNextSkill      float64 // next time a special skill may be used (stream seconds)
 	bowNextUlt        float64 // next time the ultimate may be used
 	bowNextHeavy      float64 // next time the heavy attack may be used
@@ -858,8 +864,7 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 		}
 	}
 	bowFollow = clampCreatureFollow(bowFollow, bowRange)
-	pauseScale := math.Max(0.5, 1-0.12*float64(aiLevel))
-	bowPause[0], bowPause[1] = bowPause[0]*pauseScale, bowPause[1]*pauseScale
+
 	skillChance := math.Max(0, math.Min(1, cfg.SkillChance))
 	survivorSkills := true
 	if v, ok := syn["survivor_skills"].(bool); ok {
@@ -909,15 +914,18 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 				st.win, st.bowWin, st.winTarget = nil, nil, target
 				st.bowGait, st.bowFace = gaitIdle, nil
 				st.clearBowAttack()
-				st.bowAtkNext, st.bowAtkCount = 0, 0
+				st.bowAtkNext, st.bowAtkCount, st.bowCombo = 0, 0, 0
 				st.bowNextSkill, st.bowNextUlt, st.bowNextHeavy = 0, 0, 0
+				st.bowEnergySet, st.stalkUntil = false, 0
+
 				st.bowEnrageUntil, st.bowEnrageAt, st.bowSelfDestructAt = 0, -99, -99
 				st.skillUntil, st.skillT0, st.skillSlot, st.skillOrder, st.skillBits, st.skillFullBody = 0, 0, 0, 0, 0, false
-				st.skillReady = [2]float64{}
-				st.skillNext = randBetween(0.9, 2.2) // first skill after a short moment in the new body
+				st.skillReady = skillStartReady(st.variant, t) // skills arrive half charged, as in the game
+				st.skillNext = t + randBetween(0.9, 2.2)       // first skill after a short moment in the new body
 				if aiLevel <= 1 {
-					st.skillNext = randBetween(1.8, 4.0)
+					st.skillNext = t + randBetween(1.8, 4.0)
 				}
+
 				if st.brain != nil {
 					st.brain.Reset()
 					st.brain.Reloading = false // a new body arrives with a full magazine
@@ -1010,7 +1018,10 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 			// A ranged/gap bioweapon skill needs the creature to stop at its real skill range instead of running
 			// all the way into melee first. Buff Enrage and Self Destruct do not change the chase range.
 			if creature && someone {
-				if rr := creatureReadyRange(st, t, profile, bowSpecial, bowUlt, bowRange); rr > 0 && distFoe <= rr+2.0 {
+				// Only with the victim in sight and on this floor: a creature that stopped at skill range behind a
+				// wall, or under a balcony, stood there doing nothing.
+				if rr := creatureReadyRange(st, t, profile, bowSpecial, bowUlt, bowRange); rr > 0 && distFoe <= rr+2.0 &&
+					st.brain.LOS && math.Abs(foe.Y-from[1]) < 3.0 {
 					st.brain.MeleeStop = math.Max(bowFollow, rr*0.85)
 				}
 			}
@@ -1025,19 +1036,31 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 			skillBusy := !creature && st.skillSlot != 0 && t < st.skillUntil
 			st.brain.DodgeLock = skillBusy
 			st.brain.Rooted = (skillBusy && st.skillFullBody) || (holdActive && st.bowAtkRoot)
-			// Aggressive Hard/Nightmare survivors with a short-range skill ready press into its range instead of
-			// waiting for the enemy to walk into it; this is how Kick/HiddenBlade/HotDogger/ChargeFist get used.
+			// A survivor with a short-range move ready goes in for it instead of waiting for the enemy to walk into
+			// it; this is how Kick/HiddenBlade/HotDogger/ChargeFist get used. On every tier: the lower ones only take
+			// longer to notice the move is back (skillSlack). Never into a creature: that one is kept at a distance.
 			st.brain.WantClose, st.brain.CloseDist = false, 0
-			if !creature && someone && survivorSkills && skillChance > 0 && !skillBusy && !st.brain.Reloading &&
-				cs.reloadT0 < 0 && t >= st.skillNext && aiLevel >= 2 && distFoe <= 12 {
-				aggr := st.mood.Aggression + 0.5*math.Min(1, st.brain.RageAt(foe.Slot))
-				if aggr >= 0.68 {
-					for i, def := range survivorSkillPair(st.variant) {
-						if def.melee && def.rangeM >= 2 && def.rangeM <= 6 && t >= st.skillReady[i] && distFoe > def.rangeM*0.75 {
-							st.brain.WantClose = true
-							st.brain.CloseDist = math.Max(2.0, def.rangeM*0.78)
-							break
-						}
+			if !creature && someone && foe.Kind == brain.Survivor && survivorSkills && skillChance > 0 && !skillBusy &&
+				!st.brain.Reloading && cs.reloadT0 < 0 && t >= st.skillNext && distFoe <= 12 {
+				for i, def := range survivorSkillPair(st.variant) {
+					if def.melee && def.rangeM >= 2 && def.rangeM <= 6 && t >= st.skillReady[i] && distFoe > def.rangeM*0.75 {
+						st.brain.WantClose = true
+						st.brain.CloseDist = math.Max(2.0, def.rangeM*0.78)
+						break
+					}
+				}
+			}
+			// Under Stealth with the close move coming back in time: stop shooting and walk up for it. Hard and
+			// Nightmare go round to the back; Easy and Medium walk straight in and give themselves away sooner.
+			st.brain.Stalk, st.brain.StalkBehind = false, aiLevel >= 2
+			if !creature && someone && foe.Kind == brain.Survivor && t < st.stalkUntil && !skillBusy {
+				for i, def := range survivorSkillPair(st.variant) {
+					// only when the move will be charged by the time the bot gets there: it never stands next to
+					// its target waiting for it
+					if def.melee && math.Max(st.skillReady[i], st.skillNext) <= t+distFoe/3.9+0.6 {
+						st.brain.Stalk = true
+						st.brain.CloseDist = math.Max(2.0, def.rangeM*0.78)
+						break
 					}
 				}
 			}
@@ -1191,7 +1214,8 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 				} else if survivorSkills && skillChance > 0 && someone && cs.reloadT0 < 0 && !st.brain.Reloading &&
 					!rollingNow && !act.RollEdge && t >= st.skillUntil {
 					rageNow := st.brain.RageAt(foe.Slot)
-					sel, nextAt, ready, turn, ok := pickSurvivorSkill(st.variant, t, distFoe, someone, act.Aim != nil,
+					aimUp := act.Aim != nil || (st.brain.Stalk && st.brain.LOS)
+					sel, nextAt, ready, turn, ok := pickSurvivorSkill(st.variant, t, distFoe, someone, aimUp,
 						st.brain.State, st.brain.Reloading, rollingNow, st.skillReady, st.skillNext, st.skillTurn, aiLevel, st.mood, rageNow, skillChance)
 					st.skillNext, st.skillReady, st.skillTurn = nextAt, ready, turn
 					if ok {
@@ -1199,6 +1223,11 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 						st.skillSlot, st.skillOrder, st.skillBits, st.skillFullBody = def.slot, sel.order, sel.bits, sel.fullBody
 						st.skillUntil = t + def.hold
 						st.skillT0 = t
+						if def.name == "Stealth" {
+							st.stalkUntil = t + def.hold + def.active
+						} else if def.melee {
+							st.stalkUntil = 0 // the ambush is done (or the blade went first)
+						}
 						cs.seq++
 						skillOrder, skillBits, skillFullBody = st.skillOrder, st.skillBits, st.skillFullBody
 						h.log("hostbot", "bot %d survivor skill %s (slot %d %s bits %#x order %#x) state=%s dist=%.1f dir=%s seq=%d",

@@ -19,7 +19,14 @@ type skillDef struct {
 	rangeM float64 // max range from the target to consider it (0 = any)
 	hold   float64 // seconds to keep St8c/Precede held
 	melee  bool
+	// cooldown is the game's own recharge time for the skill, in seconds (ActionSkillSetting.cooldown in the
+	// character's skill user data). A bot never presses a skill sooner than a person could.
+	cooldown float64
+	active   float64 // s the effect lasts before the recharge starts counting (0: instant)
 }
+
+// skillStartCharge: a new body arrives with its skills half charged (ActionSkillSetting.InitCooldownPercentage).
+const skillStartCharge = 0.5
 
 // variantKey normalizes a prefab character name.
 func variantKey(v string) string {
@@ -39,64 +46,64 @@ func survivorSkillPair(variant string) [2]skillDef {
 	switch variantKey(variant) {
 	case "leon":
 		return [2]skillDef{
-			{slot: 1, name: "WingShooter", motion: "upper", toggle: true, rangeM: 25, hold: .7},
-			{slot: 2, name: "Kick", motion: "full", rangeM: 3.0, hold: .6, melee: true},
+			{slot: 1, name: "WingShooter", motion: "upper", toggle: true, rangeM: 25, hold: .7, cooldown: 12},
+			{slot: 2, name: "Kick", motion: "full", rangeM: 3.0, hold: .6, melee: true, cooldown: 7},
 		}
 	case "claire":
 		return [2]skillDef{
-			{slot: 1, name: "FirstAid", motion: "full", rangeM: 0, hold: .65},
-			{slot: 2, name: "ETrap", motion: "full", rangeM: 8, hold: .6},
+			{slot: 1, name: "FirstAid", motion: "full", rangeM: 0, hold: .65, cooldown: 10},
+			{slot: 2, name: "ETrap", motion: "full", rangeM: 8, hold: .6, cooldown: 12},
 		}
 	case "hunk":
 		return [2]skillDef{
-			{slot: 1, name: "Stealth", motion: "full", toggle: true, rangeM: 0, hold: .75},
-			{slot: 2, name: "HiddenBlade", motion: "full", rangeM: 3.0, hold: .6, melee: true},
+			{slot: 1, name: "Stealth", motion: "full", toggle: true, rangeM: 0, hold: .75, cooldown: 14, active: 10},
+			{slot: 2, name: "HiddenBlade", motion: "full", rangeM: 3.0, hold: .6, melee: true, cooldown: 7},
 		}
 	case "jill":
 		return [2]skillDef{
-			{slot: 1, name: "HotDogger", motion: "full", rangeM: 3.2, hold: .6, melee: true},
-			{slot: 2, name: "LandMine", motion: "full", rangeM: 8, hold: .6},
+			{slot: 1, name: "HotDogger", motion: "full", rangeM: 3.2, hold: .6, melee: true, cooldown: 7},
+			{slot: 2, name: "LandMine", motion: "full", rangeM: 8, hold: .6, cooldown: 5},
 		}
 	case "chris":
 		return [2]skillDef{
-			{slot: 1, name: "Tough", motion: "upper", toggle: true, rangeM: 0, hold: .65},
-			{slot: 2, name: "ChargeFist", motion: "full", rangeM: 4.0, hold: .65, melee: true},
+			{slot: 1, name: "Tough", motion: "upper", toggle: true, rangeM: 0, hold: .65, cooldown: 10},
+			{slot: 2, name: "ChargeFist", motion: "full", rangeM: 4.0, hold: .65, melee: true, cooldown: 7},
 		}
 	case "ada":
 		return [2]skillDef{
-			{slot: 1, name: "HookShot", motion: "upper", rangeM: 12, hold: .55},
-			{slot: 2, name: "BackFlip", motion: "full", rangeM: 4.0, hold: .55, melee: true},
+			{slot: 1, name: "HookShot", motion: "upper", rangeM: 12, hold: .55, cooldown: 12},
+			{slot: 2, name: "BackFlip", motion: "full", rangeM: 4.0, hold: .55, melee: true, cooldown: 7},
 		}
 	case "umbereyes":
 		return [2]skillDef{
-			{slot: 1, name: "NVD", motion: "upper", toggle: true, rangeM: 0, hold: .7},
-			{slot: 2, name: "FlashGrenade", motion: "full", rangeM: 10, hold: .55},
+			{slot: 1, name: "NVD", motion: "upper", toggle: true, rangeM: 0, hold: .7, cooldown: 5},
+			{slot: 2, name: "FlashGrenade", motion: "full", rangeM: 10, hold: .55, cooldown: 10},
 		}
 	case "canine":
 		return [2]skillDef{
-			{slot: 1, name: "SmellSearch", motion: "upper", toggle: true, rangeM: 0, hold: .7},
-			{slot: 2, name: "Turret", motion: "full", rangeM: 12, hold: .6},
+			{slot: 1, name: "SmellSearch", motion: "upper", toggle: true, rangeM: 0, hold: .7, cooldown: 12},
+			{slot: 2, name: "Turret", motion: "full", rangeM: 12, hold: .6, cooldown: 10},
 		}
 	case "lobo":
 		return [2]skillDef{
-			{slot: 1, name: "AttackStance", motion: "upper", toggle: true, rangeM: 0, hold: .65},
-			{slot: 2, name: "Charge", motion: "full", rangeM: 6.0, hold: .65, melee: true},
+			{slot: 1, name: "AttackStance", motion: "upper", toggle: true, rangeM: 0, hold: .65, cooldown: 15},
+			{slot: 2, name: "Charge", motion: "full", rangeM: 6.0, hold: .65, melee: true, cooldown: 7},
 		}
 	case "nighthowl":
 		return [2]skillDef{
-			{slot: 1, name: "Drone", motion: "upper", rangeM: 14, hold: .6},
-			{slot: 2, name: "SonicJam", motion: "upper", rangeM: 12, hold: .55},
+			{slot: 1, name: "Drone", motion: "upper", rangeM: 14, hold: .6, cooldown: 12},
+			{slot: 2, name: "SonicJam", motion: "upper", rangeM: 12, hold: .55, cooldown: 10},
 		}
 	case "tundra":
 		return [2]skillDef{
-			{slot: 1, name: "KillerBeeShot", motion: "upper", rangeM: 22, hold: .6},
-			{slot: 2, name: "FakeVirus", motion: "full", rangeM: 8, hold: .55},
+			{slot: 1, name: "KillerBeeShot", motion: "upper", rangeM: 22, hold: .6, cooldown: 7},
+			{slot: 2, name: "FakeVirus", motion: "full", rangeM: 8, hold: .55, cooldown: 5},
 		}
 	default:
 		// Unknown/new character: try one full-body slot and one upper-body slot so both skill slots are exercised.
 		return [2]skillDef{
-			{slot: 1, name: "Skill1", motion: "full", rangeM: 6, hold: .55, melee: true},
-			{slot: 2, name: "Skill2", motion: "upper", rangeM: 20, hold: .55},
+			{slot: 1, name: "Skill1", motion: "full", rangeM: 6, hold: .55, melee: true, cooldown: 12},
+			{slot: 2, name: "Skill2", motion: "upper", rangeM: 20, hold: .55, cooldown: 12},
 		}
 	}
 }
@@ -150,6 +157,9 @@ func skillAllowed(d skillDef, dist float64, hasTarget, aimUp bool, state string,
 	if state == "catchup" || state == "reload" {
 		return false
 	}
+	if d.name == "Stealth" && dist > 20 {
+		return false // going unseen is for the walk up to the target, not for a fight across the map
+	}
 	// Offensive/melee skills need a real line of sight (aimUp: the brain has the target in view and has
 	// finished its reaction delay). Self-buffs/defensive skills (range 0, not melee) can be used anytime.
 	if (d.rangeM > 0 || d.melee) && !aimUp {
@@ -158,19 +168,20 @@ func skillAllowed(d skillDef, dist float64, hasTarget, aimUp bool, state string,
 	return true
 }
 
-// skillGap returns the time range between survivor skill attempts for the difficulty and mood. Easy/medium use
-// skills rarely and slowly; hard/nightmare use them often, and a furious bot uses them even more.
-func skillGap(aiLevel int, skillLove float64, rage float64, skillChance float64) (float64, float64) {
+// skillSlack is how far past the real recharge a bot presses a skill again, as a factor of that recharge (never
+// under 1). Nightmare uses a skill the moment the game gives it back; lower tiers notice later, like a newer
+// player. A furious bot, or one in a mood that loves its skills, wastes less of that time.
+func skillSlack(aiLevel int, skillLove float64, rage float64, skillChance float64) (float64, float64) {
 	var lo, hi float64
 	switch aiLevel {
 	case 0:
-		lo, hi = 7.5, 12.0
+		lo, hi = 1.8, 3.2
 	case 1:
-		lo, hi = 4.5, 8.0
+		lo, hi = 1.3, 2.0
 	case 2:
-		lo, hi = 2.0, 4.0
+		lo, hi = 1.05, 1.35
 	default:
-		lo, hi = 1.0, 2.2
+		lo, hi = 1.0, 1.08
 	}
 	factor := 1.25 - 0.5*skillLove // 1.0 neutral
 	if rage > 0 {
@@ -181,7 +192,28 @@ func skillGap(aiLevel int, skillLove float64, rage float64, skillChance float64)
 		chance = 0.2
 	}
 	factor /= chance
-	return lo * factor, hi * factor
+	return 1 + (lo-1)*factor, 1 + (hi-1)*factor
+}
+
+// skillChain is the pause between the end of one skill and the start of the other one, in seconds: a practised
+// player chains Stealth into the blade at once, a beginner takes a moment.
+func skillChain(aiLevel int) (float64, float64) {
+	switch aiLevel {
+	case 0:
+		return 2.5, 5.0
+	case 1:
+		return 1.2, 2.6
+	case 2:
+		return 0.6, 1.4
+	default:
+		return 0.25, 0.7
+	}
+}
+
+// skillStartReady is when each skill of a new body is first charged.
+func skillStartReady(variant string, t float64) [2]float64 {
+	defs := survivorSkillPair(variant)
+	return [2]float64{t + defs[0].cooldown*(1-skillStartCharge), t + defs[1].cooldown*(1-skillStartCharge)}
 }
 
 func minf(a, b float64) float64 {
@@ -206,12 +238,11 @@ func pickSurvivorSkill(variant string, t, distFoe float64, hasTarget, aimUp bool
 		return skillSelection{}, nextAt, ready, turn, false
 	}
 	defs := survivorSkillPair(variant)
-	lo, hi := skillGap(aiLevel, mood.SkillLove, rage, skillChance)
+	lo, hi := skillSlack(aiLevel, mood.SkillLove, rage, skillChance)
 	first := ((turn % 2) + 2) % 2
 	order := []int{first, 1 - first}
-	// Hot/aggressive bots finish a close fight with their melee/gap skill instead of politely alternating to a
-	// distant self-buff; patient/strategic ones keep the alternating order and save the skill for its range.
-	if distFoe <= 4.0 && (mood.Aggression+0.45*rage > 0.78) {
+	// In reach, the close-range move goes first: nobody answers a fight at arm's length with a distant self-buff.
+	if distFoe <= 4.0 {
 		if !defs[first].melee && defs[1-first].melee && skillAllowed(defs[1-first], distFoe, hasTarget, aimUp, state, reloading, rolling) && t >= ready[1-first] {
 			order = []int{1 - first, first}
 		}
@@ -221,10 +252,11 @@ func pickSurvivorSkill(variant string, t, distFoe float64, hasTarget, aimUp bool
 		if t < ready[idx] || !skillAllowed(def, distFoe, hasTarget, aimUp, state, reloading, rolling) {
 			continue
 		}
-		// Per-slot reuse is longer than the global cadence so the two skills alternate naturally instead of
-		// spamming the same buff/toggle every tick, while Nightmare still chains them aggressively.
-		ready[idx] = t + randBetween(lo, hi)*1.8
-		next := t + randBetween(lo, hi)
+		// The skill comes back when the game recharges it (after its effect ends), plus the time this bot takes to
+		// notice; the other skill can follow after a short chain pause.
+		ready[idx] = t + def.hold + def.active + def.cooldown*randBetween(lo, hi)
+		clo, chi := skillChain(aiLevel)
+		next := t + def.hold + randBetween(clo, chi)
 		return skillSelection{def: def, order: skillPrecede(def.slot, def.motion), bits: skillBitMask(def.slot, def.toggle), fullBody: def.motion == "full"}, next, ready, turn + 1, true
 	}
 	return skillSelection{}, t + 0.35, ready, turn, false

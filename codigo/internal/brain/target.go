@@ -48,7 +48,12 @@ const (
 	eyeHeight            = 1.4
 	otherFloorDY         = 2.5
 	interruptRange       = 4.2 // m: someone this close interrupts the choice lock
-	rageTargetRange      = 35.0
+	stickLost            = 6.0 // s out of sight before a creature gives up on its victim
+	humanBonus           = 5.0 // m closer a person counts than a bot: between two alike, the person is hunted
+	maxOnTarget          = 2   // bots on one target; a third looks elsewhere unless that target is in its face
+	crowdedCost          = 60.0
+
+	rageTargetRange = 35.0
 )
 
 type sighting struct {
@@ -87,12 +92,65 @@ func (b *Brain) Choose(now float64, me nav.Vec, bodies []Body) (Body, bool) {
 		}
 	}
 	// Same slot, new body/form (transformation or respawn): reset tracking without dropping the fight.
-	if at >= 0 && (b.targetName != bodies[at].Name || b.targetKind != bodies[at].Kind) {
+	changed := at >= 0 && (b.targetName != bodies[at].Name || b.targetKind != bodies[at].Kind)
+	if changed {
 		b.adoptTarget(bodies[at], now)
+		if b.Melee {
+			b.nextChoice = 0 // the victim died or changed form: that hunt is over, look at everyone again
+		}
 	}
+	// Who the other bots are after and where they stand, to keep at most maxOnTarget of them on one target.
+	type mate struct {
+		slot int
+		x, z float64
+	}
+	var mates []mate
+	crowd := map[int]int{}
+	teamMu.Lock()
+	for k, slot := range aims {
+		if k != b && together(now, team[k].t) {
+			crowd[slot]++
+			mates = append(mates, mate{slot, team[k].x, team[k].z})
+		}
+	}
+	teamMu.Unlock()
+	// crowded: enough other bots are already nearer to x than this one, and x is not in this bot's face.
+	crowded := func(x Body) bool {
+		d := dist2(me[0], me[2], x.X, x.Z)
+		if d <= interruptRange {
+			return false
+		}
+		n := 0
+		for _, m := range mates {
+			if m.slot == x.Slot && dist2(m.x, m.z, x.X, x.Z) < d {
+				n++
+			}
+		}
+		return n >= maxOnTarget
+	}
+	over := at >= 0 && crowded(bodies[at])
 	// Someone literally in the bot's face interrupts the choice lock, including a player who just transformed.
 	near := b.nearestThreat(me, bodies)
-	if at >= 0 && now < b.nextChoice {
+	// A creature stays on its victim until it dies. It lets go only when the victim has been out of sight for
+	// stickLost seconds, or to turn on somebody else who attacks it from arm's length while the victim is not in reach.
+	gaveUp := false
+	if at >= 0 && b.Melee && !changed && !over {
+		seen := b.sawAt
+		if seen == 0 {
+			seen = b.targetSince
+		}
+		gaveUp = now-seen > stickLost
+		if !gaveUp {
+			if near >= 0 && near != at && bodies[near].Slot == b.social.lastAttacker && now-b.social.lastAttackerAt < 1.0 &&
+				dist2(me[0], me[2], bodies[at].X, bodies[at].Z) > 3.0 {
+				b.adoptTarget(bodies[near], now)
+				b.nextChoice = now + uniform(choiceLo, choiceHi)
+				return bodies[near], true
+			}
+			return bodies[at], true
+		}
+	}
+	if at >= 0 && now < b.nextChoice && !over {
 		if near < 0 || near == at || dist2(me[0], me[2], bodies[at].X, bodies[at].Z) <= dist2(me[0], me[2], bodies[near].X, bodies[near].Z)+0.8 {
 			return bodies[at], true
 		}
@@ -105,14 +163,6 @@ func (b *Brain) Choose(now float64, me nav.Vec, bodies []Body) (Body, bool) {
 		b.clearTarget()
 		return Body{}, false
 	}
-	crowd := map[int]int{}
-	teamMu.Lock()
-	for k, slot := range aims {
-		if k != b && together(now, team[k].t) {
-			crowd[slot]++
-		}
-	}
-	teamMu.Unlock()
 	persona := b.social.p
 	// Harder tiers coordinate pressure more: Nightmare bots mind a shared target less and use their different
 	// approach angles instead of politely splitting every fight, while still keeping the spacing cost.
@@ -129,6 +179,13 @@ func (b *Brain) Choose(now float64, me nav.Vec, bodies []Body) (Body, bool) {
 		// Aggressive moods care a little less about distance; cautious ones keep their distance.
 		c := d * (1 + 0.22*(0.5-persona.Aggression))
 		c += crowdW * float64(crowd[x.Slot])
+		if !x.Bot {
+			c -= humanBonus
+		}
+		if crowded(x) {
+			c += crowdedCost
+		}
+
 		if x.Kind == Creature && d < creatureThreatRange {
 			c -= creatureCloseBonus * (1 - d/creatureThreatRange)
 		}
@@ -136,7 +193,11 @@ func (b *Brain) Choose(now float64, me nav.Vec, bodies []Body) (Body, bool) {
 			c += floorCost
 		}
 		if x.Slot == b.target {
-			c -= keepBonus
+			if gaveUp {
+				c += keepBonus // the victim got away: anyone else in reach is a better hunt
+			} else {
+				c -= keepBonus
+			}
 		}
 		if now < b.seen[x.Slot].safe && x.Kind == Survivor {
 			c += seenBonus
@@ -187,6 +248,7 @@ func (b *Brain) adoptTarget(x Body, now float64) {
 		return
 	}
 	b.target, b.targetName, b.targetKind = x.Slot, x.Name, x.Kind
+	b.targetSince = now
 	teamMu.Lock()
 	aims[b] = x.Slot
 	teamMu.Unlock()
