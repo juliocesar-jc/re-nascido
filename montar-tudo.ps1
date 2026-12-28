@@ -8,6 +8,13 @@ if ($Tag) {
   if ($Tag -notmatch '^v\d+\.\d+\.\d+(-rc\d+)?$') { throw "Tag de versão inválida: $Tag" }
   $ld += " -X renascido/internal/update.Version=$($Tag.Substring(1))"
 }
+# A versão de quatro números que o Windows mostra em Propriedades > Detalhes: v1.2.3-rc6 vira 1.2.3.6, e a versão
+# final, v1.2.3, vira 1.2.3.1000 (maior que qualquer RC dela). Sem tag, vale a que já está no arquivo de recursos.
+$versao4 = ''
+if ($Tag -match '^v(\d+)\.(\d+)\.(\d+)(-rc(\d+))?$') {
+  $quarto = if ($Matches[5]) { $Matches[5] } else { '1000' }
+  $versao4 = "$($Matches[1]).$($Matches[2]).$($Matches[3]).$quarto"
+}
 $raiz = $PSScriptRoot; $srv = "$raiz\codigo"; $saida = "$raiz\prontos"
 $go = "$raiz\ferramentas\go-1.27.5\go\bin\go.exe"
 if (Test-Path $go) { $env:GOROOT = "$raiz\ferramentas\go-1.27.5\go" }
@@ -15,6 +22,12 @@ else { $c = Get-Command go -ErrorAction SilentlyContinue; if (-not $c) { throw '
 $env:GOPATH = "$raiz\ferramentas\gopath"; $env:GOCACHE = "$raiz\ferramentas\gocache"
 $env:GOTOOLCHAIN = 'local'; $env:GOPROXY = 'off'; $env:GOFLAGS = '-mod=vendor -buildvcs=false'
 function Passo($nome, $comando) { Write-Host "== $nome" -ForegroundColor Red; & $comando; if ($LASTEXITCODE) { throw "Parou em: $nome" } }
+if ($versao4) {
+  $node = Get-Command node -ErrorAction SilentlyContinue
+  if (-not $node) { throw 'Falta o Node para gravar a versão no arquivo. Instale o Node ou monte sem -Tag.' }
+  Passo "Gravando a versão $versao4 no arquivo" { & $node.Source "$raiz\ferramentas\gerar-icone.js" "$raiz\logo\RE-NASCIDO.ico" "$srv\cmd\re-nascido\icone_windows_amd64.syso" $versao4 | Out-Null }
+  if ($env:GITHUB_OUTPUT) { [IO.File]::AppendAllText($env:GITHUB_OUTPUT, "versao=$versao4`n") }
+}
 Push-Location $srv
 try {
   Passo 'Conferindo o código do servidor' { & $go vet ./... }
