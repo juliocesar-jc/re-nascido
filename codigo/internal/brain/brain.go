@@ -180,6 +180,9 @@ type Brain struct {
 	pos                *nav.Vec
 	ground             *float64
 	until              float64
+	relocUntil         float64 // a move to another spot in the middle of a fight ends by then
+	struckAt           float64 // last shot fired or blow thrown at the target
+	restless           bool    // this tick it wants to be nearer or further, not where it stands
 	path               []nav.Vec
 	lastDodge          float64
 	rollT0             *float64
@@ -245,6 +248,9 @@ func New(c Config, navs *nav.Nav) *Brain {
 	teamMu.Unlock()
 	return b
 }
+
+// Struck notes that the bot has just thrown a blow at its target (shots note themselves).
+func (b *Brain) Struck(now float64) { b.struckAt = now }
 
 // Close removes the brain from the shared team registry; call it when a bot state is thrown away.
 func (b *Brain) Close() {
@@ -687,7 +693,10 @@ func (b *Brain) trackHost(now, hx, hy, hz float64) {
 
 // fullLead is the `lead` setting of the best difficulty: the one that makes up for all of the delay.
 const (
-	pressureWalk = 5.0 // m before the reach of its close-range skill where a bot stops running and walks in firing
+	pressureWalk = 5.0 // m before the reach of its close-range skill where a bot starts stopping for bursts on its way in
+	kiteRun      = 4.5 // m: with a creature this close a survivor only runs
+	restlessMove = 0.7 // s a bot that is closing in or backing off runs between two bursts
+	jogTurn      = 16  // rad/s a running body turns to its direction of travel
 	fullLead     = 0.29
 	shotDelay    = 0.03 // s from the bot's command to the host casting the ray
 )
@@ -938,10 +947,14 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 
 	look := yawTo(hx-b.pos[0], hz-b.pos[2])
 	aimedAt, closestAim := b.scanThreats(now, h)
+	// A bot shoots with its feet planted and moves at a run with the gun down: those are the stances captured from a
+	// real player. Walking with the gun up, firing or not, is not one of them, and showed in matches as bodies that
+	// slid over the ground. plant: this tick it has a burst to fire, so it stands.
 	speed := b.c.Speed
-	if b.c.MoveShoot && b.gunUp && !(b.c.Catchup > 0 && !b.Melee && dist > b.c.Catchup) {
-		speed = b.c.AimSpeed
-	}
+	relocating := now < b.relocUntil && len(b.path) > 0
+	plant := b.Shooting && !b.Melee && b.LOS && b.seenSince != nil && now >= *b.seenSince && now >= b.graceUntil &&
+		!b.Reloading && !relocating && (b.burstLeft > 0 || now > b.nextBurst)
+	b.restless = false
 	moving := false
 	holdFire := false // this tick the gun stays down: sneaking up under Stealth
 
@@ -1146,7 +1159,10 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 		case b.targetKind == Creature && dist < kiteBack:
 			// Against a creature a survivor keeps its distance: it walks backwards and to one side with the gun
 			// up, firing all the way. Cornered, it stands and shoots.
-			b.State, b.path = "kite", nil
+			b.State, b.path, b.restless = "kite", nil, true
+			if plant && dist > kiteRun {
+				break // far enough for a burst: it stops and fires, then runs again
+			}
 			away, sgn := wrap(look+math.Pi), 1.0
 			if math.Sin(b.side) < 0 {
 				sgn = -1
@@ -1181,7 +1197,10 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 					approach = math.Min(approach, b.c.Catchup)
 				}
 				sprint := b.c.Catchup > 0 && dist > b.c.Catchup
-				if sprint {
+				b.restless = dist < near*0.65 || dist > approach || (b.WantClose && dist > b.CloseDist)
+				if plant && !sprint && !(b.WantClose && dist > b.CloseDist+pressureWalk) {
+					b.State, moving = "fight", false // feet planted for the burst
+				} else if sprint {
 					// too far to fight: run at the target with the gun down
 					b.State, speed = "catchup", b.c.Speed
 					if len(b.path) == 0 || now >= b.nextPlan {
@@ -1201,10 +1220,8 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 						b.nextPlan = now + uniform(0.25, 0.5)
 						b.path = b.plan(nav.Vec{hx, hy, hz})
 					}
-					// From afar it runs in with the gun down; the last stretch it walks in firing.
-					if speed = b.c.AimSpeed; dist > b.CloseDist+pressureWalk {
-						speed, holdFire = b.c.Speed, true
-					}
+					// From afar it runs straight in; on the last stretch it stops for a burst between two runs.
+					speed = b.c.Speed
 					moving = b.followPath(dt, speed)
 					if !moving && b.safeDir(look) {
 						b.stepTo(b.pos[0]+math.Sin(look), b.pos[2]+math.Cos(look), dt, speed)
@@ -1268,6 +1285,10 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 						}
 						b.path = b.plan(b.pickSpot(hx, hz, hy))
 						b.State = "relocate"
+						b.relocUntil = now + uniform(1.0, 1.8) // a short run to another spot, then back to shooting
+					}
+					if now > b.relocUntil {
+						b.path = nil
 					}
 					if len(b.path) > 0 {
 						moving = b.followPath(dt, speed)
@@ -1275,7 +1296,7 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 							b.path = nil
 						}
 					}
-					if !moving {
+					if !moving && b.Map == nil {
 						if now >= b.nextStrafe || !b.strafeOK || !b.safeDir(b.strafeDir) {
 							b.nextStrafe = now + uniform(0.55, 1.35)/(0.85+0.35*persona.Impulse)
 							b.strafeDir, b.strafeOK = 0, false
@@ -1323,7 +1344,7 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 
 	// shooting: line of sight, reaction time, line of fire, bursts and reload
 	canShoot := b.Shooting && b.LOS && b.seenSince != nil && now >= *b.seenSince && now >= b.graceUntil &&
-		b.rollT0 == nil && !b.Reloading && !b.Rooted && !holdFire && (!moving || b.c.MoveShoot) &&
+		b.rollT0 == nil && !b.Reloading && !b.Rooted && !holdFire && !moving &&
 		(b.c.Catchup <= 0 || b.Melee || dist <= b.c.Catchup)
 	b.wasFiring = false
 	if canShoot {
@@ -1388,6 +1409,7 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 			a.Firing, b.wasFiring = true, true
 			if now >= b.nextShot {
 				a.Shot = true
+				b.struckAt = now
 				b.burstLeft--
 				b.nextShot = now + 1/math.Max(0.1, b.c.FireRate)
 				if b.burstLeft <= 0 {
@@ -1408,6 +1430,9 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 					if pause < 0.08 {
 						pause = 0.08
 					}
+					if b.restless && pause < restlessMove {
+						pause = restlessMove // it has somewhere to go: a real stretch of running, not a twitch
+					}
 					b.nextBurst = now + pause
 				}
 			}
@@ -1424,7 +1449,13 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 	if a.Aim != nil || !moving {
 		want = look
 	}
+	// At a run a person turns to where they are going almost at once; a slow turn there read as running sideways.
+	rate := b.c.TurnRate
+	if moving && a.Aim == nil && !b.Melee {
+		b.c.TurnRate = math.Max(rate, jogTurn)
+	}
 	body := b.turn(dt, want)
+	b.c.TurnRate = rate
 	b.gunUp = a.Aim != nil
 	p := *b.pos
 	a.Pos, a.Body, a.Look, a.Moving, a.MoveYaw = &p, body, look, moving, b.moveYaw
