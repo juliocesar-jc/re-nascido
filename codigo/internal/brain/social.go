@@ -108,5 +108,29 @@ func (b *Brain) aimStrain(hx, hz, dist float64) float64 {
 	return s
 }
 
+// surprise is how much longer than usual the bot takes to react to somebody who has just come into view (1 = the
+// usual). A person reacts fastest to what is right in front, slower to what shows up at the side, and slowest to
+// what comes from behind or from far away; somebody who has just hit them is expected, wherever they are. So a
+// player can get the first shot on any bot, Nightmare included, by coming from where it is not looking, and
+// loses that edge by shooting early and missing.
+func (b *Brain) surprise(now, hx, hz, dist float64) float64 {
+	s := 1.0
+	if dist > 0.5 {
+		switch off := math.Abs(wrap(yawTo(hx-b.pos[0], hz-b.pos[2]) - b.moveYaw)); {
+		case off < 0.5: // about 30 degrees to each side
+			s = 0.85
+		case off > 1.2:
+			s = 1 + 0.6*math.Min(1, (off-1.2)/(math.Pi-1.2))
+		}
+	}
+	if far := math.Max(1, b.c.Far); dist > far {
+		s *= 1 + 0.25*math.Min(1, (dist-far)/far)
+	}
+	if b.social.lastAttacker == b.target && b.target != noTarget && now-b.social.lastAttackerAt < 3 {
+		s = math.Min(s, 0.7)
+	}
+	return s
+}
+
 // CurrentTargetKind returns the kind of the current target.
 func (b *Brain) CurrentTargetKind() Kind { return b.targetKind }
