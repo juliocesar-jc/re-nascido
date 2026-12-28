@@ -70,7 +70,7 @@ Projeto de fã, sem ligação com a Capcom. **O jogo não vem aqui.**
 
 ### Baixar
 
-**[RE-NASCIDO.exe](https://github.com/juliocesar-jc/re-nascido/releases/download/v1.0.0-rc4/RE-NASCIDO.exe)** (versão 1.0.0 RC4) · [Notas da versão](https://github.com/juliocesar-jc/re-nascido/releases/tag/v1.0.0-rc4) · [Changelog](CHANGELOG.md)
+**[RE-NASCIDO.exe](https://github.com/juliocesar-jc/re-nascido/releases/download/v1.0.0-rc5/RE-NASCIDO.exe)** (versão 1.0.0 RC5) · [Notas da versão](https://github.com/juliocesar-jc/re-nascido/releases/tag/v1.0.0-rc5) · [Changelog](CHANGELOG.md)
 
 É um arquivo só, para quem hospeda e para quem entra. Abra, e ele se instala na sua conta do Windows, sem pedir administrador, e cria o atalho **RE-NASCIDO**. Depois disso, o arquivo baixado pode ser apagado.
 
