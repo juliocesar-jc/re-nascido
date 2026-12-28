@@ -147,14 +147,13 @@ func skillAllowed(d skillDef, dist float64, hasTarget, aimUp bool, state string,
 	if d.melee && dist > d.rangeM+0.8 {
 		return false
 	}
-	if d.rangeM > 4 && !aimUp {
-		return false // offensive ranged skills need line of sight (aim up means the brain sees the target)
-	}
 	if state == "catchup" || state == "reload" {
 		return false
 	}
-	if d.motion == "full" && d.melee && !aimUp {
-		return true // a close melee skill does not need the gun raised
+	// Offensive/melee skills need a real line of sight (aimUp: the brain has the target in view and has
+	// finished its reaction delay). Self-buffs/defensive skills (range 0, not melee) can be used anytime.
+	if (d.rangeM > 0 || d.melee) && !aimUp {
+		return false
 	}
 	return true
 }
@@ -165,13 +164,13 @@ func skillGap(aiLevel int, skillLove float64, rage float64, skillChance float64)
 	var lo, hi float64
 	switch aiLevel {
 	case 0:
-		lo, hi = 8.5, 14.0
+		lo, hi = 7.5, 12.0
 	case 1:
-		lo, hi = 5.0, 9.0
+		lo, hi = 4.5, 8.0
 	case 2:
-		lo, hi = 2.6, 5.2
+		lo, hi = 2.0, 4.0
 	default:
-		lo, hi = 1.3, 3.0
+		lo, hi = 1.0, 2.2
 	}
 	factor := 1.25 - 0.5*skillLove // 1.0 neutral
 	if rage > 0 {
@@ -209,12 +208,22 @@ func pickSurvivorSkill(variant string, t, distFoe float64, hasTarget, aimUp bool
 	defs := survivorSkillPair(variant)
 	lo, hi := skillGap(aiLevel, mood.SkillLove, rage, skillChance)
 	first := ((turn % 2) + 2) % 2
-	for _, idx := range []int{first, 1 - first} {
+	order := []int{first, 1 - first}
+	// Hot/aggressive bots finish a close fight with their melee/gap skill instead of politely alternating to a
+	// distant self-buff; patient/strategic ones keep the alternating order and save the skill for its range.
+	if distFoe <= 4.0 && (mood.Aggression+0.45*rage > 0.78) {
+		if !defs[first].melee && defs[1-first].melee && skillAllowed(defs[1-first], distFoe, hasTarget, aimUp, state, reloading, rolling) && t >= ready[1-first] {
+			order = []int{1 - first, first}
+		}
+	}
+	for _, idx := range order {
 		def := defs[idx]
 		if t < ready[idx] || !skillAllowed(def, distFoe, hasTarget, aimUp, state, reloading, rolling) {
 			continue
 		}
-		ready[idx] = t + randBetween(lo, hi)*1.15
+		// Per-slot reuse is longer than the global cadence so the two skills alternate naturally instead of
+		// spamming the same buff/toggle every tick, while Nightmare still chains them aggressively.
+		ready[idx] = t + randBetween(lo, hi)*1.8
 		next := t + randBetween(lo, hi)
 		return skillSelection{def: def, order: skillPrecede(def.slot, def.motion), bits: skillBitMask(def.slot, def.toggle), fullBody: def.motion == "full"}, next, ready, turn + 1, true
 	}

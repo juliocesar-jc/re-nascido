@@ -114,12 +114,21 @@ func (b *Brain) Choose(now float64, me nav.Vec, bodies []Body) (Body, bool) {
 	}
 	teamMu.Unlock()
 	persona := b.social.p
+	// Harder tiers coordinate pressure more: Nightmare bots mind a shared target less and use their different
+	// approach angles instead of politely splitting every fight, while still keeping the spacing cost.
+	crowdW := crowdCost
+	switch {
+	case b.c.AILevel >= 3:
+		crowdW *= 0.62
+	case b.c.AILevel == 2:
+		crowdW *= 0.88
+	}
 	best, cost := -1, math.Inf(1)
 	for i, x := range bodies {
 		d := dist2(me[0], me[2], x.X, x.Z)
 		// Aggressive moods care a little less about distance; cautious ones keep their distance.
 		c := d * (1 + 0.22*(0.5-persona.Aggression))
-		c += crowdCost * float64(crowd[x.Slot])
+		c += crowdW * float64(crowd[x.Slot])
 		if x.Kind == Creature && d < creatureThreatRange {
 			c -= creatureCloseBonus * (1 - d/creatureThreatRange)
 		}
@@ -230,16 +239,21 @@ func (b *Brain) aimingAt(h Host) bool {
 	return true
 }
 
-// scanThreats returns whether anyone aims at the bot and remembers the closest attacker for when the bot dies.
-func (b *Brain) scanThreats(now float64, target Host) bool {
+// scanThreats returns whether anyone aims at the bot, the closest aiming distance (for deciding whether a dodge
+// is warranted) and remembers the closest attacker for when the bot dies.
+func (b *Brain) scanThreats(now float64, target Host) (bool, float64) {
 	aimed := false
 	best, bestD := noTarget, math.Inf(1)
+	closestAim := math.Inf(1)
 	try := func(slot int, h Host) {
 		if !b.aimingAt(h) {
 			return
 		}
 		aimed = true
 		d := dist2(b.pos[0], b.pos[2], h.X, h.Z)
+		if d < closestAim {
+			closestAim = d
+		}
 		if d < bestD {
 			best, bestD = slot, d
 		}
@@ -253,7 +267,7 @@ func (b *Brain) scanThreats(now float64, target Host) bool {
 	if best != noTarget {
 		b.social.lastAttacker, b.social.lastAttackerAt = best, now
 	}
-	return aimed
+	return aimed, closestAim
 }
 
 // aimedAt tells whether the target, or any person/creature, points a gun this way. The aim cone is full up to 15 m

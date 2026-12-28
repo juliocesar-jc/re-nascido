@@ -59,3 +59,16 @@ func TestCustomBotGetsAILevelWithoutRewritingNumbers(t *testing.T) {
 		t.Fatalf("custom tuning rewritten: %+v", bot)
 	}
 }
+
+func TestOldPreviewNightmareUpgradesToTacticalNightmare(t *testing.T) {
+	bot := map[string]any{
+		"miss_chance": .02, "spread": .15, "fire_rate": 9.5, "burst": []any{6.0, 12.0}, "burst_pause": []any{.22, .6},
+		"reaction": []any{.20, .60}, "roll_chance": .92, "shoot_range": 38.0, "speed": 3.9, "aim_speed": 1.8,
+		"near": 7.0, "far": 14.0, "aim_track": 36.0, "lead": .30, "memory": 5.0, "skill_chance": 1.0, "ai_level": 3.0,
+	}
+	migrateBotSettings(bot)
+	if bot["miss_chance"] != .03 || bot["spread"] != .16 || bot["fire_rate"] != 9.2 || bot["roll_chance"] != .90 ||
+		bot["ai_level"] != 3.0 || bot["aim_track"] != 34.0 || bot["memory"] != 4.8 {
+		t.Fatalf("old preview Nightmare not upgraded: %+v", bot)
+	}
+}

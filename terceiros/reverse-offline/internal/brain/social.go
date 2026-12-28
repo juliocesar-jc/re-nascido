@@ -65,6 +65,10 @@ func (b *Brain) LastAttacker() (int, float64) { return b.social.lastAttacker, b.
 // Target returns the slot the bot is after (noTarget = none).
 func (b *Brain) Target() int { return b.target }
 
+// InRoll reports whether the roll movement/animation is still running (its input edge ends earlier than the
+// 0.5 s roll displacement), so the hostbot does not start a reload or skill on top of it.
+func (b *Brain) InRoll() bool { return b != nil && b.rollT0 != nil }
+
 // aimSkill returns the current accuracy settings adjusted by mood and by rage against the current target.
 // With a neutral mood and no rage these are exactly Config's values, so old behaviour is unchanged.
 func (b *Brain) aimSkill() (track, miss, spread, lead float64) {

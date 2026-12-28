@@ -70,13 +70,24 @@ func TestSkillGapScalesByDifficultyAndRage(t *testing.T) {
 }
 
 func TestCreatureProfilesAndAbilities(t *testing.T) {
+	// Controls verified from RE:Verse: R1 = Active Skill 2 (SPECIAL_SKILL 0x10), L1 = Active Skill 1 (ULTIMATE 0x20).
 	nem := creatureProfileFor("Nemesis")
-	if nem.ultRange < 20 || !nem.rangedUlt || !nem.rangedSpecial {
+	if nem.specialAction != "rocket" || !nem.specialRanged || nem.specialRange < 20 || nem.ultAction != "tentacle" || nem.ultRange > 12 {
 		t.Fatalf("Nemesis profile: %+v", nem)
 	}
 	hunter := creatureProfileFor("Hunter")
-	if hunter.ultRange < 8 || !hunter.rangedUlt {
+	if hunter.specialAction != "acid" || !hunter.specialRanged || hunter.specialRange < 6 || hunter.ultAction != "devour" || hunter.ultRange > 3 {
 		t.Fatalf("Hunter profile: %+v", hunter)
+	}
+	fat := creatureProfileFor("FatMolded")
+	if fat.specialAction != "enrage" || fat.ultAction != "selfdestruct" || fat.ultRange > 3.5 || fat.specialRoot || fat.specialStop {
+		t.Fatalf("Fat Molded profile: %+v", fat)
+	}
+	if jack := creatureProfileFor("JackBaker"); jack.ultAction != "punch" || jack.ultRange > 2.5 || jack.specialAction != "whirlwind" {
+		t.Fatalf("Jack profile: %+v", jack)
+	}
+	if tyr := creatureProfileFor("SuperTyrant"); tyr.specialAction != "leap" || tyr.ultAction != "dash" || !tyr.ultStop {
+		t.Fatalf("Tyrant profile: %+v", tyr)
 	}
 	slowLo, slowHi := abilityGap(0, "ult", .5, 0)
 	fastLo, fastHi := abilityGap(3, "ult", .5, 0)
@@ -84,40 +95,116 @@ func TestCreatureProfilesAndAbilities(t *testing.T) {
 		t.Fatalf("ultimate cooldown not shorter on nightmare: easy %v-%v nightmare %v-%v", slowLo, slowHi, fastLo, fastHi)
 	}
 	pause := [2]float64{0.8, 1.5}
-	// Ranged ultimate at 20 m (Nemesis rocket) with look-at aim.
+
+	// Nemesis R1 rocket at 20 m with look-at aim; it is a ranged action, so facing alignment is not required.
 	st := &botState{}
-	ch := chooseCreatureAttack(st, 3, 10, 20, 0, true, nem, 4, 0x10, 0x20, 0x8, 1.9, pause, 1.0, .5, 0, 0)
-	if ch.bits != 0x20 || ch.kind != "ultimate" || !ch.lookAt || ch.hold <= 0 {
-		t.Fatalf("Nemesis ultimate at range: %+v", ch)
+	ch := chooseCreatureAttack(st, 3, 10, 20, 0, true, false, nem, 4, 0x10, 0x20, 0x8, 1.9, pause, 1.0, .5, 0, 0)
+	if ch.bits != 0x10 || ch.kind != "special" || ch.action != "rocket" || !ch.lookAt || !ch.root || ch.hold <= 0 || ch.rangeM < 20 {
+		t.Fatalf("Nemesis rocket at range: %+v", ch)
 	}
-	if st.bowNextUlt <= 10 {
-		t.Fatalf("ultimate cooldown not set: %.1f", st.bowNextUlt)
+	if st.bowNextSkill <= 10 {
+		t.Fatalf("rocket cooldown not set: %.1f", st.bowNextSkill)
 	}
-	// Special skill at range when ultimate is cooling down.
-	ch = chooseCreatureAttack(st, 3, 10, 8, 0, true, nem, 4, 0x10, 0x20, 0x8, 1.9, pause, 1.0, .5, 0, 0)
-	if ch.bits != 0x10 || ch.kind != "special" || !ch.lookAt {
-		t.Fatalf("Nemesis special at range: %+v", ch)
+	// L1 tentacles at medium range when the rocket is cooling down.
+	ch = chooseCreatureAttack(st, 3, 11, 8, 0, true, true, nem, 4, 0x10, 0x20, 0x8, 1.9, pause, 1.0, .5, 0, 0)
+	if ch.bits != 0x20 || ch.kind != "ultimate" || ch.action != "tentacle" || !ch.lookAt || ch.rangeM > 12 {
+		t.Fatalf("Nemesis tentacles: %+v", ch)
 	}
-	// Heavy attack at close range on hard/nightmare when the skills are cooling down.
+	// Rocket does not fire at impossible range or without line of sight, and melee/normal attacks stay in reach.
+	empty := &botState{}
+	if ch := chooseCreatureAttack(empty, 3, 10, 45, 0, true, true, nem, 4, 0x10, 0x20, 0x8, 1.9, pause, 1.0, .5, 0, 0); ch.bits != 0 {
+		t.Fatalf("Nemesis attacked out of range: %+v", ch)
+	}
+	if ch := chooseCreatureAttack(&botState{}, 3, 10, 8, 0, false, true, nem, 4, 0x10, 0x20, 0x8, 1.9, pause, 1.0, .5, 0, 0); ch.bits&0x30 != 0 {
+		t.Fatalf("ranged skill used without LOS: %+v", ch)
+	}
+	cool := &botState{bowNextSkill: 100, bowNextUlt: 100}
+	if ch := chooseCreatureAttack(cool, 3, 10, 5, 0, true, true, nem, 4, 0x10, 0x20, 0x8, 1.9, pause, 1.0, .5, 0, 0); ch.kind != "" {
+		t.Fatalf("melee normal attack at 5 m: %+v", ch)
+	}
+	// Hunter: Acid Spray R1 at medium range; Devour L1 only in melee reach.
+	st = &botState{}
+	ch = chooseCreatureAttack(st, 3, 10, 7, 0, true, false, hunter, 4, 0x10, 0x20, 0x8, 1.9, pause, 1.0, .5, 0, 0)
+	if ch.bits != 0x10 || ch.action != "acid" || !ch.lookAt {
+		t.Fatalf("Hunter acid at range: %+v", ch)
+	}
+	st.bowNextSkill, st.bowAtkNext = 100, 0
+	if ch := chooseCreatureAttack(st, 3, 11, 4, 0, true, true, hunter, 4, 0x10, 0x20, 0x8, 1.9, pause, 1.0, .5, 0, 0); ch.bits == 0x20 {
+		t.Fatalf("Hunter devoured at 4 m: %+v", ch)
+	}
+	ch = chooseCreatureAttack(st, 3, 11, 1.8, 0, true, true, hunter, 4, 0x10, 0x20, 0x8, 1.9, pause, 1.0, .5, 0, 0)
+	if ch.bits != 0x20 || ch.action != "devour" || ch.lookAt {
+		t.Fatalf("Hunter devour in melee: %+v", ch)
+	}
+	// Fat Molded: L1 Self Destruct is never fired from 4.5 m (it is a point-blank suicide blast), and only while
+	// enraged on Hard/Nightmare. R1 Enrage is a buff that can start while approaching and does not root/stop.
+	st = &botState{}
+	ch = chooseCreatureAttack(st, 3, 10, 4.5, 0, true, true, fat, 4, 0x10, 0x20, 0x8, 1.9, pause, 1.0, .5, 0, 0)
+	if ch.action == "selfdestruct" {
+		t.Fatalf("Fat Molded self-destructed from 4.5 m: %+v", ch)
+	}
+	if ch.bits != 0x10 || ch.action != "enrage" || ch.root || ch.stop {
+		t.Fatalf("Fat Molded enrage activation: %+v", ch)
+	}
+	// After Enrage has been active for a moment, at close range it can detonate; not on Easy.
+	st.bowAtkNext = 0
+	st.bowNextSkill = 0
+	st.bowEnrageUntil = 20
+	st.bowEnrageAt = 10
+	st.bowNextUlt = 0
+	ch = chooseCreatureAttack(st, 3, 12.5, 2.0, 0, true, true, fat, 4, 0x10, 0x20, 0x8, 1.9, pause, 1.0, .5, 0, 0)
+	if ch.bits != 0x20 || ch.action != "selfdestruct" || !ch.root || st.bowSelfDestructAt != 12.5 {
+		t.Fatalf("Fat Molded enraged self-destruct at close range: %+v", ch)
+	}
+	easy := &botState{bowEnrageUntil: 20, bowEnrageAt: 1, bowAtkNext: 0, bowNextSkill: 100, bowNextUlt: 0}
+	if ch := chooseCreatureAttack(easy, 0, 5, 2.0, 0, true, true, fat, 4, 0x10, 0x20, 0x8, 1.9, pause, 1.0, .5, 0, 0); ch.action == "selfdestruct" {
+		t.Fatalf("Fat Molded self-destructed on Easy: %+v", ch)
+	}
+	// While Enraged at gap distance, second R1 is the leap attack; far away it does nothing.
+	st = &botState{bowEnrageUntil: 20, bowEnrageAt: 10, bowNextSkill: 0, bowNextUlt: 100}
+	ch = chooseCreatureAttack(st, 3, 11, 4.0, 0, true, true, fat, 4, 0x10, 0x20, 0x8, 1.9, pause, 1.0, .5, 0, 0)
+	if ch.bits != 0x10 || ch.action != "leap" || !ch.root {
+		t.Fatalf("Fat Molded enrage leap: %+v", ch)
+	}
+	st = &botState{bowEnrageUntil: 20, bowEnrageAt: 10, bowNextSkill: 0, bowNextUlt: 100}
+	if ch := chooseCreatureAttack(st, 3, 11, 8.0, 0, true, true, fat, 4, 0x10, 0x20, 0x8, 1.9, pause, 1.0, .5, 0, 0); ch.bits != 0 {
+		t.Fatalf("Fat Molded attacked at 8 m: %+v", ch)
+	}
+	// Heavy attack at close range on hard/nightmare; Easy never uses heavy and normal obeys the pause.
 	st = &botState{bowNextSkill: 100, bowNextUlt: 100}
-	ch = chooseCreatureAttack(st, 3, 10, 1.5, 0, true, nem, 4, 0x10, 0x20, 0x8, 1.9, pause, 1.0, .5, 0, 0)
+	ch = chooseCreatureAttack(st, 3, 10, 1.5, 0, true, true, nem, 4, 0x10, 0x20, 0x8, 1.9, pause, 1.0, .5, 0, 0)
 	if ch.bits != 0x8 || ch.kind != "heavy" {
 		t.Fatalf("heavy attack: %+v", ch)
 	}
-	// Easy tier does not use heavy attacks; normal attack respects the pause between hits.
 	st = &botState{bowNextSkill: 100, bowNextUlt: 100}
-	ch = chooseCreatureAttack(st, 0, 10, 1.5, 0, true, nem, 4, 0x10, 0x20, 0x8, 1.9, pause, 1.0, .5, 0, 0)
+	ch = chooseCreatureAttack(st, 0, 10, 1.5, 0, true, true, nem, 4, 0x10, 0x20, 0x8, 1.9, pause, 1.0, .5, 0, 0)
 	if ch.bits != 4 || ch.kind != "normal" {
 		t.Fatalf("easy normal attack: %+v", ch)
 	}
-	next := st.bowAtkNext
-	if next < 10+0.8 || next > 10+1.5 {
-		t.Fatalf("normal pause = %.2f", next)
+	if st.bowAtkNext < 10+0.8 || st.bowAtkNext > 10+1.5 {
+		t.Fatalf("normal pause = %.2f", st.bowAtkNext-10)
 	}
-	if ch2 := chooseCreatureAttack(st, 0, 10.1, 1.5, 0, true, nem, 4, 0x10, 0x20, 0x8, 1.9, pause, 1.0, .5, 0, 0); ch2.bits != 0 {
+	if ch2 := chooseCreatureAttack(st, 0, 10.1, 1.5, 0, true, true, nem, 4, 0x10, 0x20, 0x8, 1.9, pause, 1.0, .5, 0, 0); ch2.bits != 0 {
 		t.Fatalf("normal attack ignored pause: %+v", ch2)
 	}
 	if math.Abs(pause[0]-0.8) > 1e-9 {
 		t.Fatal("pause mutated")
+	}
+}
+
+func TestSkillAllowedLOSAndAggressiveMeleePreference(t *testing.T) {
+	defs := survivorSkillPair("Leon")
+	if skillAllowed(defs[1], 2.0, true, false, "fight", false, false) {
+		t.Fatal("melee skill allowed without line of sight/aim")
+	}
+	if !skillAllowed(survivorSkillPair("Claire")[0], 15, true, false, "retreat", false, false) {
+		t.Fatal("self-buff/first aid should work off-line-of-sight")
+	}
+	mood := brain.NeutralPersonality()
+	mood.Aggression, mood.SkillLove = .95, .9
+	sel, _, _, _, ok := pickSurvivorSkill("Leon", 10, 2.0, true, true, "fight", false, false,
+		[2]float64{}, 0, 0, 3, mood, 0, 1)
+	if !ok || sel.def.name != "Kick" {
+		t.Fatalf("aggressive bot did not pick its ready melee skill at 2 m: %+v ok=%v", sel, ok)
 	}
 }

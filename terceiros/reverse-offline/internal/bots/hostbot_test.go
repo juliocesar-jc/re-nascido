@@ -56,6 +56,53 @@ func TestShouldReload(t *testing.T) {
 	}
 }
 
+// Trigger discipline: a burst that ends with low ammo reloads before the next burst unless the victim is in
+// close range (then only a nearly dry magazine forces the reload). It never runs during firing/rolling/skills.
+func TestTacticalReload(t *testing.T) {
+	base := func() (ammo, threshold int, creature, shootOn, inf, reloading, rolling, firing, skillOn, hasTarget, los bool, dist, near float64) {
+		return 12, 12, false, true, false, false, false, false, false, true, true, 10, 7
+	}
+	if !shouldTacticalReload(base()) {
+		t.Fatal("low ammo between bursts at 10 m should reload")
+	}
+	a, th, cr, so, inf, rel, rol, fir, sk, ht, los, dist, near := base()
+	los = false
+	if !shouldTacticalReload(a, th, cr, so, inf, rel, rol, fir, sk, ht, los, dist, near) {
+		t.Fatal("out of sight should reload")
+	}
+	a, th, cr, so, inf, rel, rol, fir, sk, ht, los, dist, near = base()
+	dist = 4
+	if shouldTacticalReload(a, th, cr, so, inf, rel, rol, fir, sk, ht, los, dist, near) {
+		t.Fatal("reloading at 12 rounds while an enemy is 4 m away is not tactical")
+	}
+	a = 3
+	if !shouldTacticalReload(a, th, cr, so, inf, rel, rol, fir, sk, ht, los, dist, near) {
+		t.Fatal("nearly dry magazine should reload even in close range")
+	}
+	for _, c := range []struct {
+		name string
+		mod  func(*int, *int, *bool, *bool, *bool, *bool, *bool, *bool, *bool, *bool, *bool, *float64, *float64)
+	}{
+		{"creature", func(a, th *int, cr, so, inf, rel, rol, fir, sk, ht, los *bool, dist, near *float64) { *cr = true }},
+		{"shooting off", func(a, th *int, cr, so, inf, rel, rol, fir, sk, ht, los *bool, dist, near *float64) { *so = false }},
+		{"infinite", func(a, th *int, cr, so, inf, rel, rol, fir, sk, ht, los *bool, dist, near *float64) { *inf = true }},
+		{"already reloading", func(a, th *int, cr, so, inf, rel, rol, fir, sk, ht, los *bool, dist, near *float64) { *rel = true }},
+		{"rolling", func(a, th *int, cr, so, inf, rel, rol, fir, sk, ht, los *bool, dist, near *float64) { *rol = true }},
+		{"firing", func(a, th *int, cr, so, inf, rel, rol, fir, sk, ht, los *bool, dist, near *float64) { *fir = true }},
+		{"skill", func(a, th *int, cr, so, inf, rel, rol, fir, sk, ht, los *bool, dist, near *float64) { *sk = true }},
+		{"empty handled by shot", func(a, th *int, cr, so, inf, rel, rol, fir, sk, ht, los *bool, dist, near *float64) { *a = 0 }},
+		{"full", func(a, th *int, cr, so, inf, rel, rol, fir, sk, ht, los *bool, dist, near *float64) { *a = 50 }},
+		{"above threshold", func(a, th *int, cr, so, inf, rel, rol, fir, sk, ht, los *bool, dist, near *float64) { *a = 13 }},
+		{"threshold off", func(a, th *int, cr, so, inf, rel, rol, fir, sk, ht, los *bool, dist, near *float64) { *th = 0 }},
+	} {
+		a, th, cr, so, inf, rel, rol, fir, sk, ht, los, dist, near := base()
+		c.mod(&a, &th, &cr, &so, &inf, &rel, &rol, &fir, &sk, &ht, &los, &dist, &near)
+		if shouldTacticalReload(a, th, cr, so, inf, rel, rol, fir, sk, ht, los, dist, near) {
+			t.Errorf("%s: should not reload", c.name)
+		}
+	}
+}
+
 // Body form and variant come from the prefab claim (never from spawn-number parity or life digits).
 func TestNoteBodyUsesPrefabForm(t *testing.T) {
 	st := &botState{slot: 2}
