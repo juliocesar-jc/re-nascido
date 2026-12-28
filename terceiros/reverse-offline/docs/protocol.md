@@ -205,7 +205,9 @@ The floats go through one decoder (0x1411af260 full, 0x1411af390 delta) with a m
 actionBits, as `PlayerBOWControllerThink.isExecuteActionType` (0x140f31c70) tests them: WALK 0x1, WHEEL 0x2,
 NORMAL_ATTACK 0x4, HEAVY_ATTACK 0x8, SPECIAL_SKILL 0x10, ULTIMATE_SKILL 0x20, TURN 0x40, WATCH_TURN 0x80 (IDLE has
 no bit). Every creature's control table (`BOWPlayerControlActionTable`, a user file in the archive) maps R2 to
-NORMAL_ATTACK, R1 to SPECIAL_SKILL and L1 to ULTIMATE_SKILL. A real client (recorded as a joiner) also reports its
+NORMAL_ATTACK, R1 (UI Active Skill 2) to SPECIAL_SKILL and L1 (UI Active Skill 1) to ULTIMATE_SKILL. In RE:Verse
+this means Fat Molded R1=Enrage/L1=Self Destruct, Hunter R1=Acid Spray/L1=Devour, Jack R1=Whirlwind/L1=Punch,
+Super Tyrant R1=Leaping Strike/L1=Dashing Strike, Nemesis R1=Rocket Launcher/L1=Pursuing Tentacles. A real client (recorded as a joiner) also reports its
 movement phase in the high bits: 0x8200 start (~0.8 s, the creature turns into the direction and covers ~1.3 m/s),
 0x8400 walk loop (~3 m/s), 0x8800 stop (walk released, movePower easing to 0 over ~1.5 s while the stop motion
 carries the body ~1.3 m), then 0. While the facing (rotationY) lags the move direction it adds WHEEL with
