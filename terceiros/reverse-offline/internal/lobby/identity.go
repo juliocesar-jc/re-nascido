@@ -29,18 +29,43 @@ func (l *Lobby) BotAccounts() []string {
 // HostAccount is the player on the PC that runs the server.
 var HostAccount = AccountForIP("127.0.0.1")
 
-// roomBots lists the bots for a new private room: they fill it, but this PC's player and each friend who may still come
-// keep a seat (see balance). The room of a friend gets them too, as long as the game is open on this PC: they find their way with the
-// positions read from it.
+// roomBots lists the bots for a new private room: they fill it, but each friend who may still come keeps a seat
+// (see balance). Only the room of this PC's player gets them: bots and someone from another PC never share a match
+// (see mixed).
 func (l *Lobby) roomBots(owner string, capacity int) []string {
-	if owner != HostAccount && !l.online(HostAccount) {
+	if owner != HostAccount {
 		return nil
 	}
-	coming := l.coming(nil, owner)
-	if owner != HostAccount {
-		coming++ // this PC's player
+	return l.botsUpTo(capacity - 1 - l.coming(nil, owner))
+}
+
+// mixed reports that someone from another PC has a seat in s. The game of a guest never gets past loading in a match
+// that has bots (it stops at 96%, and everyone has to close the game), so the bots leave as soon as one comes in.
+func (s *Session) mixed() bool {
+	for _, a := range s.Reserved {
+		if !IsBot(a) && a != HostAccount {
+			return true
+		}
 	}
-	return l.botsUpTo(capacity - 1 - coming)
+	return false
+}
+
+// SetBots changes how many bots there are, with the server running. It is for the next match and for the rooms still
+// open: a match that already began keeps the bots it has.
+func (l *Lobby) SetBots(n int) {
+	l.mu.Lock()
+	if n = clamp(n, 0, 9); n != l.Bots {
+		logf("bots: %d -> %d", l.Bots, n)
+		l.Bots = n
+	}
+	l.mu.Unlock()
+}
+
+// SetInvited says how many people from other PCs were really let in, which Guests rounds up to one.
+func (l *Lobby) SetInvited(n int) {
+	l.mu.Lock()
+	l.invited, l.invitedKnown = max(n, 0), true
+	l.mu.Unlock()
 }
 
 // SetGuests changes how many people from other PCs there are: each keeps a seat in a new room, and a public match

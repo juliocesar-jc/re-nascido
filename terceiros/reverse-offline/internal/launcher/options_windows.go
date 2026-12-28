@@ -257,11 +257,11 @@ func (u *ui) gameRows() []row {
 		{kind: kChoice, id: "source", label: u.tr("lbl_source"), desc: u.tr("ds_source"), extra: about, values: []string{u.tr("src_steam"), u.tr("src_ext")}, at: at,
 			off: u.st.Game, set: func(i int) { u.source(i == 1, false) }}}
 	if su.External {
-		k := "btn_choose_folder"
-		if su.Exe != "" {
-			k = "btn_pick_folder"
+		k, d, text := "btn_choose_folder", "ds_folder_first", u.tr("folder_missing")
+		if su.Game != "" {
+			k, d, text = "btn_pick_folder", "ds_folder_chosen", su.Game
 		}
-		r = append(r, row{kind: kButton, id: "folder", label: u.tr(k), desc: u.tr("src_choose"), extra: su.Exe, off: u.st.Game, act: func() { u.source(true, true) }})
+		r = append(r, row{kind: kButton, id: "folder", label: u.tr(k), desc: u.tr(d), extra: su.Exe, text: text, off: u.st.Game, act: func() { u.source(true, true) }})
 	} else if su.Game == "" {
 		r = append(r, row{kind: kButton, id: "install", label: u.tr("btn_steam_install"), desc: u.tr("hint_install"), act: u.steamInstall})
 	}

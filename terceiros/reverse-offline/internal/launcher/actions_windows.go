@@ -101,7 +101,13 @@ func (u *ui) source(external, pick bool) {
 	if external && (pick || u.st.Setup.Exe == "") {
 		wait = u.tr("src_choose")
 	}
-	u.do("source", map[string]any{"source": which, "pick": pick}, wait, nil)
+	u.do("source", map[string]any{"source": which, "pick": pick}, wait, func(r map[string]any) {
+		u.answer(r)
+		if external && u.st.Setup.External { // the folder is the next thing to see to
+			u.choosen("folder")
+			u.reveal = true
+		}
+	})
 }
 
 func (u *ui) copy(s string) {
@@ -286,4 +292,11 @@ func (u *ui) checkUpdate() {
 
 func (u *ui) remove() { u.flushSave(); u.do("remove", nil, u.tr("fw_wait"), u.done) }
 
-func (u *ui) look(on bool) { u.do("visual", map[string]any{"on": on}, u.tr("preparing"), nil) }
+func (u *ui) look(on bool) {
+	set := func() { u.do("visual", map[string]any{"on": on}, u.tr("preparing"), nil) }
+	if on {
+		set()
+		return
+	}
+	u.ask(u.tr("confirm_look_off"), set)
+}

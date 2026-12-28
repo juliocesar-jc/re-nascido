@@ -112,7 +112,6 @@ type ui struct {
 	buf     []rune
 	hostIP  string
 	askAt   int                  // of the two answers to a request
-	visual  bool                 // put our menu in the game, on the first page
 	looking atomic.Bool          // the page with the servers is open
 	offered bool                 // the new version was already offered
 	won     []achievements.State // as they are now
@@ -134,7 +133,7 @@ type ui struct {
 }
 
 func newUI(h Host, w *window) *ui {
-	u := &ui{h: h, w: w, c: w.c, inbox: make(chan func(), 64), start: time.Now(), visual: true, sel: map[string]int{},
+	u := &ui{h: h, w: w, c: w.c, inbox: make(chan func(), 64), start: time.Now(), sel: map[string]int{},
 		scenes: map[string]*picture{}, asked: map[string]bool{}, scene: art.Heroes, mx: -1, my: -1, lang: systemLanguage(), pageAt: .15}
 	u.serif, u.worn = u.c.family(menuFont, "Cambria"), u.c.family(wornFont, "Cambria")
 	u.tech, u.sans = u.c.family(titleFont, "Bahnschrift"), u.c.family(bodyFont, "Segoe UI")

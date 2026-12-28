@@ -171,7 +171,8 @@ func regions(t *Ticket) map[string]bool {
 // match turns queued tickets into offers, oldest first. With bots on, each person gets a match of their own
 // filled with bots. Otherwise, and always while friends are invited, people with the same request and a region in
 // common are grouped; a short group is offered only once the queue has been quiet for FillWait seconds. A group of
-// friends starts as soon as everyone around is in it, and bots take the seats left when this PC's player is there.
+// friends starts as soon as everyone around is in it, and has no bots (see mixed). This PC's player, searching with
+// no friend around nor about to come, gets a match with bots instead of waiting for nobody.
 func (l *Lobby) match() {
 	var queue []*Ticket
 	for _, t := range l.tickets {
@@ -191,16 +192,18 @@ func (l *Lobby) match() {
 		group, want := l.group(first, queue), l.MatchPlayers
 		if l.Guests > 0 {
 			want = l.awaited()
+			if len(group) == 1 && first.Owner == HostAccount && l.Bots > 0 && !l.expecting() {
+				l.makeOffer(group, l.botsUpTo(matchSeats-1))
+				continue
+			}
 		}
 		if len(group) < want && !l.fillTimeUp(first.Ruleset, len(group)) {
 			continue
 		}
-		var extra []string
 		if host := slices.IndexFunc(group, func(t *Ticket) bool { return t.Owner == HostAccount }); l.Guests > 0 && host >= 0 {
-			group[0], group[host] = group[host], group[0] // the match runs on this PC, where the bots find their way
-			extra = l.botsUpTo(matchSeats - len(group))
+			group[0], group[host] = group[host], group[0] // the match runs on this PC
 		}
-		l.makeOffer(group, extra)
+		l.makeOffer(group, nil)
 	}
 }
 
