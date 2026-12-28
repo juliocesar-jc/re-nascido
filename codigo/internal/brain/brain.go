@@ -198,6 +198,7 @@ type Brain struct {
 	lastSeen   nav.Vec
 	graceUntil float64
 	aimOff     nav.Vec
+	settle     int // bursts started since the target came into view: the aim steadies as they add up
 	aimPt      *nav.Vec
 	wasFiring  bool
 	gunUp      bool // the gun was up last tick: walk at AimSpeed
@@ -887,6 +888,7 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 			mood = math.Max(0.55, math.Min(1.3, mood))
 			s := now + uniform(lo, hi)*mood
 			b.seenSince = &s
+			b.settle = 0
 		}
 	} else if b.seenSince != nil {
 		if b.lostAt == 0 {
@@ -1236,7 +1238,10 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 			}
 			b.burstLeft = n
 			_, missChance, spreadNow, _ := b.aimSkill()
-			sp := math.Max(0, spreadNow)
+			strain := b.aimStrain(hx, hz, dist)
+			b.settle++
+			missChance = math.Min(0.9, missChance*strain)
+			sp := math.Max(0, spreadNow) * strain
 			if rand.Float64() < missChance {
 				ang, r := uniform(0, 2*math.Pi), uniform(1.2, 2.2)
 				b.aimOff = nav.Vec{math.Cos(ang) * r, uniform(-0.3, 0.4), math.Sin(ang) * r}

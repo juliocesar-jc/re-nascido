@@ -190,9 +190,10 @@ type Overlay struct {
 	busy bool
 	wins []Won // to show
 
-	typing atomic.Bool // a password is being typed
-	open   atomic.Bool // shown, for the other goroutines
-	hasPad atomic.Bool
+	typing   atomic.Bool // a password is being typed
+	skipping atomic.Bool // pressing the key that skips the game's opening logos
+	open     atomic.Bool // shown, for the other goroutines
+	hasPad   atomic.Bool
 
 	// window thread only
 	shown   bool
@@ -237,6 +238,7 @@ func Start(src Source) *Overlay {
 	if o.main != 0 {
 		go o.watch()
 		go o.watchPad()
+		go o.watchIntro()
 	}
 	return o
 }

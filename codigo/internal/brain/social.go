@@ -83,5 +83,30 @@ func (b *Brain) aimSkill() (track, miss, spread, lead float64) {
 	return
 }
 
+// aimStrain is how much harder this shot is than a calm one at close range (1 = the same). It makes a bot miss
+// the way a hand does, at every difficulty: an error of the hand is an angle, so it grows with the distance; a
+// target running across the line of fire is harder than one coming straight; the first burst after finding
+// someone is a flick, and the aim steadies once the bot has been on the target for a few bursts. Breaking the
+// line of sight makes it start again, which is what a player does to shake off somebody who aims well.
+func (b *Brain) aimStrain(hx, hz, dist float64) float64 {
+	s := 1.0
+	if far := math.Max(1, b.c.Far); dist > far {
+		s *= math.Min(2.2, dist/far)
+	}
+	if dist > 0.5 {
+		ux, uz := (hx-b.pos[0])/dist, (hz-b.pos[2])/dist
+		if across := math.Abs(b.hostVel[0]*uz - b.hostVel[2]*ux); across > 2 {
+			s *= 1 + math.Min(0.6, 0.12*(across-2))
+		}
+	}
+	switch {
+	case b.settle <= 0:
+		s *= 1.35
+	case b.settle >= 3:
+		s *= 0.85
+	}
+	return s
+}
+
 // CurrentTargetKind returns the kind of the current target.
 func (b *Brain) CurrentTargetKind() Kind { return b.targetKind }

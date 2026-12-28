@@ -406,8 +406,9 @@ func TestBurstDisciplineByDistance(t *testing.T) {
 		return b.burstLeft
 	}
 	near, far := run(5), run(25)
-	if near != 10 || far >= near || far < 2 || far > 4 {
-		t.Fatalf("burst sizes near=%d far=%d, want 10 at 5 m and a short 2-4 burst at 25 m", near, far)
+	// One burst in ten varies by a round either way, so a bot does not always fire the same count.
+	if near < 9 || near > 11 || far >= near || far < 1 || far > 5 {
+		t.Fatalf("burst sizes near=%d far=%d, want about 10 at 5 m and a short burst (2-4, give or take one) at 25 m", near, far)
 	}
 }
 
