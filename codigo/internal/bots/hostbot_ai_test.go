@@ -240,6 +240,7 @@ func TestHostbotFiringStanceIsStable(t *testing.T) {
 		"speed": 3.9, "near": 7.0, "far": 14.0, "catchup": 24.0, "shoot": true, "creature": true,
 		"fire_rate": 10.0, "burst": []any{4.0, 4.0}, "burst_pause": []any{0.4, 0.5}, "reaction": []any{0.0, 0.0}, "miss_chance": 0.0, "spread": 0.0}
 	const firingStance = usercmd.PetientHoldWheel | usercmd.PetientFocusHold
+	const walkingStance = usercmd.PetientHoldWalk | usercmd.PetientFocusHold
 	burstTicks, bad := 0, 0
 	seenTS := map[uint64]bool{}
 	runStream(t, st, h, c, syn, 120, func() {
@@ -255,7 +256,8 @@ func TestHostbotFiringStanceIsStable(t *testing.T) {
 			return
 		}
 		burstTicks++
-		if cmd.St86 != firingStance {
+		// standing it fires from the firing stance; walking, from the walking-with-the-gun-up one
+		if cmd.St86 != firingStance && cmd.St86 != walkingStance {
 			bad++
 		}
 	})

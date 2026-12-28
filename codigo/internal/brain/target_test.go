@@ -357,10 +357,23 @@ func TestAtMostTwoBotsPerTarget(t *testing.T) {
 	// the same bot further away leaves the person to the two that are on them
 	Reset()
 	b1, b2, b3 = New(Defaults(), nil), New(Defaults(), nil), New(Defaults(), nil)
-	team[b1], team[b2], team[b3] = teamEntry{1, 0, 0, 10}, teamEntry{-2, 0, 0, 10}, teamEntry{0, 0, 9, 10}
+	team[b1], team[b2], team[b3] = teamEntry{1, 0, 0, 10}, teamEntry{-2, 0, 0, 10}, teamEntry{0, 0, 12, 10}
 	b1.Choose(10, nav.Vec{1, 0, 0}, []Body{person})
 	b2.Choose(10, nav.Vec{-2, 0, 0}, []Body{person})
-	if x, _ := b3.Choose(10, nav.Vec{0, 0, 9}, []Body{person, at(5, 0, 29, true)}); x.Slot != 5 {
+	if x, _ := b3.Choose(10, nav.Vec{0, 0, 12}, []Body{person, at(5, 0, 32, true)}); x.Slot != 5 {
 		t.Fatalf("a third bot piles on the person: %d", x.Slot)
+	}
+}
+
+func TestNeverWalksPastSomeoneInSight(t *testing.T) {
+	Reset()
+	person := at(0, 0, 0, false)
+	b1, b2, b3 := New(Defaults(), nil), New(Defaults(), nil), New(Defaults(), nil)
+	team[b1], team[b2], team[b3] = teamEntry{1, 0, 0, 10}, teamEntry{-2, 0, 0, 10}, teamEntry{0, 0, 7, 10}
+	b1.Choose(10, nav.Vec{1, 0, 0}, []Body{person})
+	b2.Choose(10, nav.Vec{-2, 0, 0}, []Body{person})
+	// two bots are on the person already, but the person stands 7 m in front of the third, in plain sight
+	if x, _ := b3.Choose(10, nav.Vec{0, 0, 7}, []Body{person, at(5, 0, 30, true)}); x.Slot != 0 {
+		t.Fatalf("the bot walks past the person in front of it, after slot %d", x.Slot)
 	}
 }
