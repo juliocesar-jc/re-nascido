@@ -1,7 +1,5 @@
 # Guarda cada arquivo byte a byte, sem trocar as quebras de linha.
 * -text
 
-# Barra de linguagens do GitHub: conta o nosso JavaScript e deixa de fora os scripts do projeto original, que o RE:NASCIDO não usa.
+# Barra de linguagens do GitHub: conta o nosso JavaScript.
 mod-visual/fonte/*.js linguist-vendored=false linguist-detectable
-terceiros/reverse-offline/scripts/** linguist-vendored
-terceiros/reverse-offline/*.bat linguist-vendored

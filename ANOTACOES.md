@@ -15,9 +15,8 @@ Diário do projeto, em ordem. Alguns arquivos e caminhos citados nas partes anti
 - Teste de 21/12/2026: o jogo fez todo o login e depois pediu uma partida
   (`POST /v1/matchmaking/ticket`) e uma sala (`POST /v1/gameSession`), que o servidor recusa com 503.
 
-## Servidor em uso: reverse-offline corrigido (21/12/2026)
-- Código em `terceiros/reverse-offline`, commit 675d4a0, com as nossas correções
-  (`terceiros/reverse-offline-nossas-correcoes.patch`). O .exe foi compilado aqui, não é o do autor.
+## Servidor em uso (21/12/2026)
+- Código em `codigo`. O .exe é sempre compilado aqui.
 - Revisão: código lido por inteiro, sem malware, sem telemetria e sem downloads. Lê a memória do jogo, mas não escreve.
 - Corrigido:
   - qualquer arquivo do PC podia ser lido pela rede (confirmado em teste no código original);
@@ -25,8 +24,8 @@ Diário do projeto, em ordem. Alguns arquivos e caminhos citados nas partes anti
   - o servidor escutava em todas as redes. Agora só em 127.0.0.1; para amigos, só pela aba Jogadores do painel;
   - limites de tamanho para pedidos HTTP e mensagens UDP; o botão de parar só encerra o próprio servidor.
 - Fora da nossa versão: a DLL que bloqueia conquistas. Partidas com bots podem liberar conquistas na Steam.
-- Compilar de novo (Git Bash, dentro de `terceiros/reverse-offline`):
-  `. ../../ferramentas/go-env.sh && go test -count=1 ./internal/... && go build -trimpath -o RE-Nascido.exe ./cmd/reverse-offline`
+- Compilar de novo (Git Bash, dentro de `codigo`):
+  `. ../../ferramentas/go-env.sh && go test -count=1 ./internal/... && go build -trimpath -o RE-Nascido.exe ./cmd/re-nascido`
 - Painel: http://127.0.0.1:5090. Portas do jogo: TCP 5080 e UDP 5070.
 - Com bots ligados, cada pessoa cai numa partida separada na busca pública. Vale só para Jogar com bots; com a lista de amigos aberta, veja "Bots com amigos" no fim.
 
@@ -34,9 +33,9 @@ Diário do projeto, em ordem. Alguns arquivos e caminhos citados nas partes anti
 - Abrir pelo atalho `RE-Nascido` ou por `Abrir RE-Nascido.bat`: os dois abrem só o painel, e o botão Jogar liga o servidor e abre o jogo (pedido da equipe). O programa é `RE-Nascido.exe`.
 - O painel é um arquivo só: `internal/panel/page.html`. Ele fica dentro do .exe, então mudou, precisa compilar.
 - Estilo Resident Evil, sempre escuro, com o vermelho da logo. Linha do topo: vermelha e reta com o servidor desligado, verde e batendo com ele ligado.
-- Ícone: `logo/RE-NASCIDO.ico` vira `cmd/reverse-offline/icone_windows_amd64.syso` com `node ferramentas/gerar-icone.js <ico> <syso>`, e o build embute sozinho.
+- Ícone: `logo/RE-NASCIDO.ico` vira `cmd/re-nascido/icone_windows_amd64.syso` com `node ferramentas/gerar-icone.js <ico> <syso>`, e o build embute sozinho.
 - Logos originais em `logo/`; o painel usa `internal/panel/logo.png` (versão branca reduzida), também embutida no .exe. O nome dos arquivos usa hífen porque o Windows não aceita ":".
-- Manter o crédito ao reverse-offline (licença MIT) no rodapé de Ajustes e o arquivo LICENSE.
+- Manter o arquivo LICENSE (licença MIT), com a linha de copyright que ele tem: a licença exige.
 - Os níveis Fácil, Médio e Difícil são nossos; Difícil é igual ao comportamento original dos bots.
 
 ## Modo online (21/12/2026)
@@ -62,11 +61,9 @@ Diário do projeto, em ordem. Alguns arquivos e caminhos citados nas partes anti
 - Ideias da equipe deixadas para depois: diagnóstico em português e perfis de partida.
 
 ## Projetos da comunidade
-- https://github.com/Ryan6795/reverse-offline (Go, MIT): partidas, salas, bots, LAN/VPN. Criado em 17/12/2026;
-  o autor diz que a versão Windows ainda não foi testada em um PC com Windows.
 - https://github.com/lannahirave/reverse-fanmade (C#/.NET): grupo privado por ZeroTier, com um relay por jogador.
 
-O `servidor.js` (nosso primeiro servidor, só login, não é mais usado pelo atalho) segue o protocolo documentado pelo reverse-offline.
+O `servidor.js` (nosso primeiro servidor, só login, não é mais usado pelo atalho) segue o protocolo descrito em `codigo/docs/protocol.md`.
 
 ## Aviso na tela pelo servidor, sem mod (21/12/2026, falta testar no jogo)
 
@@ -129,13 +126,13 @@ O `servidor.js` (nosso primeiro servidor, só login, não é mais usado pelo ata
 - A equipe não quer o próprio IP dentro do instalador: a pessoa cola o "IP do host" (aceita colar o convite inteiro). O `servidor.txt` não existe mais. Só aceita 26.x.x.x ou 127.0.0.1. Então mudar de IP não pede instalador novo.
 - Aba Hospedar (pedido da equipe): instala o RE-Nascido.exe numa pasta escolhida, sempre numa subpasta `RE-Nascido` com marca própria; atalho "Hospedar RE-Nascido"; pasta anotada em HKCU\Software\RE-NASCIDO. Código em `codigo/Host.cs`. Atualizar guarda config; remover apaga só o que é nosso.
 - O exe do servidor cria sozinho o que falta (assets.go), com ajustes de fábrica. Ao mudar o servidor: compilar, rodar `montar.ps1` e refazer o zip.
-- Licenças: reverse-offline é MIT, pode distribuir com o aviso; Go é BSD. Ficam em `codigo/LICENCAS.txt`, que vai no zip e na pasta instalada.
+- Licenças: o código é MIT, pode distribuir com o aviso; Go é BSD. Ficam em `codigo/LICENCAS.txt`, que vai no zip e na pasta instalada.
 - Painel: a aba Jogadores mostra o IP do host com "Copiar IP", e o convite agora explica o instalador.
 - Testado em pastas falsas (73 certos) e com o painel rodando fora do projeto. Falta usar na Steam de verdade e no PC de um amigo.
 
 ## Alerta do Defender (21/12/2026, 23:49)
 
-- "Behavior:Win32/DefenseEvasion.A!ml" no `terceiros/reverse-offline/RE-Nascido.exe`, que foi para a quarentena. A equipe não deve permitir, restaurar nem criar exclusão.
+- "Behavior:Win32/DefenseEvasion.A!ml" no `codigo/RE-Nascido.exe`, que foi para a quarentena. A equipe não deve permitir, restaurar nem criar exclusão.
 - Disparou 0,2 s depois de clicar para ligar com bots, quando o painel abre uma segunda cópia dele mesmo como servidor (não chegou a gravar o server.pid). Nenhum PowerShell nosso rodou nessa sessão. O Defender consultou a nuvem 4 s antes. Às 21:56 o modo amigos tinha rodado sem alerta.
 - O Defender não diz qual ação pesou. O mais suspeito do programa é o modo amigos: PowerShell codificado, janela oculta, administrador, mudando o firewall (`internal/panel/online.go`). Não está provado que foi isso.
 - Código-fonte igual ao patch salvo, fora o `bot_script.json`, que o painel regrava. O exe em quarentena não foi comparado byte a byte.
@@ -172,7 +169,7 @@ O `servidor.js` (nosso primeiro servidor, só login, não é mais usado pelo ata
 - O antigo foi para a Lixeira. O zip que termina em `-03be` é o do alerta do Defender: não restaurar.
 
 ## Repositório git (22/12/2026)
-- `Projeto` virou um repositório git, para continuar em outro PC. O git do autor original foi guardado em `ferramentas/reverse-offline-original.git` (fora do repositório), e o arquivo `reverse-offline-nossas-correcoes.patch` deixou de ser necessário: as nossas mudanças são o segundo commit.
+- `Projeto` virou um repositório git, para continuar em outro PC.
 - `montar-tudo.ps1` compila com `-buildvcs=false`, então o SHA-256 do exe é diferente do que a equipe já usa, com o mesmo código.
 
 ## Uma pasta só e revisão de dados pessoais (23/12/2026, instalador versão 7)

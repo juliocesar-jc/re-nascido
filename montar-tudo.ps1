@@ -6,9 +6,9 @@ if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME) { $Tag = $env:GITH
 $ld = '-H windowsgui'
 if ($Tag) {
   if ($Tag -notmatch '^v\d+\.\d+\.\d+(-rc\d+)?$') { throw "Tag de versão inválida: $Tag" }
-  $ld += " -X reverse-offline/internal/update.Version=$($Tag.Substring(1))"
+  $ld += " -X renascido/internal/update.Version=$($Tag.Substring(1))"
 }
-$raiz = $PSScriptRoot; $srv = "$raiz\terceiros\reverse-offline"; $saida = "$raiz\prontos"
+$raiz = $PSScriptRoot; $srv = "$raiz\codigo"; $saida = "$raiz\prontos"
 $go = "$raiz\ferramentas\go-1.27.5\go\bin\go.exe"
 if (Test-Path $go) { $env:GOROOT = "$raiz\ferramentas\go-1.27.5\go" }
 else { $c = Get-Command go -ErrorAction SilentlyContinue; if (-not $c) { throw 'Falta o compilador Go. Veja "Montar" no README.md.' }; $go = $c.Source }
@@ -20,6 +20,6 @@ try {
   Passo 'Conferindo o código do servidor' { & $go vet ./... }
   Passo 'Testando o servidor' { & $go test -count=1 ./internal/... }
   New-Item -ItemType Directory -Force $saida | Out-Null
-  Passo 'Compilando o RE-NASCIDO.exe' { & $go build -trimpath -ldflags $ld -o "$saida\RE-NASCIDO.exe" ./cmd/reverse-offline }
+  Passo 'Compilando o RE-NASCIDO.exe' { & $go build -trimpath -ldflags $ld -o "$saida\RE-NASCIDO.exe" ./cmd/re-nascido }
 } finally { Pop-Location }
 Get-FileHash "$saida\RE-NASCIDO.exe" | ForEach-Object { $_.Hash.ToLower() + '  RE-NASCIDO.exe' }

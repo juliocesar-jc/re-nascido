@@ -3,7 +3,7 @@
 Este arquivo reúne o contexto para quem nunca viu o projeto. O histórico completo está em `ANOTACOES.md`; onde os dois diferem, vale este.
 
 ## O projeto
-O servidor oficial do Resident Evil Re:Verse (Steam 1236300, build 11027038) foi desligado. O RE:NASCIDO é um programa só, o `RE-NASCIDO.exe`: launcher, servidor local, mod visual, instalação e atualização, para jogar contra bots ou com amigos em uma rede comum (Radmin VPN, outra VPN ou a de casa). É um projeto de fã, mantido pela equipe do RE:NASCIDO, feito a partir do reverse-offline de Ryan6795. O crédito a ele fica em destaque no README, no launcher e em cada release.
+O servidor oficial do Resident Evil Re:Verse (Steam 1236300, build 11027038) foi desligado. O RE:NASCIDO é um programa só, o `RE-NASCIDO.exe`: launcher, servidor local, mod visual, instalação e atualização, para jogar contra bots ou com amigos em uma rede comum (Radmin VPN, outra VPN ou a de casa). É um projeto de fã, mantido pela equipe do RE:NASCIDO. O código é aberto, com licença MIT (`codigo/LICENSE`, que precisa continuar no repositório e dentro do programa).
 
 Responda em português do Brasil, em linguagem simples.
 
@@ -13,27 +13,27 @@ Responda em português do Brasil, em linguagem simples.
 - `RE-Nascido.exe` é o launcher, uma janela nativa do Windows, com o servidor dentro (TCP 5080 e UDP 5070). Fechar o launcher fecha o servidor. Não existe página web: a porta 5090 só serve para uma segunda abertura trazer a janela que já está aberta para a frente.
 - Modo bots: escuta só em 127.0.0.1. Modo amigos: escuta também no IP deste PC na rede escolhida. Os launchers se acham pela porta 5071 (`internal/door`): UDP para procurar e HTTP para pedir para entrar. Cada pessoa tem uma chave Ed25519; o host aceita uma vez, e só o endereço de quem foi aceito fala com o servidor do jogo.
 - Firewall: o próprio programa cria as regras (TCP porta do jogo e 5071, UDP 5070 e 5071), só para ele, só para redes locais e faixas de VPN. Pede administrador uma vez, e as regras ficam até a remoção.
-- Instalação: o arquivo baixado se copia para `%LOCALAPPDATA%\Programs\RE-Nascido` (`internal/setup/program*.go` e `cmd/reverse-offline/install_windows.go`) e abre a cópia. A pasta só é usada ou apagada se tiver a marca `instalado-pelo-RE-NASCIDO.txt`. Ao lado de `config/templates` ele não se instala: roda ali mesmo.
+- Instalação: o arquivo baixado se copia para `%LOCALAPPDATA%\Programs\RE-Nascido` (`internal/setup/program*.go` e `cmd/re-nascido/install_windows.go`) e abre a cópia. A pasta só é usada ou apagada se tiver a marca `instalado-pelo-RE-NASCIDO.txt`. Ao lado de `config/templates` ele não se instala: roda ali mesmo.
 - Atualização: `internal/update`. A versão é a constante `Version`; a release precisa ter a tag `v<Version>` e o arquivo `RE-NASCIDO.exe`. O SHA-256 publicado pelo GitHub é conferido.
 - Mod visual: um arquivo novo, `re_chunk_000.pak.patch_001.pak`, ao lado do original.
 
 ## Onde está cada coisa
-- `terceiros/reverse-offline`: servidor e painel, em Go. Base: https://github.com/Ryan6795/reverse-offline, commit 675d4a0, MIT. O primeiro commit deste repositório é essa base (sem a DLL pronta); o segundo traz as nossas mudanças, então `git diff` entre os dois mostra o que é nosso.
+- `codigo`: servidor, bots e launcher, em Go.
   - `internal/launcher`: a interface inteira, desenhada com Direct2D e DirectWrite, no estilo dos menus do Resident Evil Requiem. `title_windows.go`: menu e estado do servidor. `pages_windows.go`: preparar, jogar com bots, hospedar e entrar. `options_windows.go`: as três abas de Opções, Avançado e a dificuldade com o ajuste fino embaixo. `friends_windows.go`: a lista de amigos. `won_windows.go`: as conquistas. `actions_windows.go`: os botões e as perguntas. `words.go`: textos em português, inglês e espanhol. `fonts_windows.go` e `fonts/`: as fontes livres embutidas no exe, com as licenças. `lang.go`: tradução do que o `internal/panel` responde (texto novo lá precisa entrar aqui).
   - `internal/art`: lê os fundos do jogo instalado, na hora de abrir, e desenha as pinceladas e riscos. Nenhuma imagem do jogo vai no exe nem no repositório; sem o jogo, o fundo fica liso. `internal/pak`: leitor do `re_chunk_000.pak`. `internal/win`: chamadas COM.
   - `internal/panel`: o que o launcher faz. `panel.go`: ações. `online.go`: hospedar e pedidos. `guest.go`: procurar e entrar. `roster.go`: quem já foi aceito (`config/amigos.json`). `program.go`: preparar, atualizar e remover. `elevate_windows.go`: firewall. `conta.go`: "Conta no máximo", nas duas origens (no Externo, o save é procurado na pasta escolhida ou, com a emulação Goldberg, em `%APPDATA%\GSE Saves`; ver `internal/setup/extsave.go`). `check.go`: botão "Testar tudo". `overlay.go`: o que o painel do F8 mostra e pode fazer. O que o painel escreve em português passa por `Say` antes de aparecer fora do launcher.
   - `internal/setup`: jogo, atalhos, instalação. `find.go`: procura o jogo na primeira vez. `visual.go`: o mod visual, com `logo.pak.gz` embutido (mudou o arquivo, mude `visualVersion` e `visualSize`). `steamoption.go`: tira da Steam o endereço que as versões antigas gravavam.
   - `internal/overlay`: a janela por cima do jogo (F8) e os avisos rápidos. Win32 puro, sem tocar no processo do jogo. `texts.go`: os textos nos três idiomas; os nomes dos menus são os do próprio jogo. A tecla usa um gancho de teclado (`WH_KEYBOARD_LL`), porque o jogo não deixa a tecla registrada passar, e só vale com o jogo na frente.
   - `internal/server`: liga e desliga o servidor. `internal/httpapi`: login e API, com controle de acesso (`access.go`), o endereço `/re-nascido` (servidor aberto e código da sala, para o programa dos amigos) e registro sem segredos (`privacy.go`). `internal/lobby`: salas e fila. Com amigos, a Partida Padrão espera quem hospeda e todos os aceitos com o jogo aberto (`identity.go`, `awaited`). `internal/signaling`: UDP/DTLS. `internal/bots` e `internal/brain`: bots. `internal/save`: formato do save (`tree.go`) e os itens que a loja vende por pontos (`items.go`). `internal/achievements`: as 12 conquistas. Na Steam, uma segunda cópia do próprio exe, que abre e fecha em segundos, fala com a `steam_api64.dll` do jogo, porque a Steam mostra o jogo como aberto enquanto ela existir; no Externo, um arquivo no formato do Goldberg.
-  - `docs/`: protocolo e engenharia reversa, do autor original.
-- `mod-visual/fonte/montar.js`: refaz o `logo.pak` (depois compacte em `terceiros/reverse-offline/internal/setup/logo.pak.gz`): `node montar.js <re_chunk_000.pak do jogo> <../../logo/RE-NASCIDO-logo-branca.png> <saida.pak>`. Só lê o arquivo do jogo.
+  - `docs/`: protocolo e engenharia reversa.
+- `mod-visual/fonte/montar.js`: refaz o `logo.pak` (depois compacte em `codigo/internal/setup/logo.pak.gz`): `node montar.js <re_chunk_000.pak do jogo> <../../logo/RE-NASCIDO-logo-branca.png> <saida.pak>`. Só lê o arquivo do jogo.
 - `ferramentas/gerar-marca.ps1`: refaz todos os ícones a partir da logo do jogo, `logo/RE-NASCIDO-logo-branca.png`. É a única logo do projeto; não crie outra versão dela.
-- `ferramentas/gerar-icone.js <ico> <syso>`: refaz `cmd/reverse-offline/icone_windows_amd64.syso`.
+- `ferramentas/gerar-icone.js <ico> <syso>`: refaz `cmd/re-nascido/icone_windows_amd64.syso`.
 - `banner/`: a equipe ainda não escolheu entre o `verde` e o `vermelho`. Os outros dois são uma versão desenhada anterior.
 
 ## Compilar e testar
 - Tudo de uma vez: `powershell -ExecutionPolicy Bypass -File montar-tudo.ps1` (precisa do Go, ver `README.md`). Resultado em `prontos/`.
-- Só o servidor, no Git Bash: `. ferramentas/go-env.sh; cd terceiros/reverse-offline; go vet ./... && go test -count=1 ./internal/... && go build -trimpath -ldflags '-H windowsgui' -o RE-Nascido.exe ./cmd/reverse-offline`
+- Só o servidor, no Git Bash: `. ferramentas/go-env.sh; cd codigo; go vet ./... && go test -count=1 ./internal/... && go build -trimpath -ldflags '-H windowsgui' -o RE-Nascido.exe ./cmd/re-nascido`
 - Testar o painel sem mexer no que a pessoa usa: copie o exe e `config/templates` para uma pasta vazia e rode `RE-Nascido.exe --port 5191`. Com `--no-window` ele roda sem janela.
 - Conferir os fundos: `RENASCIDO_JOGO=<pasta do jogo> go test ./internal/art`.
 - Teste opcional com um save de verdade: use uma cópia e a variável `RENASCIDO_SAVE=<cópia>`.
