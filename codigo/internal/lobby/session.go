@@ -326,7 +326,7 @@ func (l *Lobby) members(s *Session) []Member {
 		if p := s.Players[a]; p != nil {
 			custom, _ := p["customData1"].(string)
 			n, _ := ReadNonce(custom)
-			r = append(r, Member{a, n})
+			r = append(r, Member{a, n, s.private()})
 		}
 	}
 	return r

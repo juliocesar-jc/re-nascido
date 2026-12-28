@@ -53,6 +53,7 @@ type Allocation struct {
 	Retired                 map[int]bool
 	Gone                    map[uint32]bool // nonces of who left: the others still send to them for a moment
 	Peers                   []*Peer
+	Room                    bool // a room with a code (see lobby.Member)
 }
 
 func (a *Allocation) valid() bool {
@@ -185,6 +186,7 @@ func (d *Directory) Allocate(sid, rep string, members []lobby.Member, deadline t
 	})
 	var names []string
 	for n, m := range ms {
+		a.Room = a.Room || m.Room
 		p := newPeer(a, m.Account, m.Nonce, n+1)
 		a.Peers = append(a.Peers, p)
 		d.identities[p.Identity] = p
@@ -240,6 +242,7 @@ func (d *Directory) Replace(sid, rep string, members []lobby.Member, deadline ti
 	}
 	added := 0
 	for _, m := range members {
+		a.Room = a.Room || m.Room
 		exists := false
 		for _, p := range a.Peers {
 			if p.Account == m.Account {

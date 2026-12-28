@@ -36,6 +36,7 @@ type Signaling interface {
 type Member struct {
 	Account string
 	Nonce   uint32
+	Room    bool // the session is a room with a code, where each member says when they are ready
 }
 
 // APIError is returned to the HTTP layer as {"error": msg} with Status.
