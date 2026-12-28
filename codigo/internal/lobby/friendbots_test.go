@@ -189,6 +189,45 @@ func TestAllocateRenewsExpiredDeadline(t *testing.T) {
 	}
 }
 
+// Before the match starts a friend leaves, and another one (or the same) comes in when the countdown of the first is
+// about to run out: the two get all the time to connect again, and the room stays open.
+func TestRoomRejoinGetsFullTime(t *testing.T) {
+	const ana, beto = "player-26-1-2-3", "player-26-1-2-4"
+	for _, next := range []string{ana, beto} {
+		h := newHarness(t, 2, 5)
+		h.l.SetGuests(2)
+		h.connect(HostAccount)
+		h.connect(ana)
+		s := openRoom(t, h, HostAccount, 6)
+		if err := enterRoom(h, s, ana, 7); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := h.l.Handle(HostAccount, "PATCH", "/v1/gameSession/signaling", nil, func(k string) string {
+			return map[string]string{"X-Be-Session-Id": s.ID}[k]
+		}, map[string]any{"signalingTimeoutSeconds": 60.0}); err != nil {
+			t.Fatal(err)
+		}
+		h.l.HubDisconnect(h.conns[ana])
+		h.l.tick()
+		h.l.mu.Lock()
+		if h.l.sessions[s.ID] == nil || len(s.Players) != 1 || s.Allocated {
+			t.Fatalf("after the friend left: open=%v players=%d connected=%v", h.l.sessions[s.ID] != nil, len(s.Players), s.Allocated)
+		}
+		s.sigDeadline = now() + 1
+		h.l.mu.Unlock()
+		if err := enterRoom(h, s, next, 9); err != nil {
+			t.Fatal(err)
+		}
+		h.l.tick()
+		h.l.mu.Lock()
+		if h.l.sessions[s.ID] == nil || !s.Allocated || s.sigDeadline < now()+55 || seatedBots(s) != 0 {
+			t.Errorf("%s came in: connected=%v, %.0f s to connect, seats %v", next, s.Allocated, s.sigDeadline-now(), s.Reserved)
+		}
+		h.l.mu.Unlock()
+		h.l.Close()
+	}
+}
+
 // A public match while friends are invited brings together everyone who is around, with no password, and bots take
 // the seats left when this PC's player is in it.
 func TestFriendsPublic(t *testing.T) {
