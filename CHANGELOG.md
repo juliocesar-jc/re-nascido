@@ -1,5 +1,48 @@
 # Changelog
 
+## 1.0.0 RC6 (28/12/2026)
+
+### Corrigido
+- **Arquivo novo que abria o programa antigo:** quem já tinha a RC6 instalada e abria um arquivo mais novo da mesma versão continuava no programa antigo, sem aviso. Agora o arquivo montado por último substitui o instalado.
+- **Habilidades dos bots humanos que não apareciam:** cada personagem tem as duas habilidades em uma ordem e com um tipo de animação próprios, e a tabela dos bots estava trocada para 8 dos 11 personagens. Dois em cada três usos pediam ao jogo uma habilidade que o personagem não tem. A tabela agora é a dos dados do jogo, e a invisibilidade do Hunk usa o lugar certo.
+- **Criatura parada dando golpe no ar:** os bots de criatura usavam um "ataque pesado" que nenhuma criatura tem; o jogo ignorava e o bot ficava parado. Era o golpe mais usado por eles. Saiu.
+- **Passe Premium e pacotes que sumiam:** o jogo apagava a lista de pacotes toda vez que voltava à tela de título (bastava a conexão cair) e mostrava "O seguinte conteúdo foi removido". Agora o RE:NASCIDO impede isso enquanto o jogo está aberto, e os pacotes ficam até você fechar o jogo. Nenhum arquivo do jogo é alterado.
+- **Partida com amigos e bots que travava em 96%:** o jogo de quem entrava nunca terminava de carregar quando havia bots na partida, e um minuto depois todos tinham que fechar o jogo. Os bots agora respondem ao jogo do amigo o que ele espera de cada participante, e a partida carrega e segue até o fim com amigos e bots juntos.
+- **Bots parados a partida inteira:** se o servidor encontrava o jogo no instante em que ele abria, ficava sem saber onde ler as posições e os bots não saíam do lugar até o jogo ser fechado. Agora ele tenta de novo até conseguir.
+- **Partida com Senha que não iniciava:** com bots na sala, a opção de iniciar sumia para quem a criou, porque o jogo espera o "pronto" de todos. Agora a Partida com Senha é só entre pessoas: nenhum bot entra nela, qualquer que seja a opção escolhida, e quem criou a sala inicia quando os amigos estiverem prontos.
+- **Ctrl+V na senha da sala** colocava um "V" na frente da senha.
+- **Painel dentro do jogo** piscava enquanto estava aberto. Agora ele é sólido o tempo todo.
+- **Instalador com o jogo fora da Steam:** ao escolher Externo, aparece logo abaixo o botão para mostrar a pasta do jogo, e Instalar só libera depois que a pasta é escolhida.
+
+### Adicionado
+- **Pular a abertura do jogo**, em Opções > Jogo: o jogo abre sem mostrar as logos, e o RE:NASCIDO passa sozinho pelo aviso da abertura e pela tela de título até o menu. Vem desligada. As logos são puladas na memória do jogo aberto, sem mexer em nenhum arquivo dele; se o jogo não for a versão que o programa conhece, elas são passadas uma a uma com a tecla, como antes.
+- **Completar a Partida Padrão com bots** (antes "Bots com amigos") pode ser ligado e desligado a qualquer momento, com o servidor aberto, no launcher e no painel dentro do jogo (F8). Ligado, os bots ocupam os lugares que sobrarem na Partida Padrão, junto com você e os seus amigos. Na Partida com Senha só entram pessoas.
+
+### Alterado
+- **Visual do RE:NASCIDO** vem ligado, com uma explicação direta do que ele faz, e pede confirmação antes de desligar.
+- **Conta no máximo** deixa claro que é opcional e vem desligada.
+- **Mira dos bots mais humana**, em todas as dificuldades: erram mais de longe, contra quem corre de lado e no primeiro disparo depois de achar alguém, e firmam a mira depois de alguns disparos no mesmo alvo. Sair da vista deles faz a mira recomeçar.
+- **Bots reagem como gente:** mais rápido ao que está na frente, mais devagar a quem aparece de lado, por trás ou de longe, e na hora a quem acabou de acertá-los. Dá para ganhar o primeiro tiro de qualquer bot, também no Pesadelo, chegando por onde ele não está olhando.
+- **Bots que lutam como gente, em todas as dificuldades:**
+  - **Habilidades na recarga real do jogo:** os bots apertavam habilidade a cada 1 ou 2 segundos no Pesadelo, e cada uma os deixava parados por um instante. Agora cada habilidade só volta quando o jogo a recarrega (5 a 15 segundos, lidos dos dados do jogo). A dificuldade muda só o tempo que o bot leva para perceber que ela voltou.
+  - **Criaturas com a barra de energia de verdade:** as habilidades das criaturas gastam a mesma energia que gastam para uma pessoa e esperam a barra encher.
+  - **Combos:** colada em você, a criatura emenda um ataque no outro. No Pesadelo ela não dá respiro enquanto você estiver ao alcance; no Fácil e no Médio sobra uma brecha entre os combos para fugir ou revidar.
+  - **Criatura não larga a vítima:** fica em cima do mesmo alvo até ele morrer. Só desiste se o perder de vista por 6 segundos, ou para revidar em quem bate nela de perto.
+  - **Mira em quem se move:** os bots miravam até 1,4 metro à frente de quem corria, e o tiro neste jogo acerta na hora; só quem ficava parado levava tiro, e quanto maior a dificuldade, pior. Agora a mira antecipa só o atraso real, e a dificuldade diz quanto desse atraso o bot compensa.
+  - **Tiro para matar no Difícil e no Pesadelo:** eles reagem mais rápido, sentem menos o alvo longe, correndo ou vindo de lado, e não cortam mais a rajada para 2 a 4 tiros de longe. No Pesadelo a pausa entre rajadas também é menor. Fácil e Médio não mudam.
+  - **Hunk invisível de verdade:** a invisibilidade do bot acabava em menos de um segundo, no meio da própria animação. Agora dura o tempo do jogo, e termina quando ele atira ou usa a lâmina.
+  - **Bot que olha em volta:** no Difícil e no Pesadelo, o bot que está em cima de alguém e recebe a mira de outra pessoa, de lado ou por trás, vira para ela em menos de um segundo. No Fácil e no Médio ele termina o que estava fazendo primeiro.
+  - **Bot deslizando ao atirar:** o bot andava com a arma apontada, e o corpo deslizava sem mexer as pernas. Agora ele atira parado e se move correndo, de arma baixa: dá a rajada, corre para outro ponto, para e atira de novo.
+  - **Bot batendo no vento:** depois de matar alguém, a criatura continuava atacando o corpo caído. Agora o bot larga quem ficou imóvel enquanto apanhava e vai atrás de quem está vivo.
+  - **Bot que passava reto:** com dois bots já em cima de uma pessoa, um terceiro a ignorava mesmo com ela parada na frente dele. Agora quem está à vista a até 9 metros nunca é deixado para os outros.
+  - **Criatura parada perto do alvo:** ela parava na distância de uma habilidade pronta mesmo sem ver o alvo, ou sem conseguir usá-la, e ficava ali sem atacar. Agora só para com o alvo à vista, e se a habilidade não sair em meio segundo ela parte para o corpo a corpo.
+  - **Golpe de perto:** com o chute, o soco, a lâmina ou a investida prontos, o bot vem para cima atirando, acerta e volta a atirar, em qualquer dificuldade.
+  - **Hunk furtivo:** fica invisível, para de atirar e vai buscar você com a lâmina. No Difícil e no Pesadelo ele dá a volta para chegar pelas costas.
+  - **Contra criatura:** o bot sobrevivente recua atirando e rola para fora do alcance quando ela encosta.
+  - **Alvos:** entre uma pessoa e um bot parecidos, o bot escolhe a pessoa. No máximo dois bots vão na mesma pessoa ao mesmo tempo, a não ser que ela esteja colada neles.
+- O projeto passa a ter nome próprio em tudo: código, pastas, textos do launcher e página do projeto.
+- O `RE-NASCIDO.exe` agora mostra nome, versão e licença em Propriedades > Detalhes.
+
 ## 1.0.0 RC5 (27/12/2026)
 
 ### Bots, fúria e dificuldade
@@ -172,5 +215,3 @@ Primeira versão candidata pública. A numeração recomeça em 1.0.0.
 - Um controle de verdade.
 - Os instaladores no PC de outra pessoa.
 
-### Créditos
-Feito a partir do [reverse-offline](https://github.com/Ryan6795/reverse-offline), de [Ryan6795](https://github.com/Ryan6795) (MIT).
