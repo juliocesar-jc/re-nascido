@@ -2,6 +2,7 @@ package bots
 
 import (
 	"encoding/hex"
+	"maps"
 	"math"
 	"strings"
 	"testing"
@@ -171,7 +172,9 @@ func TestBotWalksToCapsule(t *testing.T) {
 	st.brain = brain.New(brain.FromMap(rigSyn), navs)
 	reached := false
 	delete(p.Slots, 0)
-	runStream(t, st, h, c, rigSyn, 20*12, func() {
+	syn := maps.Clone(rigSyn)
+	syn["bot_capsules"] = false // one that was handed two does not go, and it should not
+	runStream(t, st, h, c, syn, 20*12, func() {
 		if len(st.win) == 0 {
 			return
 		}

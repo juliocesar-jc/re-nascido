@@ -302,6 +302,7 @@ const (
 // the better it is, wherever they are: until now only an aim that stayed on it was noticed, and a bot busy with
 // somebody else took a whole magazine in the back.
 func (b *Brain) Hit(now float64) {
+	b.hurtAt = now
 	if b.pos == nil {
 		return
 	}

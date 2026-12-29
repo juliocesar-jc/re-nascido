@@ -105,12 +105,15 @@ func TestOwnLevelIsKept(t *testing.T) {
 	}
 	p.overlayDo("level 4", overlay.Match{})
 	is("back from the panel over the game")
-	bot := map[string]any{}
+	bot := map[string]any{"infinite_ammo": true, "creature": false} // switches of their own, not part of a difficulty
 	presets[0].set(bot)
 	p.Do("save", map[string]any{"mode": "host", "own_level": false, "bot": bot}) // the launcher
 	p.Do("save", map[string]any{"mode": "host", "player_name": "Ana"})
 	p.overlayDo("level 4", overlay.Match{})
 	is("left in the launcher")
+	if s := p.load(); s.Bot["infinite_ammo"] != true || s.Bot["creature"] != false {
+		t.Error("the difficulty took infinite ammo and the creatures along")
+	}
 }
 
 // Somebody reading the file at that moment does not keep a new difficulty from reaching the bots.

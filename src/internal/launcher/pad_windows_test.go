@@ -126,6 +126,14 @@ func TestOwnLevelFromThePanel(t *testing.T) {
 	if !u.set.OwnLevel || u.set.Bot.Miss != .33 || u.set.Bot.BurstPause[0] != 3 || u.set.Bot.AILevel != 1 {
 		t.Errorf("not the player's own: %+v", u.set.Bot)
 	}
+	u.edit = ""
+	u.levelRows()[0].set(0) // left here,
+	own.Miss = .77          // and changed since
+	u.saveAt, u.saving = 0, false
+	u.take(st)
+	if u.levelRows()[0].set(4); u.set.Bot.Miss != .77 {
+		t.Errorf("an old copy of the player's own: %+v", u.set.Bot)
+	}
 }
 
 func TestSeen(t *testing.T) {

@@ -13,7 +13,6 @@ func goers(t *testing.T, level int, set []nav.Vec, man nav.Vec, secs float64, ea
 	if len(navs.Maps) == 0 {
 		t.Skip("nav grids not available")
 	}
-	Reset()
 	var bs []*Brain
 	for _, p := range set {
 		b := New(levelConfig(level), navs)
@@ -47,6 +46,7 @@ func goers(t *testing.T, level int, set []nav.Vec, man nav.Vec, secs float64, ea
 // Where everybody was in a match of the project's owner when the person was born at the east end of the police station.
 // With the bots next to each other, nobody went.
 func TestSomebodyGoesToTheLonely(t *testing.T) {
+	Reset()
 	east := nav.Vec{27.7, 0, 8.5}
 	for i, set := range [][]nav.Vec{
 		{{-6, 1, -6}, {-10, 0, -3}, {-14, 0, -2}, {-18, 0, -2}, {-26, 0, -13}},
@@ -59,12 +59,61 @@ func TestSomebodyGoesToTheLonely(t *testing.T) {
 			}
 		}
 	}
+	set0 := nav.Vec{-10, 0, -3}
 	// Somebody near is company enough, and a bot under fire does not turn its back.
 	if n := goers(t, 3, []nav.Vec{{16, 0, -5}, {-10, 0, -3}, {-26, 0, -13}}, nav.Vec{27.7, 0, 8.5}, 8, nil); n > 1 {
 		t.Errorf("%d bots crossed the map to somebody who is not alone", n)
 	}
-	if n := goers(t, 3, []nav.Vec{{-10, 0, -3}, {-14, 0, -2}}, east, 8, func(_ int, b *Brain, now float64) { b.hitAt = now }); n != 0 {
+	if n := goers(t, 3, []nav.Vec{{-10, 0, -3}, {-14, 0, -2}}, east, 8, func(_ int, b *Brain, now float64) {
+		p := set0
+		b.pos = &p
+		b.Hit(now)
+	}); n != 0 {
 		t.Errorf("%d bots left while being shot", n)
+	}
+}
+
+// Every match starts its clock again, and the server does not: the second one goes like the first.
+func TestLonelyInTheSecondMatch(t *testing.T) {
+	Reset()
+	set := []nav.Vec{{-10, 0, -3}, {-41, 0, -1}}
+	far := nav.Vec{27.7, 0, 8.5}
+	lonely[0] = loneliness{190, 200} // somebody was alone at second 200 of the first match
+	old := New(Defaults(), nil)
+	defer old.Close()
+	calls[old] = call{x: 27, z: 8, t: 200, visit: 0}
+	if n := goers(t, 3, set, far, 3, nil); n == 0 {
+		t.Error("nobody went in the second match")
+	}
+}
+
+// In a duel, the shots come from the very one it is after. It stays, on any floor.
+func TestStaysInADuel(t *testing.T) {
+	for _, height := range []float64{0, 4} {
+		Reset()
+		c := Defaults()
+		c.AILevel = 3
+		b := New(c, nil)
+		p := nav.Vec{}
+		b.pos = &p
+		foe := Body{Slot: 1, Name: "q", Bot: true, Alive: true, Host: Host{X: -12, Y: height, HasYaw: true, Yaw: 1.5708}}
+		man := Body{Slot: 0, Name: "p", Alive: true, Host: Host{X: 60}}
+		for now, hit := 1.0, 0.0; now < 20; now += 0.05 {
+			bodies := []Body{foe}
+			if now > 3 {
+				bodies = append(bodies, man)
+			}
+			b.Choose(now, p, bodies)
+			if now > hit {
+				hit = now + 0.5
+				b.Hit(now)
+			}
+			if b.Visiting() {
+				t.Errorf("height %.0f: left the duel after %.1f s", height, now-3)
+				break
+			}
+		}
+		b.Close()
 	}
 }
 
