@@ -52,7 +52,7 @@ Responda em português do Brasil, em linguagem simples.
 
 ## Limites combinados
 - O Passe Premium e os 8 pacotes de visuais (`DLC_00_Pass`, `DLC_01` a `DLC_08_Skin`) são liberados para todo mundo. Decisão de quem mantém o projeto (27/12/2026): a Capcom tirou tudo da loja, e não dá mais para comprar. A liberação é feita no PC de cada pessoa, com os arquivos do jogo dela. Cada um tem a sua opção em Opções > Jogo (29/12/2026), e os dois vêm ligados.
-- Nenhum arquivo do jogo no repositório nem nas releases. A Steam continua funcionando normalmente. Guardar cópia de qualquer arquivo original antes de alterar.
+- Nenhum arquivo do jogo no repositório nem nas releases. Os banners usam arte do jogo e as imagens de `docs/midia` mostram o jogo, por decisão de quem mantém o projeto (29/12/2026). A Steam continua funcionando normalmente. Guardar cópia de qualquer arquivo original antes de alterar.
 - Instalação sem administrador. Só baixa a atualização, e só depois do clique da pessoa. Pergunta antes de fechar a Steam.
 - Antivírus: nunca pedir para liberar, criar exceção ou restaurar da quarentena. Se acusar, parar, avisar e corrigir o que o programa faz. Em 21/12/2026 o Defender acusou uma versão antiga (`Behavior:Win32/DefenseEvasion.A!ml`); o servidor em processo separado e o PowerShell oculto saíram por causa disso.
 - Não colocar no repositório nem nas releases: IPs, listas de jogadores, saves, registros, caminhos com nome de usuário.
