@@ -127,10 +127,23 @@ func (u *ui) playRows() []row {
 		return []row{{label: u.tr("h_your_match")}, {kind: kNote, id: "recorded", label: u.tr("host_recorded"), desc: u.tr("mode_recorded"), extra: u.tr("recorded_where")},
 			{label: u.tr("h_all_set")}, play}
 	}
-	var maps, durations []string
+	var maps []string
 	for _, k := range stages {
 		maps = append(maps, u.tr(k))
 	}
+	stage := max(0, min(s.Stage, len(stages)-1))
+	r := append([]row{{label: u.tr("h_your_match")}, u.countRow()}, u.levelRows()...)
+	return append(r, []row{
+		{kind: kChoice, id: "map", label: u.tr("lbl_map"), desc: u.tr("note_map"), pic: stagePics[stage], values: maps, at: stage,
+			set: func(i int) { s.Stage = i; u.changed() }},
+		u.timeRow("note_dur"),
+		{kind: kButton, id: "who", label: u.tr("lbl_who"), desc: u.tr("ds_who"), pic: art.Squad, act: func() { u.openFrom("bots", tabBots) }},
+		{label: u.tr("h_all_set")}, play}...)
+}
+
+// timeRow is how long a match lasts. It is one choice, for matches against bots and with friends.
+func (u *ui) timeRow(about string) row {
+	var durations []string
 	for _, m := range minutes {
 		if m == 0 {
 			durations = append(durations, u.tr("dur_def"))
@@ -138,15 +151,8 @@ func (u *ui) playRows() []row {
 			durations = append(durations, fmt.Sprintf("%d min", m))
 		}
 	}
-	stage := max(0, min(s.Stage, len(stages)-1))
-	r := append([]row{{label: u.tr("h_your_match")}, u.countRow()}, u.levelRows()...)
-	return append(r, []row{
-		{kind: kChoice, id: "map", label: u.tr("lbl_map"), desc: u.tr("note_map"), pic: stagePics[stage], values: maps, at: stage,
-			set: func(i int) { s.Stage = i; u.changed() }},
-		{kind: kChoice, id: "time", label: u.tr("lbl_dur"), desc: u.tr("note_dur"), values: durations, at: max(0, slices.Index(minutes, s.MatchMin)),
-			set: func(i int) { s.MatchMin = minutes[i]; u.changed() }},
-		{kind: kButton, id: "who", label: u.tr("lbl_who"), desc: u.tr("ds_who"), pic: art.Squad, act: func() { u.openFrom("bots", tabBots) }},
-		{label: u.tr("h_all_set")}, play}...)
+	return row{kind: kChoice, id: "time", label: u.tr("lbl_dur"), desc: u.tr(about), values: durations, at: max(0, slices.Index(minutes, u.set.MatchMin)),
+		set: func(i int) { u.set.MatchMin = minutes[i]; u.changed() }}
 }
 
 func (u *ui) prepare() { u.getReady(false) }
@@ -208,7 +214,7 @@ func (u *ui) hostRows() []row {
 	r := []row{{label: u.tr("h_your_match")},
 		{kind: kChoice, id: "net", label: u.tr("lbl_network"), desc: u.tr("ds_network"), extra: u.tr("your_address", u.st.Networks[at].IP), pic: art.Partners,
 			values: names, at: at, set: func(i int) { u.set.Network = u.st.Networks[i].ID; u.changed() }},
-		bots}
+		u.timeRow("ds_dur_friends"), bots}
 	if u.set.FriendBots {
 		r = append(r, u.levelRows()...)
 	}
@@ -245,7 +251,7 @@ func (u *ui) openRows() []row {
 	}
 	bots := u.onOff("fbots", "lbl_fill_bots", "ds_fill_bots", &u.set.FriendBots) // changed with the server open
 	bots.pic = art.Fight
-	r = append(r, row{label: u.tr("h_bots_section")}, bots)
+	r = append(r, row{label: u.tr("h_your_match")}, u.timeRow("ds_dur_friends"), row{label: u.tr("h_bots_section")}, bots)
 	if u.set.FriendBots {
 		r = append(r, u.levelRows()...)
 	}

@@ -10,6 +10,7 @@ import (
 	"renascido/internal/bots"
 	"renascido/internal/brain"
 	"renascido/internal/httpapi"
+	"renascido/internal/keeper"
 	"renascido/internal/lobby"
 	"renascido/internal/logx"
 	"renascido/internal/paths"
@@ -35,6 +36,7 @@ type Server struct {
 	sig  *signaling.Directory
 	tr   *tracker.Tracker
 	lb   *lobby.Lobby
+	ck   *keeper.Clock
 	once sync.Once
 }
 
@@ -63,6 +65,8 @@ func Start(o Options) (*Server, error) {
 	if handler.Friends = o.Listen != ""; handler.Friends {
 		s.Guests(0)
 	}
+	s.ck = keeper.StartClock(tracker.GameExe, handler.MatchSeconds)
+	handler.Clock = s.ck.Round
 	dir, err := signaling.Start(o.Root, o.Listen, o.Allow, 5070, s.lb.HostFor, handler)
 	if err != nil {
 		logx.Log("signaling", "DISABLED: cannot bind UDP port (%v)", err)
@@ -106,6 +110,7 @@ func (s *Server) Stop() {
 			s.sig.Close()
 		}
 		s.tr.Stop()
+		s.ck.Stop()
 		s.lb.Close()
 		logx.Log("main", "server stopped")
 		logx.Close()

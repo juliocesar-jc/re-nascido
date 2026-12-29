@@ -27,6 +27,10 @@ type packet struct {
 // perFriend is how many UDP associations one friend's address may hold at a time (the game uses one).
 const perFriend = 4
 
+// inbox is how many bytes of packets may wait to be read. Windows keeps only 64 KB, and the game sends more than that at
+// once to a match full of bots; what does not fit is lost.
+const inbox = 4 << 20
+
 // Start binds UDP port on this PC (and on listen, for the addresses allow accepts) and runs the server;
 // it returns the Directory for the lobby.
 func Start(root, listen string, allow func(net.IP) bool, port int, hostFor func(string) string, bots BotHandler) (*Directory, error) {
@@ -41,6 +45,7 @@ func Start(root, listen string, allow func(net.IP) bool, port int, hostFor func(
 		bots = mirrorBot{}
 	}
 	s := &Server{conns: map[string]*dtlsConn{}, dir: newDirectory(root, port, hostFor, bots), bots: bots, allow: allow, done: make(chan struct{})}
+	conn.SetReadBuffer(inbox)
 	socks := []*net.UDPConn{conn}
 	if listen != "" {
 		// a socket of its own, so the port never exists on the PC's other networks
@@ -49,6 +54,7 @@ func Start(root, listen string, allow func(net.IP) bool, port int, hostFor func(
 			conn.Close()
 			return nil, err
 		}
+		friends.SetReadBuffer(inbox)
 		socks = append(socks, friends)
 		s.online = make(chan packet, 256)
 		go s.readFriends(friends)

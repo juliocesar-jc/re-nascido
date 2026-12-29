@@ -78,16 +78,14 @@ func IsHeartbeat(body []byte) bool {
 	return ch != nil && len(ch) == 9
 }
 
-// ReliableLast returns the highest reliable seq carried by a packet.
-func ReliableLast(body []byte) (byte, bool) {
+// reliables returns the seq of the first reliable message in a packet and how many there are.
+func reliables(body []byte) (first byte, n int) {
 	ch := ChannelPlain(body)
 	if ch == nil {
-		return 0, false
+		return 0, 0
 	}
-	n := 0
 	for i := 9; i+2 <= len(ch); {
-		fl := ch[i]
-		ln := int(ch[i+1])
+		fl, ln := ch[i], int(ch[i+1])
 		if fl&4 != 0 {
 			ln += 256
 		}
@@ -96,18 +94,22 @@ func ReliableLast(body []byte) (byte, bool) {
 		}
 		i += 2 + ln
 	}
-	if n == 0 {
-		return 0, false
-	}
-	return ch[5] + byte(n-1), true
+	return ch[5], n
+}
+
+// ReliableLast returns the highest reliable seq carried by a packet.
+func ReliableLast(body []byte) (byte, bool) {
+	first, n := reliables(body)
+	return first + byte(n-1), n > 0
 }
 
 // AckOnly is a quiet joiner: answers every host packet with an ack-only heartbeat (never echoes data).
 type AckOnly struct {
 	mu         sync.Mutex
 	Bot, Game  uint32
-	Ack        byte
+	Ack        byte // the last reliable message that arrived with none missing before it
 	seen       bool
+	early      map[byte]bool // arrived after one that is still missing
 	NextSeq    uint32
 	Rel        byte      // next reliable seq this bot sends
 	QuietUntil time.Time // no heartbeats while a scripted upload owns the packet seq
@@ -116,14 +118,24 @@ type AckOnly struct {
 // NewAckOnly starts after the scripted join (packet seq 1).
 func NewAckOnly(bot, game uint32) *AckOnly { return &AckOnly{Bot: bot, Game: game, NextSeq: 2, Rel: 2} }
 
-// OnHostData updates the ack and returns a heartbeat to send (nil while quiet).
+// OnHostData updates the ack and returns a heartbeat to send (nil while quiet). The ack never goes past a message
+// that did not arrive: the game sends again only what has not been acknowledged, and a bot that loses one for good
+// understands nothing from there on. It then never confirms the next step of the round and the match hangs.
 func (a *AckOnly) OnHostData(body []byte) []byte {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if r, ok := ReliableLast(body); ok {
-		if d := r - a.Ack; !a.seen || (d > 0 && d < 128) {
-			a.Ack, a.seen = r, true
+	first, n := reliables(body)
+	if n > 0 && !a.seen {
+		a.Ack, a.seen, a.early = first-1, true, map[byte]bool{}
+	}
+	for i := range n {
+		if r := first + byte(i); r-a.Ack-1 < 128 { // the others are repeated
+			a.early[r] = true
 		}
+	}
+	for a.early[a.Ack+1] {
+		a.Ack++
+		delete(a.early, a.Ack)
 	}
 	if time.Now().Before(a.QuietUntil) {
 		return nil

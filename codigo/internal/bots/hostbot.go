@@ -61,6 +61,7 @@ type SlotPos struct {
 
 type botState struct {
 	ao            *wire.AckOnly
+	ctx           *Ctx // of the last packet the host sent it
 	slot          int
 	stageSeen     bool
 	timerSeen     bool
@@ -389,12 +390,16 @@ func stageMsg(stage, serial int) []byte {
 	return append(m, 0xce, 0x6e, 0x51, 0x8f, 0x98, 0xce, 0x3c, 0xa5, 0xc3, 0x26, byte(stage), 0)
 }
 
-// ---- match length (experimental). The round timer is the host's: GameTimeLimit 300 s (DeathGameModeLevleSetting).
-// GameModeTimeManager (77b81150) switches it with SwitchTimerMsg (4c90fa8a: bIsOn) and ends the round with
+// ---- match length. The round timer is the host's: GameTimeLimit 300 s (DeathGameModeLevleSetting). When the match runs
+// in the game on this PC, keeper.Clock changes that before the round and nothing is left to do here. What follows is for
+// the rest (a friend's game runs it, or a version of the game we do not know): the right length, but the clock on the
+// screen still counts from 5 minutes. GameModeTimeManager (77b81150) switches it with SwitchTimerMsg (4c90fa8a: bIsOn) and ends the round with
 // TimesUpMsg (94f6374b: dummy). Script key "match_seconds": shorter than 300 -> the first bot sends TimesUp at
 // that time; longer -> it switches the timer off at the start and on again after the extra time.
 
 const defaultMatchSeconds = 300
+
+const lobbyHost = "player-127-0-0-1" // the account of the player on this PC
 
 var timerOn = []byte{0xce, 0x77, 0xb8, 0x11, 0x50, 0xce, 0x4c, 0x90, 0xfa, 0x8a, 0xc3}
 
@@ -411,6 +416,10 @@ func (h *Handler) matchLength(c *Ctx, st *botState, script map[string]any) {
 	gen := h.timerGen.Add(1)
 	want, _ := script["match_seconds"].(float64)
 	if want < 30 || want > 3600 || int(want) == defaultMatchSeconds {
+		return
+	}
+	if h.Clock != nil && c.PlayerAccount == lobbyHost && h.Clock() == int(want) {
+		h.log("hostbot", "match length %.0f s: the game's own clock counts it", want)
 		return
 	}
 	current := func() bool { return h.timerGen.Load() == gen }
@@ -455,6 +464,10 @@ var roundSyncDelays = []float64{0.3, 2, 6}
 
 const roundSyncRearm = 20 * time.Second // the host may repeat a step's message; a later round starts over
 
+// A step holds everyone until the last player confirms it, so one bot that misses the message would hang the match. When
+// one bot is told of a step, the others confirm it too after this many seconds, told or not.
+const roundSyncMates = 1.5
+
 func roundSyncMsg(slot, serial int) []byte {
 	m := append([]byte{0xdd, 0, 0, 0, 4}, msgpack.Marshal([]any{0, msgpack.Bin{1}, 4, serial, 0})...)
 	return append(m, 0xce, 0x6e, 0x51, 0x8f, 0x98, 0xce, 0xe0, 0xc6, 0x14, 0xc0, byte(slot))
@@ -465,13 +478,38 @@ func (h *Handler) roundSync(c *Ctx, st *botState, plain []byte) {
 		if !bytes.Contains(plain, step.pat) || time.Since(st.syncAt[step.name]) < roundSyncRearm {
 			continue
 		}
-		st.syncAt[step.name] = time.Now()
-		h.log("hostbot", "bot %d: %s, confirming it to the host", c.BotNumber, step.name)
-		for _, d := range roundSyncDelays {
-			st.syncSerial = (st.syncSerial + 1) & 0xff
-			c.Schedule(d, h.sendReliable(c, st, roundSyncMsg(st.slot, 0x400+st.syncSerial), 0x31, "GameModeSysn"))
+		h.confirmStep(c, st, step.name, "")
+		for _, mate := range h.mates(c, st) {
+			mate.ctx.Schedule(roundSyncMates, func() []byte {
+				if time.Since(mate.syncAt[step.name]) >= roundSyncRearm {
+					h.confirmStep(mate.ctx, mate, step.name, " (it missed the message)")
+				}
+				return nil
+			})
 		}
 	}
+}
+
+func (h *Handler) confirmStep(c *Ctx, st *botState, step, why string) {
+	st.syncAt[step] = time.Now()
+	h.log("hostbot", "bot %d: %s, confirming it to the host%s", c.BotNumber, step, why)
+	for _, d := range roundSyncDelays {
+		st.syncSerial = (st.syncSerial + 1) & 0xff
+		c.Schedule(d, h.sendReliable(c, st, roundSyncMsg(st.slot, 0x400+st.syncSerial), 0x31, "GameModeSysn"))
+	}
+}
+
+// mates are the other bots in the same match.
+func (h *Handler) mates(c *Ctx, st *botState) []*botState {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	var r []*botState
+	for k, o := range h.states {
+		if o != st && o.ctx != nil && k[0] == c.PlayerNonce && o.ao.Game == c.Game {
+			r = append(r, o)
+		}
+	}
+	return r
 }
 
 func (h *Handler) sendReliable(c *Ctx, st *botState, plain []byte, fl byte, what string) func() []byte {
@@ -520,6 +558,7 @@ func (h *Handler) hostMode(c *Ctx, body []byte, script map[string]any) ([][]byte
 		st.slot = slot
 		h.mu.Unlock()
 	}
+	st.ctx = c
 	st.ao.QuietUntil = st.quietUntil
 	hb := st.ao.OnHostData(body)
 	var out [][]byte
