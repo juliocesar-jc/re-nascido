@@ -20,6 +20,7 @@ import (
 
 	"renascido/internal/achievements"
 	"renascido/internal/httpapi"
+	"renascido/internal/keeper"
 	"renascido/internal/launcher"
 	"renascido/internal/navmake"
 	"renascido/internal/panel"
@@ -200,6 +201,7 @@ func main() {
 	go p.Serve(port) // if something else has the port, only "open it twice" stops working
 	err := launcher.Run(launcher.Host{Do: p.Do, Logo: panel.Logo})
 	spoken = p.Language()
+	p.Close()
 	if err != nil {
 		launcher.Alert(say("O RE:NASCIDO não conseguiu abrir a janela.") + "\n\n" + err.Error())
 		os.Exit(1)
@@ -327,5 +329,6 @@ func serve(args []string) {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+	keeper.WatchScripts(tracker.GameExe)
 	select {}
 }

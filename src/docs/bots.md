@@ -20,7 +20,7 @@ join messages, loading answers, ownership acceptances and an input stream.
    character/bioweapon), never spawn-number parity. When the host claims a new body the stream switches to it, old
    target/aim/skill state is reset, a new survivor gets a full magazine, and the bot's grudges/mood stay with it — it
    is the same person in another body. Tracked body names refresh every 400 ms and a creation record updates the
-   form immediately, even while the tracker still shows the previous name.
+   form immediately. Until the tracker shows the new body (2 s at most) nobody goes for that slot: what is there is the old one.
 
 All bots share one process. Bot state is keyed by (your peer, bot peer).
 
@@ -256,8 +256,9 @@ until your game sends the same message. You get a full match with timer, but the
   bot is told that the countdown is over (`roundSteps`), it stands still with no target, no skill and no errand
   (`botState.held`). If nobody ever tells it, it starts after 90 s.
 - **The dead**: a survivor's health can be read, so it is dropped at zero. A creature's cannot (the game keeps it
-  encrypted, and we leave it so): a creature that lies still for 0.7 s under attack is taken for dead and left alone for
-  12 s, unless it moves or comes back in another body. Somebody whose health is above zero is never taken for dead.
+  encrypted, and we leave it so): a creature that lies still for 1.3 s under attack is taken for dead and left alone for
+  6 s, unless it moves, hits back or comes back in another body. If the same body is still there after that, it was only
+  standing still, and is not taken for dead again. Nobody whose health can be read and is above zero ever is.
 - **Coming back**: from the moment the host announces a new body until the tracker sees it, what is at that place is the
   old one, and nobody goes for it (2 s at most).
 

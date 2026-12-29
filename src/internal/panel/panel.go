@@ -115,8 +115,9 @@ func defaults() Settings {
 
 // Panel serves the UI and runs the server.
 type Panel struct {
-	Root string
-	Exe  string // this program
+	scripts func() // ends keeper.WatchScripts
+	Root    string
+	Exe     string // this program
 	// KeepIn: where setup keeps a copy of the program for the shortcuts ("" = the shortcuts use Exe).
 	KeepIn string
 	// AutoPlay: start the server and the game as soon as the panel is up (the desktop shortcut).
@@ -1225,6 +1226,7 @@ func (p *Panel) Prepare() {
 	go p.lookForUpdate()
 	p.over = overlay.Start(overlay.Source{State: p.overlayState, Logo: Logo, Do: p.overlayDo})
 	keeper.Start(tracker.GameExe) // the game keeps the Premium Pass and the packs when it goes back to the title
+	p.scripts = keeper.WatchScripts(tracker.GameExe)
 	go p.watchWon()
 	os.MkdirAll(p.r().Logs(), 0o755)
 	if f, err := os.Create(p.r().Logs("falha.log")); err == nil { // the window closes with a crash; its text stays here
@@ -1233,6 +1235,13 @@ func (p *Panel) Prepare() {
 	}
 	if p.AutoPlay {
 		go p.Do("play", nil)
+	}
+}
+
+// Close leaves an open game as it was, when the program ends.
+func (p *Panel) Close() {
+	if p.scripts != nil {
+		p.scripts()
 	}
 }
 

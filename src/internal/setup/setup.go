@@ -249,8 +249,6 @@ func look(steam string, account uint32) View {
 }
 
 // Install is the whole one-click setup. exe is this program, game "" = find it through Steam.
-// block is the player's choice: true puts the achievement blocker in the game folder, false leaves the game's
-// files alone (and removes a blocker installed earlier), so achievements unlock as usual.
 // It returns the lines to show; err is set when a step failed (the lines up to it are still returned).
 //
 // keepIn is set for a lone download (the per-user data folder): a copy of exe is kept there and the shortcuts

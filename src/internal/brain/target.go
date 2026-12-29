@@ -59,8 +59,9 @@ const (
 	stillTurn            = 0.02 // rad under which a body has not moved
 	deadStill            = 1.6  // s a body under attack lies still before it is taken for dead
 	deadFor              = 5.0  // s it is then left alone, unless it moves
-	deadStillCreature    = 0.7  // the same for a creature: its health cannot be read, and alive it hardly ever stands still
-	deadForCreature      = 12.0 // longer than a dead one stays on the floor
+	deadStillCreature    = 1.3  // the same for a creature, whose health cannot be read; alive it seldom stands still
+	deadForCreature      = 6.0  // about as long as a dead one takes to come back as somebody else
+	foughtBack           = 2.5  // s after hurting this bot during which nobody is taken for dead
 	flankFresh           = 1.5  // s somebody's aim on the bot counts as happening now
 	flankBonus           = 4.0  // m closer the one aiming at the bot counts, per difficulty above Medium
 
@@ -76,6 +77,7 @@ type sighting struct {
 	yaw   float64
 	still float64
 	gone  float64 // until when it is taken for dead (0 = it is not)
+	idle  bool    // it was taken for dead and is still there, as the same body: somebody alive who stands still
 }
 
 // together tells whether a bot is in this match: those of earlier ones stopped at some other time.
@@ -104,10 +106,12 @@ func (b *Brain) Choose(now float64, me nav.Vec, bodies []Body) (Body, bool) {
 		}
 		switch {
 		case !known || s.name != x.Name || dist2(s.x, s.z, x.X, x.Z) > stillStep || math.Abs(wrap(x.Yaw-s.yaw)) > stillTurn:
-			s.x, s.z, s.yaw, s.still, s.gone = x.X, x.Z, x.Yaw, now, 0
+			s.x, s.z, s.yaw, s.still, s.gone, s.idle = x.X, x.Z, x.Yaw, now, 0, false
+		case b.social.lastAttacker == x.Slot && now-b.social.lastAttackerAt < foughtBack:
+			s.still, s.gone = now, 0 // the dead do not hit back
 		case s.gone > 0 && now > s.gone:
-			s.still, s.gone = now, 0 // long enough for a new body to have come: look at it again
-		case s.gone == 0 && !x.Alive && x.Slot == b.target && now-s.still > still && b.struckAt > s.still+0.3:
+			s.still, s.gone, s.idle = now, 0, true // long enough for a new body to have come, and none did
+		case s.gone == 0 && !s.idle && !x.Alive && x.Slot == b.target && now-s.still > still && b.struckAt > s.still+0.3:
 			s.gone = now + rest
 		}
 		s.name = x.Name

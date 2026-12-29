@@ -16,7 +16,7 @@ const (
 	ProgramFile = "RE-Nascido.exe"
 	programNote = "instalado-pelo-RE-NASCIDO.txt"
 	licences    = "LICENSES.txt"
-	oldLicences = "LICENCAS.txt" // its name before 1.0.0
+	oldLicences = "LICENCAS.txt"   // its name before 1.0.0
 	keptSave    = "conta-guardada" // the player's own progress, kept by "Max out the account": never deleted
 )
 
