@@ -21,6 +21,8 @@ const (
 	visualPak     = "re_chunk_000.pak.patch_001.pak"
 	visualNote    = "Visual do RE:NASCIDO instalado aqui. Versão "
 	packsNote     = "Passe Premium e pacotes liberados. Versão "
+	passNote      = "Só o Passe Premium liberado. Versão "
+	skinsNote     = "Só os pacotes liberados. Versão "
 )
 
 // ErrOtherMod: another mod uses the name our file needs. It is left alone.
@@ -28,7 +30,16 @@ var ErrOtherMod = errors.New("Já existe outro mod no lugar do visual do RE:NASC
 
 // inside tells what our file in the game folder has. other = the file there is not ours (or is corrupt).
 // A marker alone is never trusted: the pak itself must contain only our files, with no duplicates.
-func inside(game string) (visual, packs, other bool) {
+func inside(game string) (visual bool, packs Packs, other bool) {
+	visual, has, other := contents(game)
+	if has {
+		b, _ := os.ReadFile(filepath.Join(game, visualMarker))
+		packs = packsIn(string(b))
+	}
+	return visual, packs, other
+}
+
+func contents(game string) (visual, packs, other bool) {
 	path, note := filepath.Join(game, visualPak), filepath.Join(game, visualMarker)
 	if !exists(path) {
 		return false, false, false
@@ -90,9 +101,9 @@ func RemoveVisual(game string) error {
 }
 
 // Refresh runs right before the game opens: it replaces a look of an earlier version, leaving a folder without it as it
-// is, and puts the Premium Pass and the packs in, or takes them out. A game whose files we cannot make the look from
+// is, and puts in the Premium Pass and the packs that were chosen, and takes out the others. A game whose files we cannot make the look from
 // goes on without the look: the packs do not wait for it.
-func Refresh(game string, packs bool) error {
+func Refresh(game string, packs Packs) error {
 	if game == "" {
 		return nil
 	}
@@ -108,18 +119,18 @@ func Refresh(game string, packs bool) error {
 }
 
 // RemoveAdded takes away everything we put in the game folder.
-func RemoveAdded(game string) error { return put(game, false, false) }
+func RemoveAdded(game string) error { return put(game, false, Packs{}) }
 
 // put makes our file in the game folder have what was asked, and nothing else.
-func put(game string, visual, packs bool) error {
+func put(game string, visual bool, packs Packs) error {
 	path, note := filepath.Join(game, visualPak), filepath.Join(game, visualMarker)
 	if _, _, other := inside(game); other {
-		if !visual && !packs {
+		if !visual && !packs.any() {
 			return nil
 		}
 		return ErrOtherMod
 	}
-	if !visual && !packs {
+	if !visual && !packs.any() {
 		for _, n := range []string{path, note} {
 			if err := os.Remove(n); err != nil && !errors.Is(err, os.ErrNotExist) {
 				return inFolder(err)
@@ -131,14 +142,14 @@ func put(game string, visual, packs bool) error {
 	if visual {
 		want += visualNote + visualVersion + ".\r\n"
 	}
-	if packs {
-		want += packsNote + packsVersion + ".\r\n"
+	if packs.any() {
+		want += packs.note() + packsVersion + ".\r\n"
 	}
 	var ids []uint64
 	if visual {
 		ids = append(ids, lookIDs()...)
 	}
-	if packs {
+	if packs.any() {
 		ids = append(ids, packsScene)
 	}
 	if b, err := os.ReadFile(note); err == nil && string(b) == want && pakHas(path, ids) {
@@ -151,8 +162,8 @@ func put(game string, visual, packs bool) error {
 			return err
 		}
 	}
-	if packs {
-		scn, err := packsFile(game)
+	if packs.any() {
+		scn, err := packsFile(game, packs)
 		if err != nil {
 			return err
 		}

@@ -204,7 +204,7 @@ func (p *Panel) maxOnLocked() (string, error) {
 		_ = os.WriteFile(p.kept(m, "meta.json"), b, 0o644)
 	}
 	s.Max()
-	items := " Todos os itens foram liberados, também os do Passe Premium e dos pacotes que eram vendidos à parte."
+	items := " Os itens do save foram liberados."
 	if s.Unlock() < 0 {
 		items = " Os itens da loja não foram liberados, porque o save está em um formato que eu não conheço; compre com os pontos."
 	}

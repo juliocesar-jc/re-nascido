@@ -25,3 +25,7 @@ localconfig.vdf*
 
 # binário pronto, que não usamos: o nosso é compilado do código
 steam_api64.dll
+
+# montados a partir do jogo de cada um (internal/navmake); os testes usam, se estiverem aqui
+/codigo/data/nav/
+/codigo/data/mcol/

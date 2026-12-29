@@ -9,6 +9,7 @@ import (
 	"renascido/internal/paths"
 
 	"renascido/internal/devtools"
+	"renascido/internal/navmake"
 )
 
 func toolsUsage() {
@@ -84,7 +85,8 @@ func tools(args []string) {
 		}
 		fmt.Printf("%d mcol paths, %d matched -> %s\n", len(table), matched, out)
 	case "navbuild":
-		fail(devtools.BuildMaps(paths.Root(root).MCOL(), paths.Root(root).Nav(), os.Stdout))
+		os.Remove(filepath.Join(paths.Root(root).Nav(), "index.json")) // make them again
+		fail(navmake.Make(filepath.Join(game, "re_chunk_000.pak"), paths.Root(root).Nav()))
 	case "tdb":
 		methods := false
 		var keys []string

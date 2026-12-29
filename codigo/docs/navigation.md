@@ -1,21 +1,22 @@
 # Navigation
 
-Re:Verse ships no navmesh (no AI players). The bots use walkability grids built offline from the game's
-character collision.
+Re:Verse ships no navmesh (no AI players). The bots use walkability grids built from the game's character collision,
+on each player's PC and out of their own game (`internal/navmake`), the first time the server starts. The repository
+carries only the list of collision files each map uses.
 
 ## Pipeline
 
 ```
 re_chunk_000.pak ──tools pak dump──▶ data/mcol/*.mcol (909 collision meshes)
 scene files (SCN) ──tools mcolpaths──▶ data/nav/mcol_paths.json (path → file)
-both ──tools navbuild──▶ data/nav/map_<name>.json + index.json
+re_chunk_000.pak ──internal/navmake──▶ data/nav/map_<name>.json + index.json
 runtime: internal/nav (A*, line of sight, spots)   used by internal/brain
 ```
 Rebuild (`--game <dir>` if the game isn't in the default Steam library):
 ```
 ./RE-Nascido tools pak dump MCOL data/mcol mcol   # data/mcol is not in the repo: extract it from your install
 ./RE-Nascido tools mcolpaths
-./RE-Nascido tools navbuild                           # ~0.2 s
+./RE-Nascido tools navbuild                           # ~0.3 s; same code as the program
 ```
 
 ## The archive

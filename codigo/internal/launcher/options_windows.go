@@ -280,7 +280,17 @@ func (u *ui) gameRows() []row {
 	}
 	r = append(r, row{label: u.tr("h_max_account")},
 		row{kind: kButton, id: "max", label: u.tr(maxLabel), desc: u.tr(maxText), extra: u.tr("hint_achievements"), pic: art.Fire, off: su.Game == "", act: func() { u.maxAccount(!u.st.Maxed) }},
+		u.unlock("pass", "lbl_pass", "ds_pass", &u.set.NoPass), u.unlock("packs", "lbl_packs", "ds_packs", &u.set.NoPacks),
 		row{kind: kButton, id: "won", label: u.tr("h_achievements"), desc: u.tr("ds_achievements"), extra: u.tr("hint_achievements"), pic: art.Hall, off: su.Game == "", act: u.openWon})
+	return r
+}
+
+// unlock is a choice kept the other way around: everything is unlocked unless the player says no.
+func (u *ui) unlock(id, label, desc string, locked *bool) row {
+	on := !*locked
+	r := u.onOff(id, label, desc, &on)
+	r.pic, r.off = art.Fire, u.st.Setup.Game == "" || u.st.Game
+	r.set = func(i int) { *locked = i == 0; u.changed() }
 	return r
 }
 
