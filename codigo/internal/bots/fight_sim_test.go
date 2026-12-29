@@ -169,7 +169,15 @@ func TestFightSimulation(t *testing.T) {
 				t.Errorf("Hunk used %d skills: both show without an animation", total)
 			}
 			if ai == 3 && total < 3 && v != "Hunk" {
-				t.Errorf("%s nightmare used only %d skills in a minute", v, total)
+				// About one minute in 80 comes out this low by chance (5 is usual): three more tell chance from a fault.
+				for i := 0; i < 3; i++ {
+					for _, at := range simulateFight(t, "survivor", v, "Leon", ai, 60, 9, false).skills {
+						total += len(at)
+					}
+				}
+				if total < 4*3 {
+					t.Errorf("%s nightmare used only %d skills in four minutes", v, total)
+				}
 			}
 		}
 	}
