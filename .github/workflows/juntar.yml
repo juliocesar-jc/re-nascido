@@ -1,10 +1,10 @@
 name: Juntar PR
 # Junta um PR na main com a assinatura do projeto (RE:NASCIDO). O botão "Merge" do GitHub gravaria o nome e o e-mail da conta.
-# Como usar: no PR, coloque a etiqueta "juntar". Ou em Actions > Juntar PR > Run workflow, com o número do PR.
+# Como usar: no PR, comente /juntar. Ou em Actions > Juntar PR > Run workflow, com o número do PR.
 # Só o dono do repositório pode usar, e só com os testes do PR verdes. Nada do PR é executado aqui.
 on:
-  pull_request_target:
-    types: [labeled]
+  issue_comment:
+    types: [created]
   workflow_dispatch:
     inputs:
       pr:
@@ -22,14 +22,14 @@ concurrency:
   cancel-in-progress: false
 jobs:
   juntar:
-    if: ${{ github.actor == github.repository_owner && (github.event_name == 'workflow_dispatch' || github.event.label.name == 'juntar') }}
+    if: ${{ github.actor == github.repository_owner && (github.event_name == 'workflow_dispatch' || (github.event.issue.pull_request && startsWith(github.event.comment.body, '/juntar'))) }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       DONO: ${{ github.repository_owner }}
-      PR: ${{ inputs.pr || github.event.pull_request.number }}
+      PR: ${{ inputs.pr || github.event.issue.number }}
       NOME: 'RE:NASCIDO'
       EMAIL: contato@re-nascido.invalid
     steps:
@@ -44,7 +44,6 @@ jobs:
           parar() {
             echo "::error::$1"
             gh pr comment "$PR" --body "Não juntei: $1" || true
-            gh api -X DELETE "repos/$GH_REPO/issues/$PR/labels/juntar" >/dev/null 2>&1 || true
             exit 1
           }
           [[ "$PR" =~ ^[0-9]+$ ]] || { echo '::error::O número do PR tem de ser só números.'; exit 1; }
@@ -61,23 +60,23 @@ jobs:
             teste=$(gh api "repos/$GH_REPO/commits/$sha/check-runs?check_name=montar" --jq '[.check_runs[]] | sort_by(.started_at) | last | if . == null then "nenhum" elif .status != "completed" then "rodando" else .conclusion end')
             case "$teste" in rodando|nenhum) sleep 30 ;; *) break ;; esac
           done
-          [ "$teste" = success ] || parar "o teste \"montar\" não está verde (está: $teste). Quando passar, coloque a etiqueta de novo."
+          [ "$teste" = success ] || parar "o teste \"montar\" não está verde (está: $teste). Quando passar, comente /juntar de novo."
 
           git config user.name "$NOME"; git config user.email "$EMAIL"
           git fetch -q origin main "refs/pull/$PR/head"
-          git cat-file -e "$sha^{commit}" 2>/dev/null || parar 'o PR mudou enquanto eu juntava. Coloque a etiqueta de novo.'
+          git cat-file -e "$sha^{commit}" 2>/dev/null || parar 'o PR mudou enquanto eu juntava. Comente /juntar de novo.'
           git checkout -q -B main origin/main
           de_fora=$(git log --format='%ae%n%ce' "origin/main..$sha" | grep -vxF "$EMAIL" || true)
           resumido=nao
           if [ "$autor" = "$DONO" ] && [ -n "$de_fora" ]; then
             # Algum commit do dono saiu com o nome da conta (editado pelo site, por exemplo): vira um commit só, do projeto.
-            git merge -q --squash "$sha" || parar 'há conflito com a main. Resolva no PR e coloque a etiqueta de novo.'
+            git merge -q --squash "$sha" || parar 'há conflito com a main. Resolva no PR e comente /juntar de novo.'
             git diff --cached --quiet && parar 'o PR não muda nada na main.'
             git commit -q -m "$titulo (#$PR)"; resumido=sim
           elif git merge-base --is-ancestor origin/main "$sha"; then
             git merge -q --ff-only "$sha"
           else
-            git merge -q --no-ff -m "Junta o PR #$PR: $titulo" "$sha" || parar 'há conflito com a main. Resolva no PR e coloque a etiqueta de novo.'
+            git merge -q --no-ff -m "Junta o PR #$PR: $titulo" "$sha" || parar 'há conflito com a main. Resolva no PR e comente /juntar de novo.'
           fi
           novo=$(git rev-parse HEAD)
           [ "$novo" != "$(git rev-parse origin/main)" ] || parar 'a main já tem tudo deste PR.'
@@ -89,7 +88,6 @@ jobs:
           ok=sim; git push -q origin HEAD:refs/heads/main || ok=nao
           git push -q origin --delete "$passagem" || true
           [ "$ok" = sim ] || parar 'a main recusou o envio. Veja o registro em Actions.'
-          gh api -X DELETE "repos/$GH_REPO/issues/$PR/labels/juntar" >/dev/null 2>&1 || true
           if [ "$resumido" = sim ]; then gh pr close "$PR" --comment "Juntado na main em $novo, como um commit só."; fi
           # Um envio feito pelo robô não dispara os testes sozinho.
           gh workflow run montar.yml --ref main
