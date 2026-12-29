@@ -4,11 +4,23 @@ O programa procura versões novas nas [releases do projeto](https://github.com/j
 
 A tag é o nome da versão no GitHub. Os exemplos abaixo usam a 1.0.1.
 
+## Antes: juntar um PR na main
+
+O botão **Merge** do GitHub grava o nome e o e-mail da conta no projeto. Por isso ele fica bloqueado, e quem junta é um robô:
+
+1. Abra o PR e espere o teste **montar** ficar verde (o robô também espera, por até 25 minutos).
+2. Em **Labels**, à direita, coloque a etiqueta **juntar**.
+3. Em um ou dois minutos o PR aparece como juntado. Se algo impedir, o robô escreve o motivo no próprio PR. Acerte e coloque a etiqueta de novo.
+
+Também dá para usar **Actions > Juntar PR > Run workflow**, com o número do PR. Só o dono do repositório consegue. O robô é o `.github/workflows/juntar.yml`.
+
+Editar arquivos pelo site do GitHub também grava o nome da conta. O robô junta um PR assim como um commit só, sem o nome, mas os commits originais continuam visíveis na página do PR.
+
 ## 1. Montar o arquivo
 
 O `RE-NASCIDO.exe` é montado pelo `montar-tudo.ps1`, que roda os testes, compila, grava o número da versão no arquivo e, se o antivírus do Windows estiver ligado, passa o arquivo por ele. No GitHub:
 
-1. Junte as mudanças na `main`.
+1. Junte as mudanças na `main`, com a etiqueta **juntar**.
 2. Abra **Actions > Montar e assinar a versão** (`assinar.yml`) e clique em **Run workflow**, na `main`. Em "Versão a montar", escreva a tag, como `v1.0.1`.
 3. Quando terminar, baixe o arquivo no fim da página dessa execução. Ele vem dentro de um `.zip`:
    - `RE-NASCIDO-assinado`, quando a assinatura digital estiver configurada (ela precisa ser aprovada à mão no SignPath);
