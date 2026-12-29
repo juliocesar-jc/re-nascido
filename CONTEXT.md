@@ -67,8 +67,7 @@ Login, a match with bots, a match with a friend over Radmin (about 1 minute, on 
 - RC3: a match with bots between two real PCs; achievements on a Steam profile; shop items after "Max out the account"; Ctrl+V on the password screen.
 - "Max out the account" inside the game, with the Steam source: only tested on copies of the save. With External and Goldberg it has already been checked in the game. It may unlock two achievements.
 - Match clock with a different duration (1.0.0, `internal/keeper/clock.go`): with a friend on another real PC, who must see the same time. With bots, with a friend (two games on the same PC) and in the passcode room it has already been seen. The log should show "the next round lasts" and "the game's own clock counts it".
-- Tutorial and Training area in a match without their scripts (1.0.0, `internal/keeper/script.go`): worked out from the game's code and tested against a fake memory, not seen in the game yet. The log should show "the tutorial and the training scripts stay off in matches". Check too that the game's own tutorial, from its menu, still runs.
-- Bots standing still during the countdown and creatures leaving the dead (1.0.0): only tested in simulation.
+- Training area in a match without its script (1.0.0, `internal/keeper/script.go`): the Tutorial map was seen in the game on 2026-12-29, with no script; the Training area works the same way but was not seen. The log should show "the tutorial and the training scripts stay off in matches". Check too that the game's own tutorial, from its menu, still runs.
 - Premium Pass and packs one by one (1.0.0): checked in the files made from the real game, not seen in the game.
 - New Easy, Medium and Hard (1.0.0): only measured in simulation.
 - Visual built on the PC (1.0.0) on a fresh installation; replacing the old visual with the new one was already seen in the game on 29/12/2026.
