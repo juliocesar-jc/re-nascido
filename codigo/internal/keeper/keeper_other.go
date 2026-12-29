@@ -10,3 +10,8 @@ func PastTitle(uint32) (past, known bool) { return false, false }
 
 // SkipLogos does nothing here.
 func SkipLogos(uint32) (string, bool) { return "", true }
+
+// StartClock does nothing here.
+func StartClock(exe func() string, want func() int) *Clock {
+	return &Clock{want: want, done: make(chan struct{})}
+}

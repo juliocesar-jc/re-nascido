@@ -84,7 +84,7 @@ func TestBotsAmongFriends(t *testing.T) {
 	}
 }
 
-// The map and match length picked for "play with bots" do not reach a match with friends.
+// The map picked for "play with bots" does not reach a match with friends; the length of the round does.
 func TestFriendsKeepRoomRules(t *testing.T) {
 	for _, friends := range []bool{false, true} {
 		root := t.TempDir()
@@ -93,7 +93,7 @@ func TestFriendsKeepRoomRules(t *testing.T) {
 		h := NewHandler(root, nil, nil)
 		h.Friends = friends
 		s := h.Script()
-		if _, long := s["match_seconds"]; (wantedStage(s) == 0) != friends || long == friends || !truthy(s["organic_join"]) {
+		if _, long := s["match_seconds"]; (wantedStage(s) == 0) != friends || !long || h.MatchSeconds() != 60 || !truthy(s["organic_join"]) {
 			t.Errorf("friends %v: %v", friends, s)
 		}
 	}

@@ -262,6 +262,11 @@ func (l *Lobby) makeOffer(selected []*Ticket, extra []string) {
 	for _, t := range selected {
 		accts = append(accts, t.Owner)
 	}
+	// The first one runs the match in their game. When the player on this PC is in it that is them: the length they
+	// chose for the round is set in their game, and the bots are here too.
+	if i := slices.Index(accts, HostAccount); i > 0 {
+		accts = append([]string{HostAccount}, slices.Delete(accts, i, i+1)...)
+	}
 	accts = append(accts, extra...)
 	s := l.newSession(accts, len(selected)+len(extra), now()+joinLifetime, "")
 	s.UseCrossPlay, _ = first.Request["useCrossPlay"].(bool)
