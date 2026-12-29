@@ -142,24 +142,15 @@ func (b *Brain) surprise(now, hx, hz, dist float64) float64 {
 // penalties are the same for everyone; a better player simply copes with them better. Without this the Nightmare
 // bots missed and hesitated like the Medium ones whenever the target was far, running or coming from the side.
 func (b *Brain) grip() float64 {
-	switch {
-	case b.c.AILevel >= 3:
-		return 0.3
-	case b.c.AILevel == 2:
-		return 0.6
-	}
-	return 1
+	return [4]float64{1.3, 1.15, 0.8, 0.3}[b.tier()]
 }
+
+// tier is the difficulty as an index of the per-level tables.
+func (b *Brain) tier() int { return max(0, min(3, b.c.AILevel)) }
 
 // quick scales the reaction time by difficulty, on top of the configured range.
 func (b *Brain) quick() float64 {
-	switch {
-	case b.c.AILevel >= 3:
-		return 0.6
-	case b.c.AILevel == 2:
-		return 0.85
-	}
-	return 1
+	return [4]float64{1.35, 1.15, 1, 0.6}[b.tier()]
 }
 
 // CurrentTargetKind returns the kind of the current target.

@@ -74,7 +74,7 @@ func TestPrefs(t *testing.T) {
 	if f, ok := b["friends"].([]any); !ok || len(f) != 0 { // without it, the last friend could not be removed
 		t.Error(b["friends"])
 	}
-	if r := b["bot"].(map[string]any)["burst"].([]any); r[1].(float64) != 11 {
+	if r := b["bot"].(map[string]any)["burst"].([]any); r[1].(float64) != 10 {
 		t.Error(r)
 	}
 }
@@ -94,6 +94,10 @@ func TestAnyoneHere(t *testing.T) {
 func TestNightmareLevel(t *testing.T) {
 	if len(levels) != 4 || levels[3].AI != 3 {
 		t.Fatalf("level table: %+v", levels)
+	}
+	// Nightmare is as players want it: a change to any of these is a mistake.
+	if levels[3] != (level{.03, .16, 9.2, 11, .25, .22, .90, 36, 3.9, 1.8, 7, 14, 34, .29, 4.8, 1.0, 3}) {
+		t.Errorf("nightmare changed: %+v", levels[3])
 	}
 	var p prefs
 	p.Bot.setLevel(levels[3])

@@ -103,11 +103,11 @@ const settingsRev = 2
 func defaults() Settings {
 	return Settings{Rev: settingsRev, Mode: "host", Bots: maxBots, FriendBots: false, People: 1, Port: 5080, TU: httpapi.DefaultTU, OverlayKey: overlay.DefaultKey, OverlayPad: overlay.DefaultChord, PlayerName: "Player", BotNames: []string{"Bot 1", "Bot 2", "Bot 3", "Bot 4", "Bot 5"},
 		BotChars: []string{"Random", "Random", "Random", "Random", "Random"},
-		Bot: map[string]any{"shoot": true, "fire_rate": 8.5, "burst": []any{5.0, 11.0}, "burst_pause": []any{0.38, 1.0},
-			"miss_chance": 0.05, "spread": 0.22, "shoot_range": 30.0, "reaction": []any{0.28, 0.68}, "speed": 3.9,
-			"near": 7.0, "far": 14.0, "roll_chance": 0.82, "dodge_cooldown": 1.5, "aim_cone_deg": 12.0, "creature": true,
+		Bot: map[string]any{"shoot": true, "fire_rate": 8.2, "burst": []any{5.0, 10.0}, "burst_pause": []any{0.42, 1.1},
+			"miss_chance": 0.07, "spread": 0.24, "shoot_range": 29.0, "reaction": []any{0.33, 0.73}, "speed": 3.9,
+			"near": 7.0, "far": 14.0, "roll_chance": 0.65, "dodge_cooldown": 1.5, "aim_cone_deg": 12.0, "creature": true,
 			"move_shoot": true, "aim_speed": 1.8, "infinite_ammo": false,
-			"aim_track": 28.0, "lead": 0.25, "memory": 4.0, "skill_chance": 0.95, "reload_threshold": 12.0, "ai_level": 2.0}}
+			"aim_track": 25.0, "lead": 0.23, "memory": 3.4, "skill_chance": 0.75, "reload_threshold": 12.0, "ai_level": 2.0}}
 }
 
 // Panel serves the UI and runs the server.
@@ -161,7 +161,7 @@ func (p *Panel) load() Settings {
 	if b, err := os.ReadFile(p.r().PanelSettings()); err == nil {
 		saved := Settings{TU: s.TU, People: 1, OverlayKey: s.OverlayKey, OverlayPad: s.OverlayPad} // settings saved before the setting existed get the default
 		if json.Unmarshal(b, &saved) == nil {
-			migrateBotSettings(saved.Bot)
+			migrateBotSettings(saved.Bot, saved.OwnLevel)
 			bot := s.Bot
 			for k, v := range saved.Bot {
 				bot[k] = v
@@ -390,7 +390,7 @@ func writeAtomic(path string, b []byte, perm os.FileMode) error {
 // migrateBotSettings fills the bot tuning fields added after older releases and upgrades saved presets to the
 // current values. Custom settings keep their numbers (only gaining a sensible AI level). The preset tables mirror
 // internal/launcher/host.go; easy/medium/hard from the first release and from RC4 are recognized separately.
-func migrateBotSettings(bot map[string]any) {
+func migrateBotSettings(bot map[string]any, own bool) {
 	if bot == nil {
 		return
 	}
@@ -420,11 +420,17 @@ func migrateBotSettings(bot map[string]any) {
 		{.3, .5, 6, 7, .8, .5, .5, 28, 3.9, 1.8, 7, 14, 14, .16, 2, .5, 1},
 		{.05, .25, 8, 10, .4, .3, .7, 28, 3.9, 1.8, 7, 14, 24, .22, 3, .85, 2},
 	}
-	// Current presets, matching internal/launcher/host.go after panel.clean.
-	fresh := []preset{
+	// RC7 easy, medium and hard, which players found too hard.
+	oldRC7 := []preset{
 		{.55, .85, 4.5, 5, 1.3, .85, .30, 28, 3.9, 1.8, 7, 14, 8, .08, 1.2, .25, 0},
 		{.25, .42, 6.5, 9, .65, .50, .55, 28, 3.9, 1.8, 7, 14, 18, .18, 2.5, .65, 1},
 		{.05, .22, 8.5, 11, .38, .28, .82, 30, 3.9, 1.8, 7, 14, 28, .25, 4.0, .95, 2},
+	}
+	// Current presets, matching internal/launcher/host.go after panel.clean.
+	fresh := []preset{
+		{.58, .90, 4.5, 5, 1.5, 1.0, .18, 24, 3.9, 1.8, 7, 14, 8, .07, 1.0, .15, 0},
+		{.28, .46, 6.2, 8, .80, .65, .40, 27, 3.9, 1.8, 7, 14, 16, .16, 2.2, .45, 1},
+		{.07, .24, 8.2, 10, .42, .33, .65, 29, 3.9, 1.8, 7, 14, 25, .23, 3.4, .75, 2},
 		{.03, .16, 9.2, 11, .25, .22, .90, 36, 3.9, 1.8, 7, 14, 34, .29, 4.8, 1.0, 3},
 	}
 	matches := func(p preset, checkAim bool) bool {
@@ -502,6 +508,18 @@ func migrateBotSettings(bot map[string]any) {
 	if matches(oldPreviewNightmare, true) {
 		setPreset(fresh[3])
 		return
+	}
+	// RC7 saved preset -> the easier one of the same level, unless the player keeps those numbers as their own.
+	for i, p := range oldRC7 {
+		level, has := num(bot["ai_level"])
+		if (!has || level == float64(i)) && matches(p, true) {
+			if !own {
+				setPreset(fresh[i])
+			} else {
+				bot["ai_level"] = float64(i)
+			}
+			return
+		}
 	}
 	if _, ok := bot["ai_level"]; ok {
 		return
