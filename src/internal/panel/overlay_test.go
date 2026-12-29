@@ -69,6 +69,69 @@ func TestLevel(t *testing.T) {
 	}
 }
 
+// The player's own difficulty is still there after trying the others, from the panel over the game or from the launcher.
+func TestOwnLevelIsKept(t *testing.T) {
+	p := &Panel{Root: t.TempDir()}
+	os.MkdirAll(p.path("config/templates"), 0o755)
+	os.WriteFile(p.r().Template("host"), []byte(`{"usercmd_synth":{"mode":"roam"},"stage":0}`), 0o644)
+	if p.overlayState().HasOwn {
+		t.Error("there is no difficulty of the player's own yet")
+	}
+	if p.overlayDo("level 4", overlay.Match{}); p.load().level() != 2 {
+		t.Error("went to one that does not exist")
+	}
+	own := map[string]any{"mode": "host", "own_level": true, "bot": map[string]any{"miss_chance": .33, "memory": 7.0, "burst_pause": []any{3.0, 0.0}, "ai_level": 1.0}}
+	p.Do("save", own)
+	is := func(when string) {
+		t.Helper()
+		s := p.load()
+		pause, _ := s.Bot["burst_pause"].([]any)
+		if s.level() != overlay.OwnLevel || s.Bot["miss_chance"] != .33 || s.Bot["memory"] != 7.0 || len(pause) != 2 || pause[0] != 3.0 {
+			t.Errorf("%s: level %d, %v", when, s.level(), s.Bot)
+		}
+		if b, _ := os.ReadFile(p.r().BotScript()); !strings.Contains(string(b), `"own_level":true`) {
+			t.Errorf("%s: the bots take the numbers for ours: %s", when, b)
+		}
+	}
+	is("chosen")
+	for _, l := range []string{"0", "3", "1"} {
+		p.overlayDo("level "+l, overlay.Match{})
+	}
+	if s := p.load(); s.level() != 1 || !p.overlayState().HasOwn {
+		t.Errorf("level %d", s.level())
+	}
+	if b, _ := os.ReadFile(p.r().BotScript()); !strings.Contains(string(b), `"own_level":false`) {
+		t.Errorf("the bots take ours for the player's: %s", b)
+	}
+	p.overlayDo("level 4", overlay.Match{})
+	is("back from the panel over the game")
+	bot := map[string]any{}
+	presets[0].set(bot)
+	p.Do("save", map[string]any{"mode": "host", "own_level": false, "bot": bot}) // the launcher
+	p.Do("save", map[string]any{"mode": "host", "player_name": "Ana"})
+	p.overlayDo("level 4", overlay.Match{})
+	is("left in the launcher")
+}
+
+// Somebody reading the file at that moment does not keep a new difficulty from reaching the bots.
+func TestLevelReachesABusyFile(t *testing.T) {
+	p := &Panel{Root: t.TempDir()}
+	os.MkdirAll(p.path("config/templates"), 0o755)
+	os.WriteFile(p.r().Template("host"), []byte(`{"usercmd_synth":{"mode":"roam"},"stage":0}`), 0o644)
+	p.overlayDo("level 0", overlay.Match{})
+	f, err := os.Open(p.r().BotScript())
+	if err != nil {
+		t.Fatal(err)
+	}
+	go func() { time.Sleep(60 * time.Millisecond); f.Close() }()
+	if m := p.overlayDo("level 3", overlay.Match{}); !strings.Contains(m, "valendo") {
+		t.Error(m)
+	}
+	if b, _ := os.ReadFile(p.r().BotScript()); !strings.Contains(string(b), `"ai_level":3`) {
+		t.Errorf("the bots were not told: %s", b)
+	}
+}
+
 func TestLaunching(t *testing.T) {
 	p, now := &Panel{}, time.Now()
 	if p.launching(false, now) != "" {

@@ -69,24 +69,18 @@ func TestPace(t *testing.T) {
 	}
 }
 
-// Far from everybody, a person is somebody's business; next to a fight, the bots in it stay in it.
-func TestSomebodyGoesToTheLonely(t *testing.T) {
-	man := Body{Slot: 0, Name: "p", Host: Host{X: 27}}
-	west := []Body{man, {Slot: 2, Name: "b", Host: Host{X: -36}, Bot: true}, {Slot: 3, Name: "c", Host: Host{X: -40}, Bot: true}, {Slot: 4, Name: "d", Host: Host{X: -42}, Bot: true}}
-	goes := func(level int, me float64, bodies []Body) bool {
-		c := Defaults()
-		c.AILevel = level
-		b := New(c, nil)
-		defer b.Close()
-		x, _ := b.Choose(1, nav.Vec{me, 0, 0}, bodies)
-		return x.Slot == 0
-	}
-	for level := 0; level < 4; level++ {
-		if !goes(level, -12, west) {
-			t.Errorf("level %d: the nearest bot, with nobody near, left the person alone", level)
+// The limits that Easy and Medium put on the numbers are not for a difficulty of the player's own.
+func TestOwnNumbersCount(t *testing.T) {
+	for level := 0; level < 2; level++ {
+		c := levelConfig(level)
+		c.BurstPause, c.Own = [2]float64{4, 5}, true
+		shots := map[bool]int{}
+		for _, own := range []bool{false, true} {
+			c.Own = own
+			shots[own] = shootAt(c, func(float64) (float64, float64) { return 0, 10 }, 60).shots
 		}
-		if goes(level, -34, west) {
-			t.Errorf("level %d: a bot walked out of a fight", level)
+		if float64(shots[true]) > 0.8*float64(shots[false]) {
+			t.Errorf("level %d: %d rounds with pauses of 4 s of the player's own, %d with ours", level, shots[true], shots[false])
 		}
 	}
 }

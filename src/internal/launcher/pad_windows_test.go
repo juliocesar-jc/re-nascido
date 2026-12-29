@@ -104,6 +104,30 @@ func TestOwnLevel(t *testing.T) {
 	rows(4, 17)
 }
 
+// The player's own difficulty left in the panel over the game comes back in the launcher, and a name that was being
+// written when the difficulty changed there does not undo the change.
+func TestOwnLevelFromThePanel(t *testing.T) {
+	u := &ui{lang: "pt", known: true}
+	var st status
+	st.Prepared = true
+	st.Settings.Bot.setLevel(levels[0])
+	var own botPrefs
+	own.setLevel(levels[1])
+	own.Miss, own.BurstPause = .33, [2]float64{3, 7.5}
+	st.Settings.OwnBot = &own
+	u.set.Bot.setLevel(levels[2])
+	u.set.OwnLevel = true
+	u.edit = "bn0"
+	u.take(st)
+	if u.set.OwnLevel || u.set.Bot.level() != levels[0] {
+		t.Errorf("a name being written keeps the old difficulty: %+v", u.set.Bot)
+	}
+	u.levelRows()[0].set(4)
+	if !u.set.OwnLevel || u.set.Bot.Miss != .33 || u.set.Bot.BurstPause[0] != 3 || u.set.Bot.AILevel != 1 {
+		t.Errorf("not the player's own: %+v", u.set.Bot)
+	}
+}
+
 func TestSeen(t *testing.T) {
 	u, now := &ui{lang: "pt"}, time.Date(2026, 12, 27, 0, 30, 0, 0, time.Local)
 	for ago, want := range map[time.Duration]string{time.Minute: "Última vez hoje", time.Hour: "Última vez ontem", 25 * time.Hour: "Última vez há 2 dias"} {

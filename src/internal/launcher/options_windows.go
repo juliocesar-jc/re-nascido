@@ -114,6 +114,9 @@ func (u *ui) levelRows() []row {
 				b.setLevel(levels[i])
 			} else if u.ownLevel != nil {
 				b.setLevel(*u.ownLevel)
+				u.ownLevel = nil
+			} else if u.set.OwnBot != nil { // left in the panel over the game, or before the launcher was opened
+				b.setLevel(u.set.OwnBot.level())
 			}
 			u.changed()
 		}}}

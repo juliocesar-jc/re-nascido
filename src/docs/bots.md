@@ -176,7 +176,10 @@ and, for creatures, **chase**.
   bot may send itself the host's own pickup message (`bot_capsules` in `usercmd_synth`, on by default).
 - **Special weapons** (`weapons.go`): launchers are items 0x5300xxxx, the low half being the weapon type. The host hands one to
   whoever walks onto it, for one round, in the shortcuts "up" or "down" (`Gear.Slots`, read from the host's game). The bot asks
-  for it with CHANGE_WEAPON and, from then on, its type and place in `weaponSync`; the game puts it in hand in some 0.3 s.
+  for it with CHANGE_WEAPON and, from then on, its type and place in `weaponSync`; the game puts it in hand in some 0.3 s. It is put away when somebody gets too
+  near for it, and nothing else that needs the hands (a reload, an ability) starts until the bot has its own gun back.
+- **A person alone** (`brain/visit.go`): with nobody within 24 m of a person for half a second, the nearest one or two bots with no
+  fight in view go all the way to them; if every bot has a fight, the nearest one goes after 6 s, unless it is under fire.
 - **Waking up** (`wakeUp` in `hostbot.go`): a creature body that has not moved since the transformation has its walk
   started over every second; one that stops for 2 s out of reach (6 s in reach) drops its attack and walks straight on.
 - **Skill cooldowns are the game's own** (`cooldown` in `skills.go`, read from the game's parameter files: 5 to

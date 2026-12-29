@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"os"
@@ -76,7 +77,8 @@ type Settings struct {
 	BotNames   []string       `json:"bot_names"`
 	BotChars   []string       `json:"bot_chars"`
 	Bot        map[string]any `json:"bot"`
-	OwnLevel   bool           `json:"own_level,omitempty"` // the difficulty was chosen as "custom" (only for the launcher)
+	OwnLevel   bool           `json:"own_level,omitempty"` // the difficulty was chosen as "custom"
+	OwnBot     map[string]any `json:"own_bot,omitempty"`   // the custom one, kept while another is in use
 	Friends    []Friend       `json:"friends,omitempty"`   // of versions before the roster, which takes them over
 	Network    string         `json:"network,omitempty"`   // where the server opens (door.Network.ID); "" = the VPN that is on
 	Prepared   bool           `json:"prepared"`            // the first page was answered
@@ -204,6 +206,10 @@ func clampf(v, lo, hi float64) float64 { return max(lo, min(hi, v)) }
 
 func (p *Panel) clean(in map[string]any) Settings {
 	s := p.load()
+	var own map[string]any // the player's own difficulty, if that is the one in use
+	if s.level() == overlay.OwnLevel {
+		own = maps.Clone(s.Bot)
+	}
 	if m, _ := in["mode"].(string); m == "joiner" {
 		s.Mode = "joiner"
 	} else {
@@ -342,6 +348,9 @@ func (p *Panel) clean(in map[string]any) Settings {
 		if v, ok := nb[k].(bool); ok {
 			s.Bot[k] = v
 		}
+	}
+	if own != nil && s.level() != overlay.OwnLevel {
+		s.OwnBot = own
 	}
 	return s
 }
@@ -514,6 +523,7 @@ func (p *Panel) apply(s Settings) error {
 		for k, v := range s.Bot {
 			syn[k] = v
 		}
+		syn["own_level"] = s.level() == overlay.OwnLevel
 	}
 	chars := map[string]any{}
 	for i, c := range s.BotChars {
@@ -530,7 +540,13 @@ func (p *Panel) apply(s Settings) error {
 	if err := os.WriteFile(tmp, out, 0o644); err != nil {
 		return err
 	}
-	return os.Rename(tmp, p.r().BotScript())
+	// The server may be reading the old one at this very moment, and Windows does not replace a file that is open.
+	for try := 0; ; try++ {
+		if err = os.Rename(tmp, p.r().BotScript()); err == nil || try == 20 {
+			return err
+		}
+		time.Sleep(15 * time.Millisecond)
+	}
 }
 
 // writePlayers gives the server the names it shows in the game.

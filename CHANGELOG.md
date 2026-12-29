@@ -6,7 +6,7 @@ The first final version of RE:NASCIDO.
 
 ### Added
 - **Bots use the special weapons:** they go and get the launchers that turn up on the map about a minute into the match, take them out against somebody at the right distance, fire their one round and go back to their own gun. On every difficulty; the higher it is, the sooner they do it.
-- **Difficulty from the F8 panel:** it changes without restarting anything, even in the middle of the match. A change made in the launcher now counts at once too.
+- **Difficulty from the F8 panel:** it changes without restarting anything, even in the middle of the match. A change made in the launcher now counts at once too, and the Custom difficulty is kept while you try the others.
 - **Match duration with friends too:** whoever opens the server chooses from 1 to 30 minutes, and it can be changed while the server is open. It applies from the next match on. In a Passcode Match, it applies when you are the one who creates the room.
 - **Premium Pass and packs each with their own option**, right below "Max out the account". Each one turns on and off by itself. Both come turned on, as before.
 
@@ -25,8 +25,7 @@ The first final version of RE:NASCIDO.
 - **Bots standing on a virus capsule:** a bot that already had two kept trying to get a third one, because it did not count those it had been given.
 - **Bots that aimed without firing on Medium:** the pause between two bursts could last over two seconds with the gun on you. Now it lasts about one at the most.
 - **Bots that lived rolling on Easy:** they dodge far less.
-- **Few creatures on Medium:** bots get virus capsules more often, so there are more level 1 creatures and some level 2 ones.
-- **Nobody around after being born far away**, above all in the police station: the game chooses where everybody is born, and now the nearest free bots go after a person who is alone on their side of the map.
+- **Nobody around after being born far away**, above all in the police station: the game chooses where everybody is born, and now one or two bots, the nearest ones that are not in a fight, go all the way to a person who is alone on their side of the map.
 - **Bots holding somebody else's gun:** almost all of them told the game that they had Claire's. Now each one tells it the gun it really carries.
 - **Match clock with the wrong duration:** with another duration chosen, the game showed 5 minutes and ended early, or stopped the clock at the start. Now it counts from the chosen time, on everyone's screen.
 - **Match stuck with the clock stopped:** if a bot lost messages from the game at the start of the round, it never reported that it was ready, and time did not move for anyone. Now the bot asks again for what it lost, the others cover for its absence, and the server holds more messages when they all arrive at once.

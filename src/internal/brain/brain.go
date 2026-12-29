@@ -21,7 +21,8 @@ const (
 	trailKeep   = 600 // nodes kept after trimming
 	roamRetry   = 0.5 // s between roam spot searches when none worked
 	kiteBack    = 10  // m: inside this a survivor walks backwards from a creature, firing
-	mediumPause = 1.1 // s: the longest a Medium bot waits between two bursts
+	easyPause   = 2.2 // s: the longest an Easy bot waits between two bursts,
+	mediumPause = 1.1 // and a Medium one
 
 	banPruneEvery = 10 // s between prunes of expired trail bans
 )
@@ -45,6 +46,8 @@ type Config struct {
 	SkillChance float64
 	// AILevel: 0 easy, 1 medium, 2 hard, 3 nightmare. It selects the advanced tactics and skill cadence.
 	AILevel int
+	// Own: the numbers are the player's own, so none of the limits that Easy and Medium put on them apply.
+	Own bool
 }
 
 // Defaults match the panel and template smart defaults.
@@ -116,6 +119,7 @@ func FromMap(m map[string]any) Config {
 	if v, ok := m["move_shoot"].(bool); ok {
 		c.MoveShoot = v
 	}
+	c.Own, _ = m["own_level"].(bool)
 	return c
 }
 
@@ -149,6 +153,8 @@ func Reset() {
 	clear(team)
 	clear(goals)
 	clear(aims)
+	clear(calls)
+	clear(lonely)
 	teamMu.Unlock()
 }
 
@@ -235,6 +241,7 @@ type Brain struct {
 	adj    []map[int]bool
 	banned map[int]float64
 	// who to go after: see target.go
+	visit      visitState // see visit.go
 	target     int
 	targetKind Kind
 	targetName string
@@ -263,7 +270,7 @@ func New(c Config, navs *nav.Nav) *Brain {
 	teamMu.Lock()
 	n := len(team)
 	b := &Brain{c: c, Navs: navs, Shooting: c.Shoot, State: "search", lastDodge: -99, losT: -1,
-		side: math.Mod(float64(n)*2.1, 2*math.Pi), mapT: -9, banned: map[int]float64{}, target: noTarget, hitSlot: noTarget, seen: map[int]sighting{},
+		side: math.Mod(float64(n)*2.1, 2*math.Pi), mapT: -9, banned: map[int]float64{}, target: noTarget, hitSlot: noTarget, visit: visitState{slot: noTarget}, seen: map[int]sighting{},
 		social: socialState{p: NeutralPersonality(), lastAttacker: noTarget}, rollTokens: 3}
 	team[b] = teamEntry{t: -1e9}
 	teamMu.Unlock()
@@ -272,6 +279,9 @@ func New(c Config, navs *nav.Nav) *Brain {
 
 // SetConfig changes how the bot behaves, its difficulty included, from the next tick on.
 func (b *Brain) SetConfig(c Config) { b.c = c }
+
+// Level is the difficulty the bot plays at.
+func (b *Brain) Level() int { return b.c.AILevel }
 
 // Struck notes that the bot has just thrown a blow at its target (shots note themselves).
 func (b *Brain) Struck(now float64) { b.struckAt = now }
@@ -285,6 +295,7 @@ func (b *Brain) Close() {
 	delete(team, b)
 	delete(goals, b)
 	delete(aims, b)
+	delete(calls, b)
 	teamMu.Unlock()
 }
 
@@ -298,6 +309,7 @@ func (b *Brain) Reset() {
 	b.Settling, b.Push, b.Errand = false, false, nil
 	b.hitSlot, b.hitAt, b.hitTurn, b.slope = noTarget, 0, 0, 0
 	b.pinned, b.slipLeft, b.slips = 0, 0, 0
+	b.visit = visitState{slot: noTarget}
 
 	b.aimPt, b.rollT0, b.strafeTill, b.strafeOK, b.nextStrafe = nil, nil, 0, false, 0
 	b.burstLeft, b.wasFiring, b.gunUp, b.blocked = 0, false, false, 0
@@ -309,6 +321,7 @@ func (b *Brain) Reset() {
 	b.social.lastAttacker, b.social.lastAttackerAt = noTarget, 0
 	teamMu.Lock()
 	delete(aims, b)
+	delete(calls, b)
 	teamMu.Unlock()
 }
 
@@ -1123,7 +1136,10 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 	// A far-off bot pointing a gun at us is not a reason to roll every cooldown; react to real nearby pressure.
 	// Cautious/patient moods dodge a bit more deliberately, impulsive/cunning ones are quicker to roll.
 	dodgeCD := b.c.DodgeCooldown * (1 + 0.25*(0.5-persona.Cunning) + 0.15*(persona.Patience-0.5))
-	dodgeCD *= [4]float64{2.4, 1, 1, 1}[b.tier()] // a beginner does not answer every aim with a dodge
+	calm := b.tier() == 0 && !b.c.Own // a beginner does not answer every aim with a dodge
+	if calm {
+		dodgeCD *= 2.4
+	}
 	if dodgeCD < 0.35 {
 		dodgeCD = 0.35
 	}
@@ -1132,7 +1148,11 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 		if s, ok := b.sideDir(base); ok {
 			b.lastDodge = now
 			b.burstLeft, b.wasFiring = 0, false
-			roll := rand.Float64() < math.Min(1, b.c.RollChance*(0.8+0.4*persona.Cunning))*[4]float64{0.5, 1, 1, 1}[b.tier()]
+			chance := math.Min(1, b.c.RollChance*(0.8+0.4*persona.Cunning))
+			if calm {
+				chance *= 0.5
+			}
+			roll := rand.Float64() < chance
 			if roll && b.rollTokens >= 1 {
 				if b.Map != nil {
 					if c, ok := b.pickCover(hx, hz, hy); ok {
@@ -1159,7 +1179,11 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 	if !b.Melee && b.targetKind == Creature && dist < 3.0 && !b.Rooted && !b.Reloading && !b.DodgeLock && b.rollT0 == nil &&
 		b.rollTokens >= 1 && now-b.lastDodge > dodgeCD*0.7 {
 		b.lastDodge = now
-		if rand.Float64() < [4]float64{0.1, 0.4, 0.6, 0.94}[b.tier()] {
+		chance := [4]float64{0.2, 0.4, 0.6, 0.94}[b.tier()]
+		if calm {
+			chance = 0.1
+		}
+		if rand.Float64() < chance {
 			away := wrap(look + math.Pi)
 			for _, off := range []float64{0, -.7, .7, -1.3, 1.3} {
 				if d := wrap(away + off); b.safeDir(d) {
@@ -1579,7 +1603,7 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 				if b.burstLeft <= 0 {
 					pause := uniform(b.c.BurstPause[0], b.c.BurstPause[1])
 					pause *= 1 + 0.35*(persona.Patience-0.5) + 0.15*(0.5-persona.Impulse)
-					if dist > b.c.Far && b.c.AILevel < 1 {
+					if dist > b.c.Far && (b.c.AILevel < 1 || b.c.AILevel == 1 && b.c.Own) {
 						pause *= 1.3 // calm down and let the next burst count at range
 					}
 					if b.c.AILevel >= 3 {
@@ -1595,7 +1619,9 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 						pause = 0.08
 					}
 					// Standing with the gun on somebody and not firing looks broken, not easy.
-					pause = math.Min(pause, [4]float64{2.2, mediumPause, 9, 9}[b.tier()])
+					if b.tier() < 2 && !b.c.Own {
+						pause = math.Min(pause, [2]float64{easyPause, mediumPause}[b.tier()])
+					}
 					if b.restless && pause < restlessMove {
 						pause = restlessMove // it has somewhere to go: a real stretch of running, not a twitch
 					}

@@ -92,28 +92,29 @@ type botPrefs struct {
 
 // prefs is the part of panel.Settings the player changes here.
 type prefs struct {
-	Mode         string   `json:"mode"`
-	Bots         int      `json:"bots"`
-	FriendBots   bool     `json:"friend_bots"`
-	Stage        int      `json:"stage"`
-	MatchMin     int      `json:"match_min"`
-	TU           string   `json:"tu"`
-	PlayerName   string   `json:"player_name"`
-	BotNames     []string `json:"bot_names"`
-	BotChars     []string `json:"bot_chars"`
-	Bot          botPrefs `json:"bot"`
-	OwnLevel     bool     `json:"own_level"` // the difficulty is the player's own, even while it is equal to one of ours
-	Friends      []friend `json:"friends"`
-	OverlayKey   string   `json:"overlay_key"`
-	OverlayQuiet bool     `json:"overlay_quiet"`
-	OverlayPad   string   `json:"overlay_pad"`
-	WonQuiet     bool     `json:"won_quiet"`
-	SkipIntro    bool     `json:"skip_intro"`
-	NoPass       bool     `json:"no_pass"`
-	NoPacks      bool     `json:"no_packs"`
-	Lang         string   `json:"lang"`
-	Port         int      `json:"port"`
-	Network      string   `json:"network"` // "" = the VPN that is on
+	Mode         string    `json:"mode"`
+	Bots         int       `json:"bots"`
+	FriendBots   bool      `json:"friend_bots"`
+	Stage        int       `json:"stage"`
+	MatchMin     int       `json:"match_min"`
+	TU           string    `json:"tu"`
+	PlayerName   string    `json:"player_name"`
+	BotNames     []string  `json:"bot_names"`
+	BotChars     []string  `json:"bot_chars"`
+	Bot          botPrefs  `json:"bot"`
+	OwnLevel     bool      `json:"own_level"`         // the difficulty is the player's own, even while it is equal to one of ours
+	OwnBot       *botPrefs `json:"own_bot,omitempty"` // the player's own, kept while another is in use (only read here)
+	Friends      []friend  `json:"friends"`
+	OverlayKey   string    `json:"overlay_key"`
+	OverlayQuiet bool      `json:"overlay_quiet"`
+	OverlayPad   string    `json:"overlay_pad"`
+	WonQuiet     bool      `json:"won_quiet"`
+	SkipIntro    bool      `json:"skip_intro"`
+	NoPass       bool      `json:"no_pass"`
+	NoPacks      bool      `json:"no_packs"`
+	Lang         string    `json:"lang"`
+	Port         int       `json:"port"`
+	Network      string    `json:"network"` // "" = the VPN that is on
 }
 
 // noName is what the player is called until they choose.
