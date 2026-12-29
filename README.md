@@ -348,7 +348,7 @@ Não libere nem crie exceção. Avise quem te mandou ou abra uma issue.
 <br>
 
 - Fica em `%LOCALAPPDATA%\Programs\RE-Nascido`, com os ajustes ao lado, e cria dois atalhos e a entrada em **Aplicativos instalados**.
-- Coloca dois arquivos novos na pasta do jogo, com imagens, textos e a liberação do Passe Premium e dos pacotes, feita no seu PC a partir do seu jogo. Nenhum arquivo original muda.
+- Coloca dois arquivos novos na pasta do jogo, com imagens, textos e a liberação do Passe Premium e dos pacotes. Tudo é montado no seu PC, a partir do seu jogo: o programa só traz a logo e as frases do RE:NASCIDO. Nenhum arquivo original muda.
 - **Origem Steam:** se uma versão antiga deixou um endereço nas opções de inicialização do jogo, ele sai. A Steam só fecha com a sua permissão, e uma cópia do arquivo dela é guardada ao lado, em `localconfig.vdf.antes-do-RE-NASCIDO`.
 - **Só para quem hospeda:** a regra do Firewall do Windows. É o único momento que pede administrador, além de tirar essa regra.
 - **Origem Externo, com a emulação Goldberg:** coloca a lista de conquistas em `steam_settings`, se não houver uma, e desliga só o aviso de conquista da emulação, para não aparecerem dois. O arquivo de antes fica ao lado, e tudo volta quando você remove o programa.
@@ -368,7 +368,7 @@ Quem já usava "Hospedar" e "Instalar Mod" só precisa abrir o arquivo novo: ele
 | **Controle** | XInput |
 | **Painel no jogo** | Janela Win32 comum, por cima do jogo |
 | **Fundos do launcher** | Lidos do `re_chunk_000.pak` do jogo instalado, com [klauspost/compress](https://github.com/klauspost/compress) (zstd) |
-| **Visual dentro do jogo** | [Node.js](https://nodejs.org) e ffmpeg |
+| **Visual dentro do jogo** | Montado em Go no PC de cada pessoa, a partir do jogo instalado (texturas BC1 e BC7 e textos do jogo) |
 | **Montagem e testes** | PowerShell e GitHub Actions |
 | **Fontes** | Cutive, Saira, Hind e Special Elite, todas livres |
 
@@ -432,14 +432,14 @@ Ele testa, compila e deixa o `RE-NASCIDO.exe` em `prontos`. Não baixa nada e n�
 
 Para montar uma versão com número, acrescente `-Tag v1.0.0-rc7`: o número também é gravado nas informações do arquivo, e para isso é preciso ter o Node instalado.
 
-Para refazer a logo e os textos dentro do jogo também são necessários Node 22.15 ou mais novo, ffmpeg e o jogo instalado pela Steam.
+Para refazer as peças da logo que vão dentro do programa (`codigo/internal/setup/marca.bin.gz`) também são necessários Node e ffmpeg. O jogo não é preciso para isso.
 
 ### O que tem aqui
 
 | Pasta | O que é |
 |---|---|
 | `codigo` | O servidor, os bots e o launcher (Go) |
-| `mod-visual/fonte` | O que gera a logo e os textos dentro do jogo (Node) |
+| `mod-visual/fonte` | O que gera as peças da logo usadas no visual dentro do jogo (Node) |
 | `docs/midia` | As imagens e animações desta página |
 | `logo`, `banner` | A marca do projeto |
 | `ferramentas` | Script do ícone e do compilador |

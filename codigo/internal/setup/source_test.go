@@ -64,6 +64,7 @@ func TestSource(t *testing.T) {
 		t.Error("the program is not there")
 	}
 	os.WriteFile(exe, []byte("x"), 0o644)
+	fakeGame(t, dir)
 	if err := AddVisual(dir); err != nil {
 		t.Fatal(err)
 	}
@@ -86,6 +87,7 @@ func TestVisualWithoutMarker(t *testing.T) {
 		t.Error("another mod is not ours")
 	}
 	os.Remove(pak)
+	fakeGame(t, dir)
 	if err := AddVisual(dir); err != nil {
 		t.Fatal(err)
 	}

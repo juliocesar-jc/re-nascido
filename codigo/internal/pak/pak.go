@@ -158,10 +158,13 @@ func (p *Pak) Read(e Entry, limit int) ([]byte, error) {
 	return out[:n], nil
 }
 
-// Find looks a file up by its name inside the archive.
-func (p *Pak) Find(name string) (Entry, bool) {
-	return p.ByID(uint64(hash(strings.ToUpper(name)))<<32 | uint64(hash(strings.ToLower(name))))
+// ID is what the archive knows a file by: the hashes of its name.
+func ID(name string) uint64 {
+	return uint64(hash(strings.ToUpper(name)))<<32 | uint64(hash(strings.ToLower(name)))
 }
+
+// Find looks a file up by its name inside the archive.
+func (p *Pak) Find(name string) (Entry, bool) { return p.ByID(ID(name)) }
 
 // ByID looks a file up by the hashes of its name, for files whose name is not known.
 func (p *Pak) ByID(id uint64) (Entry, bool) {

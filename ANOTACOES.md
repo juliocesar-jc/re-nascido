@@ -5,7 +5,7 @@ Diário do projeto, em ordem. Alguns arquivos e caminhos citados nas partes anti
 ## O que foi descoberto (21/12/2026)
 - O aviso "Service for this title has ended" vem de um arquivo que a Capcom ainda publica:
   `https://hjm.rebe.capcom.com/systems/RVS-B-WW/40000/system.json`, com `"working_state": "end"`.
-  Cópia em `referencia/`.
+  A cópia que ficava em `referencia/` saiu do repositório em 29/12/2026.
 - O próprio jogo aceita outro endereço por opção de inicialização: `/Rebe/HjmUriStr:http://<ip>:5080`.
   Nenhum arquivo do jogo foi alterado, e ele continua abrindo pela Steam.
 - Versão instalada: build 11027038.
@@ -293,3 +293,12 @@ O `servidor.js` (nosso primeiro servidor, só login, não é mais usado pelo ata
 - Itens (mesma investigação): quem hospeda dá o item a qualquer corpo que encoste no ponto, inclusive bots; em três partidas os bots pegaram 5, 6 e 9 itens andando por cima, mas nenhuma cápsula viral. A contagem de cápsulas fica só em quem hospeda (`PlayerCondition.HoldVirusCount`, máximo 2). Fazer o bot desviar até a cápsula exige ler os pontos de item na memória do jogo (singleton `ItemHost`); estimado em 3 a 4 horas, não feito.
 - Vida e mortes (mesma investigação): a vida de cada jogador fica em `PropertiesSyncSystem` (ponteiro estático em imagem+0x7c79f18), cifrada (Feistel de 16 bits, 3 rodadas); sobreviventes têm cópia simples em `SurvivorStatus`+0x240. Nada disso foi lido com o jogo aberto; não usado ainda.
 - Instalação (28/12): `installSelf` abria o programa instalado quando a versão era igual, então todo arquivo de teste da RC6 aberto com dois cliques rodava o instalado antigo (os testes da pessoa das 14:50 e das 16:04 rodaram a montagem das 11:34). Agora o arquivo leva a hora da montagem (`update.Built`, gravada no registro ao instalar) e o mais novo substitui o instalado.
+
+## Visual montado no PC (29/12/2026)
+- Motivo: o `logo.pak.gz` que ia no exe levava 4 telas de carregamento, 3 de resultado e 4 arquivos de texto do jogo, modificados. Isso contrariava a regra de não distribuir arquivos do jogo. Agora o exe leva só `marca.bin.gz` (a logo do título já em BC7 e a logo com sombra em três tamanhos), e o visual é montado no PC de cada pessoa, do `re_chunk_000.pak` dela, como já era com o Passe e os pacotes.
+- `montar.js`, `textos.js` e `lib.js` viraram Go (`visualmake.go`, `visualtext.go`, `bc.go`). Os compressores dão o mesmo resultado do `bc.js`, bloco por bloco (22.648 blocos conferidos). Os quatro arquivos de texto saem iguais aos do pacote antigo, menos o das novidades (`Msg_UpdateInfo_TU3`), que o antigo trazia com sobras de montagens anteriores; o texto mostrado é o mesmo.
+- Achado: os `resultado-*.png` tinham sido abertos como se o cabeçalho da textura tivesse 56 bytes, e ele tem 72 (RPD e Baker) e 184 (Vilarejo). Por isso o fundo debaixo da logo, nas telas de resultado, saía deslocado alguns pixels. A montagem no PC lê a textura direto do jogo e não tem esse defeito.
+- A logo do título é refeita pelo `pecas.js` com o ffmpeg de hoje; 2.173 dos 32.768 blocos diferem do pacote antigo em poucos níveis de cor (outra versão do ffmpeg).
+- `visualVersion` passou a 9: quem já tinha o visual recebe o novo na primeira vez que abrir o jogo. A montagem leva cerca de meio segundo.
+- Jogo com arquivos diferentes dos conhecidos: o visual fica de fora, com aviso (`ErrNoLook`), e o Passe e os pacotes entram do mesmo jeito.
+- As versões antigas e o histórico do git ainda têm os arquivos; tirar de lá é uma decisão à parte.
