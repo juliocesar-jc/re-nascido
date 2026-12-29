@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Versão a montar, como v1.0.0-rc7'
+        description: 'Versão a montar, como v1.0.1'
         required: true
 permissions:
   contents: read

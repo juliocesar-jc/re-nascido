@@ -66,7 +66,7 @@ Projeto de fã, sem ligação com a Capcom. **O jogo não vem aqui.**
 
 ### Baixar
 
-**[RE-NASCIDO.exe](https://github.com/juliocesar-jc/re-nascido/releases/download/v1.0.0-rc7/RE-NASCIDO.exe)** (versão 1.0.0 RC7) · [Notas da versão](https://github.com/juliocesar-jc/re-nascido/releases/tag/v1.0.0-rc7) · [Changelog](CHANGELOG.md)
+**[RE-NASCIDO.exe](https://github.com/juliocesar-jc/re-nascido/releases/download/v1.0.0/RE-NASCIDO.exe)** (versão 1.0.0) · [Notas da versão](https://github.com/juliocesar-jc/re-nascido/releases/tag/v1.0.0) · [Changelog](CHANGELOG.md)
 
 É um arquivo só, para quem hospeda e para quem entra. Abra, e ele se instala na sua conta do Windows, sem pedir administrador, e cria o atalho **RE-NASCIDO**. Depois disso, o arquivo baixado pode ser apagado.
 
@@ -150,7 +150,7 @@ Pode trocar entre o controle, o teclado e o mouse a qualquer momento.
 | **Bots** | De 1 a 5 |
 | **Dificuldade** | Fácil, Médio, Difícil, **Pesadelo** ou Personalizada. Na Personalizada, dezesseis ajustes de mira, tiro, movimento e habilidades aparecem logo abaixo; os bots usam habilidades, esquivas, fúria e personalidades que mudam durante a partida |
 | **Mapa** | Aleatório, Delegacia de Raccoon City, Casa dos Baker, Vilarejo, Tutorial ou Área de treino. Escolher o mapa é experimental |
-| **Duração** | De 1 a 30 minutos. O padrão do jogo é 5, e mudar é experimental |
+| **Duração** | De 1 a 30 minutos; o padrão do jogo é 5. O relógio do jogo conta a partir do tempo escolhido. Vale contra bots e com amigos |
 | **Nomes e personagens** | Abre a aba Bots, em Opções |
 
 A quantidade de bots, o mapa e a duração valem só para o jogo com bots. Os bots entram na **Partida Padrão**, nunca em **Partida com Senha**.
@@ -454,6 +454,6 @@ Para refazer as peças da logo que vão dentro do programa (`codigo/internal/set
 
 ## Créditos
 
-- O código do RE:NASCIDO é aberto, com licença MIT: veja o arquivo [`LICENSE`](codigo/LICENSE).
+- O código do RE:NASCIDO é aberto, com licença MIT: veja o arquivo [`LICENSE`](LICENSE).
 - As fontes Cutive, Saira, Hind e Special Elite, com as licenças em [`fonts`](codigo/internal/launcher/fonts).
 - Resident Evil e Resident Evil Re:Verse são marcas da Capcom. Este é um projeto de fã, sem ligação com ela.
