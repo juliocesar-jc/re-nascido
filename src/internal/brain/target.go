@@ -292,8 +292,9 @@ func (b *Brain) Choose(now float64, me nav.Vec, bodies []Body) (Body, bool) {
 }
 
 // leftAlone tells whether x is a person whom the game put far from everybody, and this bot is one of the two (one, on
-// Easy) that are nearest, with nobody next to them. The game chooses where everybody is born. On the police station half of the bots are born at the
-// west end; with those next to them to fight, nobody ever went to see about the person born at the other end.
+// Easy) that are nearest, with nobody next to them. The game chooses where everybody is born. On the police station
+// half of the bots are born at the west end; with those next to them to fight, nobody ever went to see about the
+// person born at the other end.
 func (b *Brain) leftAlone(me nav.Vec, x Body, bodies []Body) bool {
 	mine := dist2(me[0], me[2], x.X, x.Z)
 	if x.Bot || mine < aloneRange {

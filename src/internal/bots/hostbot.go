@@ -1329,7 +1329,7 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 			}
 			st.brain.SetPersonality(st.mood)
 			st.brain.SetRage(st.rage)
-			st.brain.Shooting = shootOn && !creature && !dry
+			st.brain.Shooting = shootOn && !creature && (!dry || st.arms.use != 0)
 			st.brain.Melee, st.brain.MeleeSpeed = creature && creatureOn, bowSpeed
 			if creature && st.bowGait != gaitLoop {
 				st.brain.MeleeSpeed = bowStartSpeed // the start motion covers ground slowly
@@ -1689,6 +1689,9 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 						h.log("hostbot", "bot %d goes back to its own gun", c.BotNumber)
 					}
 				}
+				if st.arms.use == 0 && st.arms.back > 0 && me.HasGear && me.Gear.Hand != me.Gear.Slots[1] {
+					act.Shot, act.Firing = false, false // its own gun is still on the way to its hand
+				}
 				if st.arms.use != 0 {
 					if !skillOn && someone && st.fireSpecial(t, &act, me, foe, distFoe) {
 						cs.seq++
@@ -1807,7 +1810,10 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 				cmd.St86, cmd.St88, cmd.Seq8a, cmd.St8c = st86, st88, uint8(cs.seq), outSkillBits
 				rounds := cs.ammo
 				if st.arms.use != 0 {
-					rounds = 1 - min(1, st.arms.fired)
+					rounds = 1
+					if me.HasGear && me.Gear.Slots[st.arms.slot] != st.arms.use {
+						rounds = 0 // the game has taken it away
+					}
 				}
 				cmd.V90, cmd.V94 = uint32(rounds)<<24|st.inHand(me), cs.v94
 				st.win = append(st.win, cmd)

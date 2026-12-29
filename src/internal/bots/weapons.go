@@ -8,9 +8,9 @@ import (
 )
 
 // Special weapons: the launchers that turn up on the map about a minute into a match. The host hands one to whoever
-// walks onto it, good for one round, and keeps it in one of two places (Equipment's shortcuts "up" and "down"). It stays there unless the
-// player's own commands ask for it: the type and the place of the gun in hand go in every command (weaponSync), and
-// the change itself is an order (CHANGE_WEAPON).
+// walks onto it, good for one round, and keeps it in one of two places (Equipment's shortcuts "up" and "down"). It
+// stays there unless the player's own commands ask for it: the type and the place of the gun in hand go in every
+// command (weaponSync), and the change itself is an order (CHANGE_WEAPON).
 
 // Gear is what the game has a survivor carrying. A gun is a number of app.village.EquipmentDefine.WeaponType, 0 = none.
 type Gear struct {
@@ -78,14 +78,20 @@ type arms struct {
 	order  float64 // until when the order to change goes out,
 	pull   float64 // and until when the trigger is held
 	target int
+	back   int     // times it still asks for its own gun, if the game leaves it without
+	backAt float64 // when it looks again
 }
 
 const (
 	drawFor     = 0.35 // s the order to change is held
 	drawPatient = 3.0  // s for the game to put it in the bot's hand
+	blindFor    = 25.0 // s it goes on with one while the game does not say what it carries
 	useFor      = 12.0 // s a bot goes on with one without getting a shot
 	putAway     = 0.5  // s after the round before the bot's own gun comes back
 	settleGun   = 0.35 // s from having it in hand to the first round
+	mostRounds  = 3    // rounds it tries when the game does not take the weapon away after one
+	backTries   = 4    // times it asks for its own gun
+	backAgain   = 1.0  // s between two of them
 )
 
 // weaponThink is how long somebody has to be in range before the bot thinks of its special weapon, by difficulty.
@@ -95,8 +101,11 @@ var weaponThink = [4][2]float64{{4, 8}, {1.5, 4}, {0.8, 2}, {0.3, 1}}
 func (st *botState) armed(t float64, me SlotPos, foe brain.Body, inSight bool, dist float64, free bool, aiLevel int) (change bool) {
 	a := &st.arms
 	if !me.HasGear {
-		*a = arms{}
-		return false
+		if a.use != 0 && t-a.since > blindFor {
+			*a = arms{next: t + 5, order: t + drawFor}
+			return true
+		}
+		return false // a look that failed says nothing: go on as it was
 	}
 	if a.use != 0 {
 		gone := me.Gear.Slots[a.slot] != a.use // spent (they are good for one round): the game took it away
@@ -106,14 +115,30 @@ func (st *botState) armed(t float64, me SlotPos, foe brain.Body, inSight bool, d
 		switch {
 		case gone,
 			a.ready == 0 && t-a.since > drawPatient,
-			a.ready > 0 && t-max(a.next, a.ready) > useFor:
-			*a = arms{next: t + randBetween(1.5, 4), order: t + drawFor}
+			a.fired >= mostRounds && t > a.pull+putAway,
+			a.ready > 0 && t-a.ready > useFor:
+			wait := randBetween(1.5, 4)
+			if !gone {
+				wait = randBetween(15, 25) // it did not work: not right away again
+			}
+			*a = arms{next: t + wait, order: t + drawFor, back: backTries, backAt: t + backAgain}
 			return true
 		}
 		if a.ready == 0 && me.Gear.Hand == a.use {
 			a.ready = t + settleGun
 		}
 		return false
+	}
+	if a.back > 0 && t >= a.backAt {
+		// The order goes out for a moment only, and a roll can swallow it: a bot left with an empty launcher in hand
+		// would not fire again in that life.
+		if me.Gear.Hand == me.Gear.Slots[1] {
+			a.back = 0
+		} else {
+			a.back--
+			a.order, a.backAt = t+drawFor, t+backAgain
+			return true
+		}
 	}
 	if !free || t < a.next {
 		return false
@@ -166,7 +191,8 @@ func (st *botState) fireSpecial(t float64, act *brain.Action, me SlotPos, foe br
 		act.Aim[0][1] -= 0.95 // from the chest to the ground
 	}
 	act.Shot, act.Firing = false, false
-	if a.ready == 0 || t < a.ready || t < a.next || act.Aim == nil || act.Moving || me.Gear.Slots[a.slot] != a.use || dist > s.to*1.2 {
+	if a.ready == 0 || t < a.ready || t < a.next || act.Aim == nil || act.Moving || me.Gear.Slots[a.slot] != a.use ||
+		a.fired >= mostRounds || dist > s.to*1.2 || dist < s.from*0.6 { // not in its own face
 		return false
 	}
 	if math.Hypot(act.Aim[0][0]-foe.X, act.Aim[0][2]-foe.Z) > 4 { // the aim is still on its way
