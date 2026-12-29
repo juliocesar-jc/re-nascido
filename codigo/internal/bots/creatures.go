@@ -23,9 +23,7 @@ import (
 // Skills are paid for the way the game charges a person: a bioweapon has a skill energy bar of 100
 // (BOWAttribueUserData.MaxSkillEnergy) that refills at regen per second (SkillEnergyRecoverPerSecond), each skill
 // costs part of it and has a short recharge of its own (PlayerBOWControllerThink.ActionInfo Energy/ReleaseEnergy
-// and Cooldown/CooldownWhenRelease). Fat Molded, Hunter Gamma and Nemesis are the game's own numbers; the tables
-// of Jack Baker, Super Tyrant and Lycan could not be told apart (30-50 for R1, 40-50 for L1), so they take the
-// dearest value. A bot can therefore never use a skill more often than a person playing the same bioweapon.
+// and Cooldown/CooldownWhenRelease), all of them the game's own numbers. A bot can therefore never use a skill more often than a person playing the same bioweapon.
 type creatureProfile struct {
 	key   string
 	speed float64 // honest base movement speed of this bioweapon (script creature_speed overrides it)
@@ -66,7 +64,7 @@ func creatureProfileFor(variant string) creatureProfile {
 		return creatureProfile{
 			key: "fatmolded", speed: 3.10, regen: 5, specialCost: 60, specialAction: "enrage", specialRange: 12.0, specialHold: .22,
 			specialCD:    0.5,
-			buffDuration: 7.5, leapRange: 4.6, selfDestructAfter: 2.2,
+			buffDuration: 10, leapRange: 4.6, selfDestructAfter: 2.2,
 			ultAction: "selfdestruct", ultRange: 2.2, ultHold: .40, ultRoot: true, ultCD: 1.0,
 			heavyRange: 2.2,
 		}
@@ -79,14 +77,14 @@ func creatureProfileFor(variant string) creatureProfile {
 		}
 	case strings.Contains(key, "jack"):
 		return creatureProfile{
-			key: "jackbaker", speed: 3.80, regen: 10, specialCost: 50, ultCost: 50, specialAction: "whirlwind", specialRange: 4.5,
+			key: "jackbaker", speed: 3.80, regen: 10, specialCost: 50, ultCost: 40, specialAction: "whirlwind", specialRange: 4.5,
 			specialHold: .75, specialStop: true, specialRoot: true, specialCD: 0.5,
 			ultAction: "punch", ultRange: 2.1, ultHold: .45, ultStop: true, ultRoot: true, ultCD: 1.0,
 			heavyRange: 2.3,
 		}
 	case strings.Contains(key, "tyrant"):
 		return creatureProfile{
-			key: "supertyrant", speed: 4.15, regen: 10, specialCost: 50, ultCost: 50, specialAction: "leap", specialRange: 5.5,
+			key: "supertyrant", speed: 4.15, regen: 10, specialCost: 30, ultCost: 50, specialAction: "leap", specialRange: 5.5,
 			specialHold: .60, specialStop: true, specialRoot: true, specialCD: 0.5,
 			ultAction: "dash", ultRange: 7.0, ultHold: .65, ultStop: true, ultRoot: true, ultCD: 1.0,
 			heavyRange: 2.4,
@@ -100,8 +98,8 @@ func creatureProfileFor(variant string) creatureProfile {
 		}
 	case strings.Contains(key, "lycan"):
 		return creatureProfile{
-			key: "lycan", speed: 4.35, regen: 10, specialCost: 50, ultCost: 50, specialAction: "pounce", specialRange: 4.2, specialHold: .55,
-			specialStop: true, specialRoot: true, specialCD: 0.5,
+			key: "lycan", speed: 4.35, regen: 10, specialCost: 35, ultCost: 50, specialAction: "pounce", specialRange: 4.2, specialHold: .55,
+			specialStop: true, specialRoot: true, specialCD: 0.1,
 			ultAction: "frenzy", ultRange: 2.8, ultHold: .55, ultStop: true, ultRoot: true, ultCD: 1.0,
 			heavyRange: 2.2,
 		}
@@ -162,14 +160,21 @@ func creatureReadyRange(st *botState, t float64, p creatureProfile, bowSpecial, 
 }
 
 const (
-	bowEnergyMax   = 100.0
-	bowEnergyStart = 60.0 // a new bioweapon's bar; the game's own starting value is not known, so it is not assumed full
+	bowEnergyMax = 100.0
+	// skillAfterBirth: a body that is still turning into its form refuses a skill, and the bot would believe it used.
+	skillAfterBirth = 1.2
+	// destructAfterBirth: Self Destruct pressed sooner than this after the transformation never went off.
+	destructAfterBirth = 3.5
+	// A swing in progress keeps skills from being accepted: within comboTail of one, the button is held for at least
+	// comboHold, so that the skill comes out when the swing ends instead of being lost.
+	comboTail, comboHold = 0.9, 0.9
+	enrageGap            = 0.7
 )
 
 // bowEnergyNow refills the skill energy bar up to t and returns it.
 func (st *botState) bowEnergyNow(t float64, p creatureProfile) float64 {
 	if !st.bowEnergySet {
-		st.bowEnergy, st.bowEnergyAt, st.bowEnergySet = bowEnergyStart, t, true
+		st.bowEnergy, st.bowEnergyAt, st.bowEnergySet = bowEnergyMax, t, true
 	}
 	if t > st.bowEnergyAt {
 		st.bowEnergy = math.Min(bowEnergyMax, st.bowEnergy+p.regen*(t-st.bowEnergyAt))
@@ -264,6 +269,9 @@ func chooseCreatureAttack(st *botState, aiLevel int, t, dist, dy float64, los, a
 	}
 	finish := func(ch creatureChoice, hasCD bool, cdKind string, cd float64) creatureChoice {
 		if hasCD {
+			if profile.specialAction != "enrage" && st.bowSwingAt > 0 && t-st.bowSwingAt < comboTail {
+				ch.hold = math.Max(ch.hold, comboHold)
+			}
 			setGap(cdKind, ch.hold, cd)
 			cost := profile.specialCost
 			if cdKind == "ult" {
@@ -289,7 +297,7 @@ func chooseCreatureAttack(st *botState, aiLevel int, t, dist, dy float64, los, a
 		if t < st.bowEnrageUntil {
 			// Self Destruct only after fighting enraged for a moment and when the victim is inside the blast.
 			if bowUlt != 0 && aiLevel >= 2 && st.bowNextUlt <= t && readyAction && dist <= profile.ultRange && meleeSkillOK &&
-				t-st.bowEnrageAt >= profile.selfDestructAfter && roll < useChance*0.75 {
+				t-st.bowEnrageAt >= profile.selfDestructAfter && t-st.bornAt >= destructAfterBirth && roll < useChance*0.75 {
 				return finish(creatureChoice{bits: bowUlt, hold: profile.ultHold, kind: "ultimate", action: "selfdestruct",
 					rangeM: profile.ultRange, root: profile.ultRoot, stop: profile.ultStop}, true, "ult", profile.ultCD)
 			}
@@ -300,6 +308,12 @@ func chooseCreatureAttack(st *botState, aiLevel int, t, dist, dy float64, los, a
 			}
 		} else if t >= st.bowNextSkill && readyAction && energy >= profile.specialCost && dist <= profile.specialRange &&
 			groundOK && vertical < 3.2 && roll < useChance*0.85 {
+			if st.bowSwingAt > 0 && t-st.bowSwingAt < enrageGap {
+				// R1 is a switch here: pressed in the middle of a swing it may be lost, and the next press would
+				// then turn on what the bot means to turn off. It lets the swing end first.
+				st.bowAtkNext = math.Max(st.bowAtkNext, st.bowSwingAt+enrageGap)
+				return creatureChoice{}
+			}
 			// Activate Enrage as a buff while approaching; no stop and no root, the chase continues.
 			st.bowEnergy = math.Max(0, st.bowEnergy-profile.specialCost)
 
@@ -367,6 +381,7 @@ func chooseCreatureAttack(st *botState, aiLevel int, t, dist, dy float64, los, a
 			if last && rest > 0 {
 				st.bowAtkNext = t + 0.22 + randBetween(pause[0], pause[1])*rest
 			}
+			st.bowSwingAt = t
 			return finish(creatureChoice{bits: bowAtk, hold: 0.22, kind: "normal", action: "normal",
 				rangeM: bowRange, root: true, stop: false}, false, "", 0)
 		}

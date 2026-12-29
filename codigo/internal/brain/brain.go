@@ -168,8 +168,15 @@ type Brain struct {
 	Reloading  bool // set while the magazine reloads
 	Rooted     bool // do not move this tick (full-body skill, creature attack animation)
 	DodgeLock  bool // do not start a dodge/roll (an active skill would be cancelled)
-	WantClose  bool // close in to melee/skill range before the target can escape (a close skill is ready)
-	CloseDist  float64
+	// Settling: the body is still turning into its new form and does not answer yet. That it stays behind the
+	// commanded position says nothing about the ground in front of it.
+	Settling bool
+	// Push: walk straight at the goal even where the grid sees no way (a body that has been stuck for a while).
+	Push bool
+	// Errand is a spot to walk onto instead of going after somebody (a herb, a virus capsule, an ammo box).
+	Errand    *nav.Vec
+	WantClose bool // close in to melee/skill range before the target can escape (a close skill is ready)
+	CloseDist float64
 	// Stalk: sneak up on the target without firing (Hunk under Stealth, on the way to the blade). StalkBehind goes
 	// round to the target's back instead of walking straight at it.
 	Stalk, StalkBehind bool
@@ -231,7 +238,18 @@ type Brain struct {
 	nextChoice float64
 	seen       map[int]sighting
 	threats    []Body
-	trailCut   bool // the next trail point does not follow from the last one
+	hitSlot    int     // who hit this bot from somewhere it was not looking (noTarget: nobody)
+	hitAt      float64 // when, and
+	hitTurn    float64 // from when it turns to them
+	slope      float64 // how steep the ground under the bot is (rise over run, eased)
+	pinAt      nav.Vec // where the body was last seen to move to
+	pinned     float64 // s it has been held there while asked to move
+	slipLeft   float64 // s of stepping aside left,
+	slipYaw    float64 // which way,
+	slipSide   float64 // on which side,
+	slipAt     float64 // when it last had to
+	slips      int     // and how often in a row
+	trailCut   bool    // the next trail point does not follow from the last one
 	// persistent social state shared by all bodies this bot drives
 	social     socialState
 	rollTokens float64 // dodge stamina charges (regain one every rollRecharge seconds)
@@ -242,7 +260,7 @@ func New(c Config, navs *nav.Nav) *Brain {
 	teamMu.Lock()
 	n := len(team)
 	b := &Brain{c: c, Navs: navs, Shooting: c.Shoot, State: "search", lastDodge: -99, losT: -1,
-		side: math.Mod(float64(n)*2.1, 2*math.Pi), mapT: -9, banned: map[int]float64{}, target: noTarget, seen: map[int]sighting{},
+		side: math.Mod(float64(n)*2.1, 2*math.Pi), mapT: -9, banned: map[int]float64{}, target: noTarget, hitSlot: noTarget, seen: map[int]sighting{},
 		social: socialState{p: NeutralPersonality(), lastAttacker: noTarget}, rollTokens: 3}
 	team[b] = teamEntry{t: -1e9}
 	teamMu.Unlock()
@@ -271,6 +289,9 @@ func (b *Brain) Reset() {
 	b.Rooted, b.DodgeLock, b.chasing = false, false, false
 	b.WantClose, b.CloseDist, b.BurstCap = false, 0, 0
 	b.Stalk, b.StalkBehind, b.targetSince = false, false, 0
+	b.Settling, b.Push, b.Errand = false, false, nil
+	b.hitSlot, b.hitAt, b.hitTurn, b.slope = noTarget, 0, 0, 0
+	b.pinned, b.slipLeft, b.slips = 0, 0, 0
 
 	b.aimPt, b.rollT0, b.strafeTill, b.strafeOK, b.nextStrafe = nil, nil, 0, false, 0
 	b.burstLeft, b.wasFiring, b.gunUp, b.blocked = 0, false, false, 0
@@ -583,16 +604,86 @@ func (b *Brain) pickCover(hx, hy, hz float64) (nav.Vec, bool) {
 }
 
 func (b *Brain) stepTo(x, z, dt, speed float64) bool {
+	if b.slipLeft > 0 && b.rollT0 == nil {
+		b.slipLeft -= dt
+		b.moveYaw = b.slipYaw
+		b.pos[0] += math.Sin(b.slipYaw) * speed * dt
+		b.pos[2] += math.Cos(b.slipYaw) * speed * dt
+		return false
+	}
 	dx, dz := x-b.pos[0], z-b.pos[2]
 	d := math.Hypot(dx, dz)
 	if d < 1e-6 {
 		return true
 	}
 	b.moveYaw = yawTo(dx, dz)
+	speed *= b.climb(dt)
 	k := math.Min(1, speed*dt/d)
 	b.pos[0] += dx * k
 	b.pos[2] += dz * k
 	return d <= speed*dt+0.05
+}
+
+// climb is the part of its speed a body keeps along the ground on stairs and ramps: it covers the slope at its pace,
+// not the map seen from above. At full speed the feet could not keep up, and the body slid over the steps.
+func (b *Brain) climb(dt float64) float64 {
+	if b.Map == nil || b.rollT0 != nil {
+		return 1
+	}
+	const ahead = 0.6
+	rise := 0.0
+	fx, fz := math.Sin(b.moveYaw)*ahead, math.Cos(b.moveYaw)*ahead
+	hi, ok1 := b.Map.FloorY(nav.Vec{b.pos[0] + fx, b.pos[1], b.pos[2] + fz})
+	lo, ok2 := b.Map.FloorY(nav.Vec{b.pos[0] - fx, b.pos[1], b.pos[2] - fz})
+	if ok1 && ok2 {
+		rise = math.Min(1.2, math.Abs(hi-lo)/(2*ahead))
+	}
+	b.slope += (rise - b.slope) * math.Min(1, 6*dt)
+	return math.Max(0.6, 1/math.Sqrt(1+b.slope*b.slope))
+}
+
+// unpin gets a survivor's body off a corner. The grid lets a path graze a door frame that the body cannot pass: it
+// stays put within a metre of where the bot wants it, which is too close to count as a wall ahead, and the bot
+// pushed on for seconds. A body that has not moved while it is asked to steps aside, then goes on.
+func (b *Brain) unpin(now, dt, gap float64, body nav.Vec) {
+	if b.Melee || b.Rooted || b.rollT0 != nil {
+		b.pinned = 0
+		return
+	}
+	if dist2(body[0], body[2], b.pinAt[0], b.pinAt[2]) > 0.25 {
+		b.pinAt, b.pinned = body, 0
+		return
+	}
+	if gap < 0.3 {
+		b.pinned = math.Max(0, b.pinned-dt)
+		return
+	}
+	if b.pinned += dt; b.pinned < 0.5 {
+		return
+	}
+	if now-b.slipAt > 5 {
+		b.slips = 0
+	}
+	b.slips++
+	push := yawTo(b.pos[0]-body[0], b.pos[2]-body[2])
+	side := b.slipSide
+	if side == 0 || b.slips%2 == 0 {
+		side = -side // the other way round this time
+		if side == 0 {
+			side = 1
+		}
+	}
+	b.pos[0], b.pos[2] = body[0], body[2]
+	b.slipYaw = wrap(push + math.Pi)
+	for _, off := range []float64{1.6 * side, -1.6 * side, 2.3 * side, -2.3 * side} {
+		yaw := wrap(push + off)
+		if b.Map == nil || b.Map.Walkable(body, nav.Vec{body[0] + math.Sin(yaw)*0.9, body[1], body[2] + math.Cos(yaw)*0.9}) {
+			b.slipYaw = yaw
+			break
+		}
+	}
+	b.slipSide, b.slipAt, b.slipLeft = side, now, 0.25+0.1*math.Min(4, float64(b.slips))
+	b.pinned, b.blocked, b.path, b.nextPlan, b.strafeTill = 0, 0, nil, 0, 0
 }
 
 func (b *Brain) followPath(dt, speed float64) bool {
@@ -741,6 +832,14 @@ func (b *Brain) place(now, dt float64, resolved *nav.Vec) bool {
 			b.path, b.blocked, b.strafeTill = nil, 0, 0
 			gap = 0
 		}
+		if b.Settling && gap > 0.6 {
+			// Blocking the ground ahead here, once every third of a second, walled the new body in: by the time it
+			// could walk the grid had no way out, and it stood where it was born.
+			b.pos[0], b.pos[2] = resolved[0], resolved[2]
+			b.path, b.blocked, b.nextPlan = nil, 0, 0
+			gap = 0
+		}
+		b.unpin(now, dt, gap, *resolved)
 		if gap > 1 {
 			b.blocked += dt
 		} else {
@@ -807,6 +906,50 @@ func (b *Brain) turn(dt, want float64) float64 {
 	return *b.body
 }
 
+// Reach is how far the bot would walk to a point (false: there is no way there on its map).
+func (b *Brain) Reach(p nav.Vec) (float64, bool) {
+	if b.pos == nil {
+		return 0, false
+	}
+	d := dist2(b.pos[0], b.pos[2], p[0], p[2])
+	if b.Map == nil || d < 1.5 {
+		return d, math.Abs(p[1]-b.pos[1]) < 2
+	}
+	path := b.Map.Path(*b.pos, p)
+	if len(path) == 0 {
+		return 0, false
+	}
+	end := path[len(path)-1]
+	if dist2(end[0], end[2], p[0], p[2]) > 1.5 {
+		return 0, false
+	}
+	n, at := 0.0, *b.pos
+	for _, q := range path {
+		n += dist2(at[0], at[2], q[0], q[2])
+		at = q
+	}
+	return n, true
+}
+
+// runErrand walks to the errand and onto its exact spot: things are picked up by walking over them.
+func (b *Brain) runErrand(now, dt float64) bool {
+	g := *b.Errand
+	b.State = "errand"
+	if dist2(b.pos[0], b.pos[2], g[0], g[2]) < 1.6 {
+		b.path = nil
+		if dist2(b.pos[0], b.pos[2], g[0], g[2]) < 0.15 {
+			return false
+		}
+		b.stepTo(g[0], g[2], dt, b.c.Speed)
+		return true
+	}
+	if now >= b.nextPlan || len(b.path) == 0 {
+		b.nextPlan = now + 0.6
+		b.path = b.plan(g)
+	}
+	return b.followPath(dt, b.c.Speed)
+}
+
 // Roam is the behaviour when there is nobody to go after: walk around reachable spots and look about, so the bot
 // never freezes in place.
 func (b *Brain) Roam(now, dt float64, resolved *nav.Vec) Action {
@@ -830,7 +973,8 @@ func (b *Brain) Roam(now, dt float64, resolved *nav.Vec) Action {
 	}
 	b.burstLeft, b.aimPt, b.wasFiring, b.gunUp = 0, nil, false, false
 	b.rollT0, b.strafeTill, b.State = nil, 0, "search"
-	if !b.Rooted && (len(b.path) == 0 || now > b.roamUntil) {
+	errand := b.Errand != nil && !b.Melee && !b.Rooted
+	if !errand && !b.Rooted && (len(b.path) == 0 || now > b.roamUntil) {
 		if now >= b.roamTry {
 			var goal nav.Vec
 			found := false
@@ -862,11 +1006,17 @@ func (b *Brain) Roam(now, dt float64, resolved *nav.Vec) Action {
 	if b.Melee && b.MeleeSpeed > 0 {
 		speed = b.MeleeSpeed
 	}
-	if !b.Rooted && len(b.path) > 0 {
+	if errand {
+		moving, b.roamUntil = b.runErrand(now, dt), 0
+	} else if !b.Rooted && len(b.path) > 0 {
 		moving = b.followPath(dt, speed)
 		if !moving {
 			b.path, b.roamUntil = nil, 0
 		}
+	}
+	if !moving && b.Push && !b.Rooted {
+		b.stepTo(b.pos[0]+math.Sin(b.moveYaw), b.pos[2]+math.Cos(b.moveYaw), dt, speed)
+		moving = true
 	}
 	b.updateHeight(dt, resolved, b.pos[1])
 	want := b.moveYaw
@@ -1057,7 +1207,7 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 				}
 				moving = b.followPath(dt, speed)
 				if !moving { // unreachable by the grid: try walking straight at the target
-					if b.safeDir(look) {
+					if b.Push || b.safeDir(look) {
 						b.stepTo(b.pos[0]+math.Sin(look), b.pos[2]+math.Cos(look), dt, speed)
 						moving = true
 					}
@@ -1156,6 +1306,10 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 			} else {
 				b.path = nil
 			}
+		case b.Errand != nil && (b.targetKind != Creature || dist > kiteRun):
+			// Nobody is on this bot: it goes for something it needs, gun down, and comes back to the hunt after.
+			holdFire = true
+			moving = b.runErrand(now, dt)
 		case b.targetKind == Creature && dist < kiteBack:
 			// Against a creature a survivor keeps its distance: it walks backwards and to one side with the gun
 			// up, firing all the way. Cornered, it stands and shoots.

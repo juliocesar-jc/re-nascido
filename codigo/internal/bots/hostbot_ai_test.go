@@ -195,7 +195,8 @@ func TestHostbotFullBodySkillIsCommitted(t *testing.T) {
 		if cmd.St8c == 0 {
 			return
 		}
-		if cmd.St88&usercmd.PrecedeHoldDodge != 0 {
+		// (Tough stays on after its move, and a roll in the meantime is fine: only the move itself excludes it.)
+		if cmd.St88&usercmd.PrecedeHoldDodge != 0 && cmd.St8c&0x0044 != 0 {
 			bad++
 		}
 		if cmd.St88&(usercmd.PrecedeSkill01Fullbody|usercmd.PrecedeSkill02Fullbody) == 0 {

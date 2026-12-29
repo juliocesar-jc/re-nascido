@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.0.0 RC7 (28/12/2026)
+
+Só a inteligência dos bots mudou, e vale para a partida sozinho e com amigos.
+
+### Corrigido
+- **Habilidades dos bots humanos que não apareciam:** o jogo espera um segundo sinal para soltar o efeito (a granada sair da mão, a cura entrar, o drone decolar), e os bots só mandavam o primeiro. Agora mandam os dois. Os efeitos que duram, como a resistência do Chris, a visão noturna e as posturas, ficam ligados em vez de acabar em menos de um segundo.
+- **Bot parado depois de virar criatura:** enquanto o corpo se transforma ele não obedece, e o bot entendia que havia uma parede na frente, até se cercar sozinho. Agora ele espera a transformação e recomeça a andar quantas vezes for preciso. Se ficar parado depois disso, larga o ataque e sai andando.
+- **Hunk e Ada em pose T:** o gancho da Ada e as duas habilidades do Hunk (a invisibilidade e a lâmina) apareciam sem animação no corpo de um bot, e eles deixaram de usá-las. A Ada luta com a arma e o chute, o Hunk só com a arma, e ele agora informa ao jogo a arma certa.
+- **Golpes de corpo inteiro cortados no meio:** o chute e o soco têm tempo de terminar antes de o bot voltar a andar e atirar.
+- **Habilidades na hora certa:** o chute e o soco só saem com o alvo ao alcance, e a Claire só se cura quando está ferida.
+- **Bots não reagiam a tiros nas costas:** agora percebem a vida cair, descobrem quem atirou e se viram, mais rápido quanto maior a dificuldade.
+- **Deslize nas escadas:** eles andam mais devagar em degraus e rampas.
+- **Bot preso na quina de uma porta:** ele percebe em meio segundo que o corpo não sai do lugar, dá um passo para o lado e segue.
+
+### Adicionado
+- **Bots buscam ervas, vírus e munição:** fora de combate, o bot ferido vai até uma erva verde, e o bot com menos de duas cápsulas de vírus vai atrás delas para voltar como uma criatura mais forte, mesmo que estejam do outro lado do mapa. Dois bots não vão atrás do mesmo item, e eles só largam a busca se levarem tiro ou se um inimigo chegar perto.
+- **Mais variedade de criaturas:** o jogo põe poucas cápsulas de vírus no mapa, e quase todo bot voltava como Fat Molded. Agora parte dos bots recebe uma cápsula durante a vida, e às vezes duas, mais no Pesadelo e menos no Fácil. As do mapa e as suas não mudam.
+- **Munição dos bots acaba** quando Munição infinita está desligada: cada vida começa com um pente e mais 150 tiros, e o bot procura uma caixa quando a reserva fica baixa. Se não houver caixa ao alcance, ele recebe um pente depois de alguns segundos.
+
+### Alterado
+- **Criaturas usam mais as próprias habilidades:** o custo de energia do Jack, do Super Tyrant e do Lycan agora é o do jogo, elas nascem com a barra cheia, não gastam a habilidade durante a transformação e seguram o botão até o golpe anterior terminar, para o jogo não ignorar o pedido.
+
 ## 1.0.0 RC6 (28/12/2026)
 
 ### Corrigido

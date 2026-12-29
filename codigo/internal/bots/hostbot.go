@@ -46,6 +46,8 @@ type Positions struct {
 	X, Y, Z, Yaw float64
 	HasYaw       bool
 	Slots        map[int]SlotPos
+	Items        []Item // what lies on the map
+	HasItems     bool   // false: the game's list of items could not be read
 }
 
 // SlotPos is one player body's position.
@@ -53,6 +55,8 @@ type SlotPos struct {
 	X, Y, Z, Yaw float64
 	HasYaw       bool
 	Name         string
+	HP, MaxHP    int // survivors only
+	HasHP        bool
 }
 
 type botState struct {
@@ -62,6 +66,7 @@ type botState struct {
 	timerSeen     bool
 	syncAt        map[string]time.Time // last time each round step was confirmed to the host (roundSync)
 	syncSerial    int
+	gifts         int // capsules handed to the body it drives (capsules.go)
 	hostSD        *wire.StreamDecoder
 	accepted      map[string]bool
 	rpcDone       map[string]bool
@@ -116,6 +121,18 @@ type botState struct {
 	skillBits         uint16  // survivor: St8c skillBits currently being held
 	skillFullBody     bool
 	cloakBit          uint16
+	keepUntil         [3]float64 // survivor: until when a slot's lasting effect keeps its Active bit (index = slot)
+	keepBits          [3]uint16
+	skillCtl          float64 // survivor: when the active skill's Ctl bit goes up (stream seconds, 0 = never)
+	stalkFrom         float64 // survivor: when the current walk-up under Stealth began
+	errand            errandState
+	bornAt            float64 // when the bot started driving this body (stream seconds)
+	bowSwingAt        float64 // last normal attack of a creature
+	wake              wakeState
+	lastHP            int        // health at the last look, to notice a hit
+	hitAt             float64    // when it was last hit
+	shotAt            float64    // when it last fired
+	newerSince        time.Time  // since when the game shows a newer body than the one the bot drives
 	skillReady        [2]float64 // survivor: per-slot cooldown ready time
 	skillTurn         int        // survivor: prefers alternating slots
 	mood              brain.Personality
@@ -573,6 +590,7 @@ func (h *Handler) handleMsg(c *Ctx, st *botState, plain []byte, script map[strin
 		st.accepted[oid] = true
 		if ch, ok := netid.CharOf(binary.BigEndian.Uint32([]byte(oid))); ok {
 			form, known := h.formFor(c.PlayerNonce, c.Game, ch.Slot)
+			known = known && form.name == ch.Name // the record of another body says nothing about this one
 			if noteBody(st, []byte(oid), ch, known, form.kind, form.variant) && ch.Slot == st.slot {
 				h.log("hostbot", "bot %d body: %s (%s %s)", c.BotNumber, ch.Name, st.kind, st.variant)
 			}
@@ -783,6 +801,134 @@ func noteBody(st *botState, oid []byte, ch netid.Char, formKnown bool, formKind 
 	return false
 }
 
+const (
+	stalkFar      = 14.0 // m: from further than this Hunk comes in shooting, cloaked or not
+	cloakFar      = 13.0 // m: he cloaks from no further than he can walk while it lasts
+	cloakFor      = 3.2  // s he stays cloaked: running about unseen and unarmed for longer is where he showed without an animation
+	stalkPatience = 3.2  // s of walking up with the gun down before he fires instead
+	uncloakGap    = .45  // s between the cloak ending and the blade
+)
+
+// moment sums up the bot's situation for choosing a skill.
+func (st *botState) moment(t float64, at nav.Vec, me SlotPos, foe brain.Body, dist float64) skillMoment {
+	m := skillMoment{foe: foe.Kind, dist: dist, dy: foe.Y - at[1], los: st.brain.LOS, sinceShot: t - st.shotAt,
+		sinceHit: t - st.hitAt, health: -1}
+	if me.HasHP {
+		m.health = float64(me.HP) / float64(me.MaxHP)
+	}
+	if foe.HasYaw {
+		m.unseen = math.Abs(wrapAngle(math.Atan2(at[0]-foe.X, at[2]-foe.Z)-foe.Yaw)) > 1.3
+	}
+	for i, d := range survivorSkillPair(st.variant) {
+		if d.melee && st.skillReady[i] <= t+dist/3.9+1 {
+			m.bladeSoon = true
+		}
+	}
+	return m
+}
+
+// bladeReady: the close move of a cloaked survivor would start now.
+func bladeReady(st *botState, t, dist float64) bool {
+	for i, d := range survivorSkillPair(st.variant) {
+		if d.melee && t >= st.skillReady[i] && t >= st.skillNext && dist <= d.rangeM {
+			return true
+		}
+	}
+	return false
+}
+
+// weaponType is the type of the gun in hand, as the client reports it with every command (the low byte of V90). The
+// capture this comes from was Claire's, and her type was sent for everybody. Hunk's own is used for him: with
+// a gun he does not carry his body was seen without an animation. The others work with hers and keep it.
+func weaponType(variant string) uint32 {
+	if variantKey(variant) == "hunk" {
+		return 0x25
+	}
+	return 0x23
+}
+
+// followNewBody takes over the slot's newest body when the claim that names it was missed or came out of order:
+// commands for a body that is gone leave the new one standing where it was born.
+func (h *Handler) followNewBody(c *Ctx, st *botState, hp *Positions) {
+	me, ok := hp.Slots[st.slot]
+	if !ok || me.Name == "" || me.Name == st.char.Name {
+		st.newerSince = time.Time{}
+		return
+	}
+	slot, group, n, ok := parseBodyName(me.Name)
+	if !ok || slot != st.slot || n <= st.char.N {
+		return
+	}
+	if st.newerSince.IsZero() {
+		st.newerSince = time.Now()
+		return
+	}
+	if time.Since(st.newerSince) < 700*time.Millisecond {
+		return
+	}
+	st.newerSince = time.Time{}
+	form, known := h.formFor(c.PlayerNonce, c.Game, slot)
+	known = known && form.name == me.Name
+	if noteBody(st, be32(netid.ID("RGO", me.Name)), netid.Char{Slot: slot, Life: group, N: n, Name: me.Name}, known, form.kind, form.variant) {
+		h.log("hostbot", "bot %d body taken from the game: %s (%s %s)", c.BotNumber, me.Name, st.kind, st.variant)
+	}
+}
+
+// wakeState watches that a creature really walks.
+type wakeState struct {
+	set     bool
+	awake   bool // the body has moved since it was born
+	at      [2]float64
+	since   float64 // since when it has been at that spot
+	pushFor float64 // until when it walks straight, no attacks
+	restart float64 // when its walk was last started over
+}
+
+const (
+	wakeStep    = 0.4 // m that count as having moved
+	wakeStart   = 1.0 // s a new body is given before its walk is started over, and again every so often
+	wakeFar     = 2.0 // s standing still with the victim out of reach
+	wakeNear    = 9.0 // s standing still with the victim in reach: it is hitting nothing
+	wakePush    = 1.2 // s it walks straight on
+	settleLimit = 6.0 // s after which a body that has not moved is treated like any other
+)
+
+// wakeUp gets a creature that stands still going. A body fresh out of the transformation ignores its commands for a
+// moment: the start of the walk is lost with them, and without a start the game never plays the walk. So until the
+// body has moved the walk is started over again and again, and a body that stops for long is walked straight out of
+// where it is. Returns true when it starts doing the latter.
+func (st *botState) wakeUp(t float64, at nav.Vec, dist float64, someone bool, reach float64) bool {
+	w := &st.wake
+	if !w.set {
+		w.set, w.at, w.since, w.restart = true, [2]float64{at[0], at[2]}, t, t
+	}
+	if math.Hypot(at[0]-w.at[0], at[2]-w.at[1]) > wakeStep {
+		w.at, w.since, w.awake = [2]float64{at[0], at[2]}, t, true
+	}
+	still := t - w.since
+	st.brain.Settling = !w.awake && t-st.bornAt < settleLimit
+	started := false
+	limit := wakeFar
+	if someone && dist <= reach+0.4 {
+		limit = wakeNear
+	}
+	if still > limit && t >= w.pushFor {
+		w.pushFor, w.since = t+wakePush, t
+		started = true
+	}
+	near := someone && dist <= reach+0.4
+	if (!w.awake && !near && t-w.restart >= wakeStart) || started {
+		w.restart = t
+		st.bowGait = gaitIdle
+	}
+	st.brain.Push = t < w.pushFor
+	if st.brain.Push {
+		st.clearBowAttack()
+		st.bowAtkNext = math.Max(st.bowAtkNext, w.pushFor)
+	}
+	return started
+}
+
 func wrapAngle(a float64) float64 {
 	a = math.Mod(a+math.Pi, 2*math.Pi)
 	if a < 0 {
@@ -899,6 +1045,7 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 			if hp == nil || st.char == nil {
 				return nil
 			}
+			h.followNewBody(c, st, hp)
 			t := float64(k) / hz
 			name := st.char.Name
 			target := netid.ID("RPC", name)
@@ -923,8 +1070,20 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 				st.clearBowAttack()
 				st.bowAtkNext, st.bowAtkCount, st.bowCombo = 0, 0, 0
 				st.bowNextSkill, st.bowNextUlt, st.bowNextHeavy = 0, 0, 0
-				st.bowEnergySet, st.stalkUntil = false, 0
-				st.cloakUntil = 0
+				st.bowEnergySet, st.stalkUntil, st.stalkFrom = false, 0, 0
+				st.bornAt, st.bowSwingAt, st.wake = t, 0, wakeState{}
+				st.lastHP, st.hitAt, st.shotAt = 0, -99, -99
+				if st.kind == "creature" {
+					h.log("hostbot", "bot %d comes back as %s (capsules picked up %d, handed %d)", c.BotNumber, st.variant, st.errand.virus, st.gifts)
+				} else {
+					h.giftCapsules(c, st, aiLevel, syn)
+				}
+				h.dropErrand(st)
+				st.errand = newErrands(t)
+				if st.kind == "creature" {
+					st.bowNextSkill, st.bowNextUlt = t+skillAfterBirth, t+skillAfterBirth
+				}
+				st.cloakUntil, st.keepUntil, st.skillCtl = 0, [3]float64{}, 0
 				st.bowHoldSince, st.bowHoldOff = 0, 0
 
 				st.bowEnrageUntil, st.bowEnrageAt, st.bowSelfDestructAt = 0, -99, -99
@@ -964,6 +1123,8 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 				st.skillUntil, st.skillSlot, st.skillOrder, st.skillBits, st.skillFullBody = 0, 0, 0, 0, false
 				st.brain.Reset()
 			}
+			limitedAmmo := !creature && shootOn && !infiniteAmmo && hp.HasItems
+			dry := limitedAmmo && st.combat.ammo <= 0 && st.errand.reserve <= 0
 			from := nav.Vec{me.X, me.Y, me.Z}
 			if !have {
 				from = nav.Vec{hp.X, hp.Y, hp.Z}
@@ -994,7 +1155,7 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 			}
 			st.brain.SetPersonality(st.mood)
 			st.brain.SetRage(st.rage)
-			st.brain.Shooting = shootOn && !creature
+			st.brain.Shooting = shootOn && !creature && !dry
 			st.brain.Melee, st.brain.MeleeSpeed = creature && creatureOn, bowSpeed
 			if creature && st.bowGait != gaitLoop {
 				st.brain.MeleeSpeed = bowStartSpeed // the start motion covers ground slowly
@@ -1004,11 +1165,47 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 			if have && me.Name == name {
 				resolved = &nav.Vec{me.X, me.Y, me.Z}
 			}
+			if !creature && have && me.Name == name && me.HasHP {
+				if me.HP < st.lastHP {
+					st.hitAt = t
+					st.brain.Hit(t)
+				}
+				st.lastHP = me.HP
+			}
 			foe, someone := st.brain.Choose(t, from, foes)
 			cs := &st.combat
 			distFoe := 0.0
 			if someone {
 				distFoe = math.Hypot(foe.X-from[0], foe.Z-from[2])
+			}
+			if creature && creatureOn && have && me.Name == name {
+				if st.wakeUp(t, from, distFoe, someone, bowRange) {
+					h.log("hostbot", "bot %d creature %s has not moved: walking it out", c.BotNumber, st.variant)
+				}
+			} else {
+				st.brain.Settling, st.brain.Push = false, false
+			}
+			if dry {
+				if st.errand.dryAt == 0 {
+					st.errand.dryAt = t
+				}
+				if !st.errand.on && t-st.errand.dryAt > dryPatience {
+					cs.ammo, dry = magazine, false // no box anywhere: a bot with nothing to fire is no use to anybody
+					h.log("hostbot", "bot %d found no ammo box and gets one magazine", c.BotNumber)
+				}
+			} else {
+				st.errand.dryAt = 0
+			}
+			if !creature && have && me.Name == name && !(me.HasHP && me.HP <= 0) {
+				h.errands(c.PlayerNonce, c.BotNumber, st, t, from, hp, me,
+					pressed(st, t, foe, someone, distFoe), someone && st.brain.LOS && distFoe < 22, limitedAmmo, dry, aiLevel)
+				if dry && st.errand.reserve > 0 && cs.reloadT0 < 0 {
+					cs.reloadT0, cs.reloadOff = t+0.1, false
+					st.brain.Reloading = true
+				}
+			} else {
+				h.dropErrand(st)
+				st.brain.Errand = nil
 			}
 			// Cancel a held creature action when it no longer makes sense (target changed/died, victim left its
 			// real range, went up another floor or hid behind cover). Self-buff Enrage holds are never cancelled.
@@ -1047,6 +1244,9 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 					st.bowHoldSince = t
 				}
 			}
+			if st.brain.Push {
+				st.brain.MeleeStop = 0.3
+			}
 			// Low-magazine trigger discipline: cap the next burst so a bot with a nearly empty magazine does not
 			// empty it in one spray; the tactical reload between bursts then refills instead of dry-firing.
 			st.brain.BurstCap = 0
@@ -1059,13 +1259,13 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 			st.brain.DodgeLock = skillBusy
 			st.brain.Rooted = (skillBusy && st.skillFullBody) || (holdActive && st.bowAtkRoot)
 			// A survivor with a short-range move ready goes in for it instead of waiting for the enemy to walk into
-			// it; this is how Kick/HiddenBlade/HotDogger/ChargeFist get used. On every tier: the lower ones only take
+			// it; this is how Kick/HotDogger/ChargeFist get used. On every tier: the lower ones only take
 			// longer to notice the move is back (skillSlack). Never into a creature: that one is kept at a distance.
 			st.brain.WantClose, st.brain.CloseDist = false, 0
 			if !creature && someone && foe.Kind == brain.Survivor && survivorSkills && skillChance > 0 && !skillBusy &&
 				!st.brain.Reloading && cs.reloadT0 < 0 && t >= st.skillNext && distFoe <= 12 {
 				for i, def := range survivorSkillPair(st.variant) {
-					if def.melee && def.rangeM >= 2 && def.rangeM <= 6 && t >= st.skillReady[i] && distFoe > def.rangeM*0.75 {
+					if def.melee && !def.off && def.rangeM >= 2 && def.rangeM <= 6 && t >= st.skillReady[i] && distFoe > def.rangeM*0.75 {
 						st.brain.WantClose = true
 						st.brain.CloseDist = math.Max(2.0, def.rangeM*0.78)
 						break
@@ -1075,12 +1275,16 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 			// Under Stealth with the close move coming back in time: stop shooting and walk up for it. Hard and
 			// Nightmare go round to the back; Easy and Medium walk straight in and give themselves away sooner.
 			st.brain.Stalk, st.brain.StalkBehind = false, aiLevel >= 2
-			if !creature && someone && foe.Kind == brain.Survivor && t < st.stalkUntil && !skillBusy {
+			if !creature && someone && foe.Kind == brain.Survivor && t < st.stalkUntil && !skillBusy &&
+				distFoe <= stalkFar && (st.stalkFrom == 0 || t-st.stalkFrom < stalkPatience) {
 				for i, def := range survivorSkillPair(st.variant) {
 					// only when the move will be charged by the time the bot gets there: it never stands next to
 					// its target waiting for it
-					if def.melee && math.Max(st.skillReady[i], st.skillNext) <= t+distFoe/3.9+0.6 {
+					if def.melee && !def.off && math.Max(st.skillReady[i], st.skillNext) <= t+distFoe/3.9+0.6 {
 						st.brain.Stalk = true
+						if st.stalkFrom == 0 {
+							st.stalkFrom = t
+						}
 						st.brain.CloseDist = math.Max(2.0, def.rangeM*0.78)
 						break
 					}
@@ -1108,9 +1312,10 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 			// magazine at bad range: when a burst ends with low ammo the bot reloads while the target is not close.
 			skillOn := st.skillSlot != 0 && t < st.skillUntil
 			rollingNow := act.Rolling || st.brain.InRoll()
-			tacticalReload := cs.reloadT0 < 0 && shouldTacticalReload(cs.ammo, reloadAt, creature, shootOn, infiniteAmmo,
+			canReload := !limitedAmmo || st.errand.reserve > 0
+			tacticalReload := canReload && cs.reloadT0 < 0 && shouldTacticalReload(cs.ammo, reloadAt, creature, shootOn, infiniteAmmo,
 				st.brain.Reloading, rollingNow, act.Firing, skillOn, someone, st.brain.LOS, distFoe, cfg.Near)
-			if !rollingNow && !skillOn && (shouldReload(cs.ammo, reloadAt, creature, shootOn, infiniteAmmo, st.brain.Reloading,
+			if canReload && !rollingNow && !skillOn && (shouldReload(cs.ammo, reloadAt, creature, shootOn, infiniteAmmo, st.brain.Reloading,
 				someone, st.brain.LOS, distFoe, cfg.ShootRange) || tacticalReload) {
 				cs.reloadT0, cs.reloadOff = t+0.1, false
 				st.brain.Reloading = true
@@ -1228,7 +1433,12 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 						cs.seq++
 					}
 					if el >= 1.35 {
-						cs.ammo, cs.reloadT0 = 50, -1
+						need := magazine - cs.ammo
+						if limitedAmmo {
+							need = min(need, st.errand.reserve)
+							st.errand.reserve -= need
+						}
+						cs.ammo, cs.reloadT0 = cs.ammo+need, -1
 						st.brain.Reloading = false
 					}
 				}
@@ -1239,18 +1449,36 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 				} else if survivorSkills && skillChance > 0 && someone && cs.reloadT0 < 0 && !st.brain.Reloading &&
 					!rollingNow && !act.RollEdge && t >= st.skillUntil {
 					rageNow := st.brain.RageAt(foe.Slot)
+					if t < st.cloakUntil && bladeReady(st, t, distFoe) {
+						// Coming out of the cloak and into the blade on the same frame are two changes of state at
+						// once: the cloak goes first and the blade right behind it.
+						st.cloakUntil, st.skillNext = 0, t+uncloakGap
+					}
 					aimUp := act.Aim != nil || (st.brain.Stalk && st.brain.LOS)
 					sel, nextAt, ready, turn, ok := pickSurvivorSkill(st.variant, t, distFoe, someone, aimUp,
-						st.brain.State, st.brain.Reloading, rollingNow, st.skillReady, st.skillNext, st.skillTurn, aiLevel, st.mood, rageNow, skillChance)
+						st.brain.State, st.brain.Reloading, rollingNow, st.skillReady, st.skillNext, st.skillTurn, aiLevel, st.mood, rageNow, skillChance,
+						st.moment(t, from, me, foe, distFoe).fits)
 					st.skillNext, st.skillReady, st.skillTurn = nextAt, ready, turn
 					if ok {
 						def := sel.def
 						st.skillSlot, st.skillOrder, st.skillBits, st.skillFullBody = def.slot, sel.order, sel.bits, sel.fullBody
 						st.skillUntil = t + def.hold
 						st.skillT0 = t
+						st.skillCtl = 0
+						if def.ctl > 0 {
+							st.skillCtl = t + def.ctl
+						}
+						if def.keep && def.name != "Stealth" {
+							bits := skillActiveBit(def.slot)
+							if def.ctl > 0 {
+								bits |= skillCtlBit(def.slot)
+							}
+							st.keepUntil[def.slot], st.keepBits[def.slot] = t+def.hold+def.active, bits
+						}
 						if def.name == "Stealth" {
-							st.stalkUntil = t + def.hold + def.active
-							st.cloakUntil, st.cloakBit = t+def.hold+def.active, skillActiveBit(def.slot)
+							st.stalkFrom = 0
+							st.stalkUntil = t + def.hold + cloakFor
+							st.cloakUntil, st.cloakBit = t+def.hold+cloakFor, skillActiveBit(def.slot)
 						} else if def.melee {
 							st.stalkUntil = 0 // the ambush is done (or the blade went first)
 							st.cloakUntil = 0
@@ -1280,9 +1508,10 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 					cs.spread = max(6500, cs.spread-150)
 					st.cloakUntil = 0 // a shot gives the bot away
 					cs.shots++
+					st.shotAt = t
 					cs.r = rand.IntN(64)
 					cs.low = (cs.shots<<12 | 0x200 | cs.r) & 0xffff
-					if cs.ammo == 0 {
+					if cs.ammo == 0 && canReload {
 						cs.reloadT0, cs.reloadOff = t+0.1, false
 						st.brain.Reloading = true
 					}
@@ -1355,6 +1584,15 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 				if skillOn && outSkillBits != 0 && t-st.skillT0 >= 0.12 {
 					outSkillBits &^= skillTriggerBit(st.skillSlot) // press edge already sent; keep Active while it runs
 				}
+				if skillOn && outSkillBits != 0 && st.skillCtl > 0 && t >= st.skillCtl {
+					outSkillBits |= skillCtlBit(st.skillSlot)
+				}
+				for slot := 1; slot <= 2; slot++ {
+					// a lasting effect (Tough, night vision, the stances) ends on the host with its Active bit
+					if t < st.keepUntil[slot] && !(skillOn && st.skillSlot == slot) {
+						outSkillBits |= st.keepBits[slot]
+					}
+				}
 				if t < st.cloakUntil {
 					// Stealth lasts on the host only while the client keeps reporting it active
 					// (SurvivorStealth.updateRemote ends it on the first frame without the bit). Dropping the bit
@@ -1362,7 +1600,7 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 					outSkillBits |= st.cloakBit // the Active bit of Stealth's own slot: the other one is the blade's
 				}
 				cmd.St86, cmd.St88, cmd.Seq8a, cmd.St8c = st86, st88, uint8(cs.seq), outSkillBits
-				cmd.V90, cmd.V94 = uint32(cs.ammo)<<24|0x000223, cs.v94
+				cmd.V90, cmd.V94 = uint32(cs.ammo)<<24|0x000200|weaponType(st.variant), cs.v94
 				st.win = append(st.win, cmd)
 				if len(st.win) > 5 {
 					st.win = st.win[len(st.win)-5:]

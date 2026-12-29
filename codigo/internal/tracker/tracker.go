@@ -213,6 +213,15 @@ func (t *Tracker) run() {
 		var slots map[int]obj
 		var lastScan time.Time
 		var hostName string
+		var lastItems, lastHealth time.Time
+		var items []bots.Item
+		var hasItems, itemsSaid, healthSaid bool
+		bodies := map[int]*body{}
+		type hp struct {
+			name     string
+			now, top int
+		}
+		healths := map[int]hp{}
 		for p.Alive() {
 			now := time.Now()
 			if slots == nil || now.Sub(lastScan) > 400*time.Millisecond {
@@ -223,7 +232,37 @@ func (t *Tracker) run() {
 					logf("host body: %s", h.name)
 				}
 			}
+			if now.Sub(lastItems) >= 500*time.Millisecond {
+				lastItems = now
+				if items, hasItems = m.items(); hasItems && !itemsSaid {
+					itemsSaid = true
+					logf("items on the map can be read (%d of use to the bots)", len(items))
+				}
+			}
+			if now.Sub(lastHealth) >= 90*time.Millisecond {
+				lastHealth = now
+				clear(healths)
+				for n, o := range slots {
+					if bodies[n] == nil {
+						bodies[n] = &body{}
+					}
+					if v, top, ok := m.health(o, bodies[n]); ok {
+						healths[n] = hp{o.name, v, top}
+						if !healthSaid {
+							healthSaid = true
+							logf("health can be read (%s: %d of %d)", o.name, v, top)
+						}
+					}
+				}
+			}
 			if rec := m.look(slots); rec != nil {
+				rec.Items, rec.HasItems = items, hasItems
+				for n, s := range rec.Slots {
+					if v, ok := healths[n]; ok && v.name == s.Name {
+						s.HP, s.MaxHP, s.HasHP = v.now, v.top, true
+						rec.Slots[n] = s
+					}
+				}
 				t.latest.Store(rec)
 				t.at.Store(now.UnixNano())
 				t.write(rec, now)

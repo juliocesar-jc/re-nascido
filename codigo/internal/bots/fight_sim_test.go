@@ -165,7 +165,10 @@ func TestFightSimulation(t *testing.T) {
 					}
 				}
 			}
-			if ai == 3 && total < 3 {
+			if v == "Hunk" && total > 0 {
+				t.Errorf("Hunk used %d skills: both show without an animation", total)
+			}
+			if ai == 3 && total < 3 && v != "Hunk" {
 				t.Errorf("%s nightmare used only %d skills in a minute", v, total)
 			}
 		}
