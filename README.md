@@ -66,7 +66,7 @@ Projeto de fã, sem ligação com a Capcom. **O jogo não vem aqui.**
 
 ### Baixar
 
-**[RE-NASCIDO.exe](https://github.com/juliocesar-jc/re-nascido/releases/download/v1.0.0-rc6/RE-NASCIDO.exe)** (versão 1.0.0 RC6) · [Notas da versão](https://github.com/juliocesar-jc/re-nascido/releases/tag/v1.0.0-rc6) · [Changelog](CHANGELOG.md)
+**[RE-NASCIDO.exe](https://github.com/juliocesar-jc/re-nascido/releases/download/v1.0.0-rc7/RE-NASCIDO.exe)** (versão 1.0.0 RC7) · [Notas da versão](https://github.com/juliocesar-jc/re-nascido/releases/tag/v1.0.0-rc7) · [Changelog](CHANGELOG.md)
 
 É um arquivo só, para quem hospeda e para quem entra. Abra, e ele se instala na sua conta do Windows, sem pedir administrador, e cria o atalho **RE-NASCIDO**. Depois disso, o arquivo baixado pode ser apagado.
 
@@ -430,7 +430,7 @@ powershell -ExecutionPolicy Bypass -File .\montar-tudo.ps1
 
 Ele testa, compila e deixa o `RE-NASCIDO.exe` em `prontos`. Não baixa nada e não mexe na Steam nem no jogo. O GitHub roda o mesmo script a cada envio.
 
-Para montar uma versão com número, acrescente `-Tag v1.0.0-rc6`: o número também é gravado nas informações do arquivo, e para isso é preciso ter o Node instalado.
+Para montar uma versão com número, acrescente `-Tag v1.0.0-rc7`: o número também é gravado nas informações do arquivo, e para isso é preciso ter o Node instalado.
 
 Para refazer a logo e os textos dentro do jogo também são necessários Node 22.15 ou mais novo, ffmpeg e o jogo instalado pela Steam.
 

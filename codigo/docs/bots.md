@@ -161,13 +161,28 @@ and, for creatures, **chase**.
   (PrecedeID bump + `0.16 s` grace) before chaining another, avoiding conflicting animation orders. A bot with a ready close skill (`Kick`,
   `HiddenBlade`, `HotDogger`, `ChargeFist`, `Charge`, etc.) presses into its range, firing as it goes
   (`WantClose`/pressure), on every difficulty, and picks it over a self-buff at close range.
+- **Skill effects**: a skill's Ctl bit (`ctl` in `skills.go`) goes up a moment into the press; the host waits for it to
+  release the effect (grenade, heal, mine, drone). Lasting effects (`keep`: Tough, NVD, SmellSearch, WingShooter,
+  AttackStance, Stealth) keep their Active bit for as long as they last. Ada's HookShot is `off`: on a bot's body it slides
+  and jumps without an animation. Hunk's Stealth and HiddenBlade are `off` for the same reason, so he uses no skill. `skillMoment.fits` decides whether it is the time for a skill.
+- **Errands** (`errand.go`): out of a fight a survivor walks onto a herb (health under 80%), a virus capsule (fewer than
+  two) or an ammo box (reserve at 100 or less, `infinite_ammo` off). The tracker reads the item spots and the survivors'
+  health from the host's game; when it cannot, errands are off and ammo does not run out.
+- **Being hit** (`Brain.Hit`): a drop in its own health makes a survivor look for the nearest one facing it in plain
+  view and turn to them, after 0.15 s (Nightmare) to 0.9 s (Easy).
+- **Corners** (`Brain.unpin`): a survivor whose body stays put for 0.5 s while asked to move steps aside, on
+  alternating sides, and plans again.
+- **Capsules** (`capsules.go`): the host picks the creature by the capsules held at death and spawns few of them, so a
+  bot may send itself the host's own pickup message (`bot_capsules` in `usercmd_synth`, on by default).
+- **Waking up** (`wakeUp` in `hostbot.go`): a creature body that has not moved since the transformation has its walk
+  started over every second; one that stops for 2 s out of reach (6 s in reach) drops its attack and walks straight on.
 - **Skill cooldowns are the game's own** (`cooldown` in `skills.go`, read from the game's parameter files: 5 to
   15 s, with a new body arriving half charged). A skill is never pressed again before the game has recharged it.
   The difficulty only changes how long the bot takes to notice it is back: at once on Nightmare (x1.0-1.08 of the
   cooldown), x1.05-1.35 on Hard, x1.3-2.0 on Medium, x1.8-3.2 on Easy, shorter with rage/SkillLove;
   `skill_chance` scales that extra wait. The two skills of a character can follow each other after a short pause
   (0.25-0.7 s on Nightmare, 2.5-5 s on Easy).
-- **Hunk's ambush**: after Stealth (within 20 m of a survivor) the bot holds its fire and walks up for
+- **Hunk's ambush** (not in use while his skills are `off`): after Stealth (within 20 m of a survivor) the bot holds its fire and walks up for
   `HiddenBlade` (`stalk`), as long as the blade will be charged by the time it arrives. Hard and Nightmare go
   round to the target's back; Easy and Medium walk straight in. Full-body skill start suppresses this tick's movement too; upper-body skills keep aiming/moving.
   Survivor command conflicts are also removed at the firing stance: `HOLD_WHEEL|FOCUS_HOLD` is kept for the whole
@@ -202,6 +217,7 @@ different learned characters; the panel can pin one per bot (`bot_characters` in
 | `creature_speed` | per BOW profile | override walk-loop speed, m/s (profile speeds: Fat Molded 3.10, Hunter 4.25, Jack 3.80, Super Tyrant 4.15, Nemesis 3.45, Lycan 4.35, default 3.90; start phase 1.4 m/s) |
 | `creature_follow` | 1.3 | m: distance at which the creature stops and strikes |
 | `creature_attack_pause` | [0.8, 1.5] | s of rest after a string of normal attacks (all of it on Easy, 65% on Medium, a third on Hard, none on Nightmare) |
+| `infinite_ammo` | false | off: 50 rounds plus a reserve of 150 per life, refilled at ammo boxes |
 | `survivor_skills` | true | survivor bots try their character skills in combat |
 | `skill_chance` | 0.95 | scaling factor for using special attacks and skills (below 1, the bot waits longer past the real cooldown) |
 | `reload_threshold` | 12 | lull reload threshold; also enables tactical reload between bursts at low ammo and caps low-magazine bursts (0 = off) |

@@ -27,6 +27,7 @@ type Body struct {
 	Bot     bool
 	Kind    Kind
 	Variant string // prefab variant: Leon, Jill, FatMolded, Nemesis...
+	Dead    bool   // its health is known to be gone
 }
 
 const (
@@ -104,7 +105,7 @@ func (b *Brain) Choose(now float64, me nav.Vec, bodies []Body) (Body, bool) {
 		}
 		s.name = x.Name
 		b.seen[x.Slot] = s
-		if s.gone == 0 {
+		if s.gone == 0 && !x.Dead {
 			live = append(live, x)
 		}
 	}
@@ -160,6 +161,11 @@ func (b *Brain) Choose(now float64, me nav.Vec, bodies []Body) (Body, bool) {
 		return n >= maxOnTarget
 	}
 	over := at >= 0 && crowded(bodies[at])
+	if i := b.hitBack(now, me, bodies, at); i >= 0 {
+		b.adoptTarget(bodies[i], now)
+		b.nextChoice = now + hitHold
+		return bodies[i], true
+	}
 	// Someone literally in the bot's face interrupts the choice lock, including a player who just transformed.
 	near := b.nearestThreat(me, bodies)
 	// A creature stays on its victim until it dies. It lets go only when the victim has been out of sight for
@@ -265,6 +271,80 @@ func (b *Brain) Choose(now float64, me nav.Vec, bodies []Body) (Body, bool) {
 	}
 	b.adoptTarget(bodies[best], now)
 	return bodies[best], true
+}
+
+const (
+	hitCone = 28.0 // deg: whoever faces the bot within this when it is hit may be the one who did it
+	hitHold = 2.5  // s a bot stays on the one who shot it before it weighs its targets again
+	hitBusy = 3.0  // m: with its target this close it finishes that first
+	hitFor  = 2.0  // s a hit is worth turning round for
+)
+
+// Hit tells the brain that its body has just lost health. It works out who did it the way a person does, by where
+// the shot came from: the nearest one facing this way in plain view. The bot turns to them after a moment, shorter
+// the better it is, wherever they are: until now only an aim that stayed on it was noticed, and a bot busy with
+// somebody else took a whole magazine in the back.
+func (b *Brain) Hit(now float64) {
+	if b.pos == nil {
+		return
+	}
+	best, score := noTarget, math.Inf(1)
+	for _, x := range b.threats {
+		if x.Dead {
+			continue
+		}
+		dx, dz := b.pos[0]-x.X, b.pos[2]-x.Z
+		d := math.Hypot(dx, dz)
+		if d > threatRange || x.Kind == Creature && d > 9 {
+			continue
+		}
+		if b.Map != nil && !b.Map.LOS(nav.Vec{x.X, x.Y + eyeHeight, x.Z}, nav.Vec{b.pos[0], b.pos[1] + eyeHeight, b.pos[2]}) {
+			continue
+		}
+		off := 0.0
+		if x.HasYaw && d > 1 {
+			off = math.Abs(wrap(yawTo(dx, dz)-x.Yaw)) * 180 / math.Pi
+		}
+		if off > hitCone {
+			continue
+		}
+		if c := off + d*0.4; c < score {
+			best, score = x.Slot, c
+		}
+	}
+	if best == noTarget {
+		return
+	}
+	b.social.lastAttacker, b.social.lastAttackerAt = best, now
+	if best == b.target {
+		return
+	}
+	if b.hitSlot != best || now-b.hitAt > hitFor {
+		wait := [4]float64{0.9, 0.55, 0.3, 0.15}[max(0, min(3, b.c.AILevel))]
+		b.hitTurn = now + wait*uniform(0.8, 1.2)
+	}
+	b.hitSlot, b.hitAt = best, now
+}
+
+// hitBack is the index of the one to turn to after a hit, or -1.
+func (b *Brain) hitBack(now float64, me nav.Vec, bodies []Body, at int) int {
+	if b.Melee || b.hitSlot == noTarget || now < b.hitTurn {
+		return -1
+	}
+	if now-b.hitAt > hitFor {
+		b.hitSlot = noTarget
+		return -1
+	}
+	if at >= 0 && (bodies[at].Slot == b.hitSlot || dist2(me[0], me[2], bodies[at].X, bodies[at].Z) < hitBusy) {
+		return -1
+	}
+	for i, x := range bodies {
+		if x.Slot == b.hitSlot {
+			b.hitSlot = noTarget
+			return i
+		}
+	}
+	return -1
 }
 
 // flanked tells whether somebody who is not the bot's target is aiming at it right now, as the number of seconds
