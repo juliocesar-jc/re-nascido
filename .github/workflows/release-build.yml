@@ -1,0 +1,36 @@
+name: Build a release
+# Builds the RE-NASCIDO.exe of a version, with its number inside. Nothing is published: see docs/releasing.md.
+on:
+  push:
+    tags: ['v*']
+  pull_request: # only to check that this build still works
+    paths: ['.github/workflows/release-build.yml', 'build.ps1', 'tools/make-icon.js']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Version to build, like v1.0.1'
+        required: true
+permissions:
+  contents: read
+jobs:
+  release-build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - name: Test and build
+        shell: powershell
+        env:
+          TAG: ${{ inputs.tag || (github.ref_type == 'tag' && github.ref_name) || 'v0.0.0-rc0' }}
+        run: .\build.ps1 -Tag $env:TAG
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: RE-NASCIDO
+          path: dist/RE-NASCIDO.exe
+          if-no-files-found: error

@@ -1,0 +1,33 @@
+name: Check the published release
+# Tells when a version was published with the wrong settings. It changes nothing: it only turns red and says what to fix.
+# The steps to publish are in docs/releasing.md.
+on:
+  release:
+    types: [published, edited, prereleased, released]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check the settings and the file
+        # The values of the release come in environment variables, never inside the text of the script.
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          PRERELEASE: ${{ github.event.release.prerelease }}
+          DRAFT: ${{ github.event.release.draft }}
+          ASSETS: ${{ toJSON(github.event.release.assets) }}
+        shell: bash
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          if [ "$DRAFT" = 'true' ]; then echo 'Still a draft: nothing to check.'; exit 0; fi
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            [ "$PRERELEASE" = 'true' ] || fail 'The tag of this version is not a final one (vX.Y.Z), but it is not marked as a pre-release. Edit the release on GitHub and check "Set as a pre-release".'
+            echo 'Test version, marked as a pre-release. The program offers it to nobody.'
+            exit 0
+          fi
+          [ "$PRERELEASE" = 'false' ] || fail 'The tag is of a final version (vX.Y.Z), but it is marked as a pre-release, and the program offers it to nobody. To launch it, edit the release and uncheck "Set as a pre-release". For a test, use a tag like v1.0.1-rc1.'
+          n=$(jq '[.[] | select(.name == "RE-NASCIDO.exe")] | length' <<< "$ASSETS")
+          [ "$n" = '1' ] || fail "A final version needs one file named exactly RE-NASCIDO.exe, and this one has $n. Edit the release and attach the file."
+          echo 'Final version, with its RE-NASCIDO.exe. All good.'

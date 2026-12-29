@@ -1,261 +1,264 @@
 # Changelog
 
-## 1.0.0 (29/12/2026)
+## 1.0.0 (2026-12-29)
 
-A primeira versão final do RE:NASCIDO.
+The first final version of RE:NASCIDO.
 
-### Adicionado
-- **Duração da partida também com amigos:** quem abre o servidor escolhe de 1 a 30 minutos, e dá para mudar com ele aberto. Vale a partir da próxima partida. Na Partida com Senha, vale quando é você quem cria a sala.
-- **Passe Premium e pacotes com opção própria**, logo abaixo de "Colocar a conta no máximo". Cada um liga e desliga sozinho. Os dois vêm ligados, como antes.
+### Added
+- **Match duration with friends too:** whoever opens the server chooses from 1 to 30 minutes, and it can be changed while the server is open. It applies from the next match on. In a Passcode Match, it applies when you are the one who creates the room.
+- **Premium Pass and packs each with their own option**, right below "Max out the account". Each one turns on and off by itself. Both come turned on, as before.
 
-### Alterado
-- **Fácil, Médio e Difícil estão mais fáceis**, com uma diferença clara entre um nível e o outro. Os bots desses níveis demoram mais a reagir, erram mais, atacam em sequências mais curtas, usam menos habilidades e recebem menos cápsulas de vírus. No Fácil, eles também se juntam menos contra você. O Pesadelo não mudou. Quem usava um desses níveis passa para os números novos sozinho; a dificuldade Personalizada fica como está.
-- **O programa só oferece versões finais.** Versões de teste nunca mais aparecem como atualização para ninguém.
-- **O visual dentro do jogo agora é montado no seu PC.** Antes o programa trazia as telas de carregamento, as de resultado e alguns textos do jogo já modificados. Agora ele traz só a logo e as frases do RE:NASCIDO, e monta o resto a partir do seu jogo, na hora de preparar, em menos de um segundo. O que você vê no jogo é o mesmo. Quem já tinha o visual recebe o novo sozinho, na primeira vez que abrir o jogo.
-- **Os mapas dos bots também são montados no seu PC**, a partir do seu jogo, na primeira vez que o servidor liga. Leva menos de um segundo, e o resultado é igual ao que vinha pronto.
-- **Menos coisa do jogo aqui:** saíram do repositório as imagens de fundo, os mapas prontos e a cópia da resposta do servidor oficial. Continuam no programa uma partida gravada da rede, os números que o jogo usa para reconhecer objetos e o equipamento de cada personagem, que os bots precisam para entrar na partida.
-- **Biblioteca que lê o arquivo do jogo atualizada** (klauspost/compress 1.21.0), com a correção de duas falhas de segurança conhecidas.
+### Changed
+- **Easy, Medium and Hard are easier**, with a clear difference between one level and the next. Bots on these levels take longer to react, miss more, attack in shorter sequences, use fewer abilities and get fewer virus capsules. On Easy, they also gang up on you less. Nightmare has not changed. Anyone who was using one of these levels moves to the new numbers automatically; the Custom difficulty stays as it is.
+- **The program only offers final versions.** Test versions never again show up as an update for anyone.
+- **The in-game look is now built on your PC.** Before, the program shipped with the loading screens, the results screens and some of the game's texts already modified. Now it ships only with the RE:NASCIDO logo and phrases, and builds the rest from your game, at setup time, in less than a second. What you see in the game is the same. Anyone who already had the look gets the new one automatically, the first time they open the game.
+- **The bot maps are also built on your PC**, from your game, the first time the server starts. It takes less than a second, and the result is the same as what used to come ready-made.
+- **Less of the game here:** the background images, the ready-made maps and the copy of the official server's response have left the repository. The program still includes a recorded network match, the numbers the game uses to recognize objects and each character's equipment, which the bots need to join the match.
+- **Library that reads the game file updated** (klauspost/compress 1.21.0), with the fix for two known security flaws.
+- **Tutorial and Training area as plain maps:** when you pick one of them for a match, the messages, the missions and the dummies stay out of it. The game's own tutorial and training, from its menu, did not change.
+- **Bots wait for the countdown:** they stand still, without aiming or using abilities, until the round starts, just like you.
+- **Smaller download:** the program went from 18.5 MB to about 12 MB, with nothing left out.
 
-### Corrigido
-- **Relógio da partida com a duração errada:** com outra duração escolhida, o jogo mostrava 5 minutos e acabava antes, ou parava o relógio no começo. Agora ele conta a partir do tempo escolhido, na tela de todos.
-- **Partida presa com o relógio parado:** se um bot perdia mensagens do jogo no começo da rodada, ele nunca avisava que estava pronto, e o tempo não andava para ninguém. Agora o bot pede de novo o que perdeu, os outros cobrem a falta dele, e o servidor guarda mais mensagens quando elas chegam todas juntas.
-- **Fundo deslocado atrás da logo nas telas de resultado:** um pedaço do cenário aparecia fora do lugar em volta da logo. Agora a logo é aplicada direto sobre a imagem do seu jogo.
+### Fixed
+- **Match clock with the wrong duration:** with another duration chosen, the game showed 5 minutes and ended early, or stopped the clock at the start. Now it counts from the chosen time, on everyone's screen.
+- **Match stuck with the clock stopped:** if a bot lost messages from the game at the start of the round, it never reported that it was ready, and time did not move for anyone. Now the bot asks again for what it lost, the others cover for its absence, and the server holds more messages when they all arrive at once.
+- **Shifted background behind the logo on the results screens:** a piece of the scenery appeared out of place around the logo. Now the logo is applied directly on top of your game's image.
+- **Creatures hitting the dead:** a bot playing as a creature now leaves a victim that has fallen much sooner, does not go back to it, and does not attack the spot where somebody is about to come back.
 
-## 1.0.0 RC7 (28/12/2026)
+## 1.0.0 RC7 (2026-12-28)
 
-Só a inteligência dos bots mudou, e vale para a partida sozinho e com amigos.
+Only the bot AI changed, and it applies to matches alone and with friends.
 
-### Corrigido
-- **Habilidades dos bots humanos que não apareciam:** o jogo espera um segundo sinal para soltar o efeito (a granada sair da mão, a cura entrar, o drone decolar), e os bots só mandavam o primeiro. Agora mandam os dois. Os efeitos que duram, como a resistência do Chris, a visão noturna e as posturas, ficam ligados em vez de acabar em menos de um segundo.
-- **Bot parado depois de virar criatura:** enquanto o corpo se transforma ele não obedece, e o bot entendia que havia uma parede na frente, até se cercar sozinho. Agora ele espera a transformação e recomeça a andar quantas vezes for preciso. Se ficar parado depois disso, larga o ataque e sai andando.
-- **Hunk e Ada em pose T:** o gancho da Ada e as duas habilidades do Hunk (a invisibilidade e a lâmina) apareciam sem animação no corpo de um bot, e eles deixaram de usá-las. A Ada luta com a arma e o chute, o Hunk só com a arma, e ele agora informa ao jogo a arma certa.
-- **Golpes de corpo inteiro cortados no meio:** o chute e o soco têm tempo de terminar antes de o bot voltar a andar e atirar.
-- **Habilidades na hora certa:** o chute e o soco só saem com o alvo ao alcance, e a Claire só se cura quando está ferida.
-- **Bots não reagiam a tiros nas costas:** agora percebem a vida cair, descobrem quem atirou e se viram, mais rápido quanto maior a dificuldade.
-- **Deslize nas escadas:** eles andam mais devagar em degraus e rampas.
-- **Bot preso na quina de uma porta:** ele percebe em meio segundo que o corpo não sai do lugar, dá um passo para o lado e segue.
+### Fixed
+- **Human bot abilities that did not show up:** the game waits for a second signal to release the effect (the grenade leaving the hand, the healing kicking in, the drone taking off), and the bots only sent the first one. Now they send both. Lasting effects, such as Chris's resistance, night vision and stances, stay on instead of ending in less than a second.
+- **Bot standing still after turning into a creature:** while the body is transforming it does not obey, and the bot understood there was a wall in front of it, until it had boxed itself in. Now it waits for the transformation and starts walking again as many times as needed. If it stays still after that, it drops the attack and walks off.
+- **Hunk and Ada in a T-pose:** Ada's hook and Hunk's two abilities (invisibility and the blade) showed up with no animation on a bot's body, and bots stopped using them. Ada fights with her weapon and kick, Hunk only with his weapon, and he now reports the right weapon to the game.
+- **Full-body strikes cut off halfway:** the kick and the punch have time to finish before the bot goes back to walking and shooting.
+- **Abilities at the right time:** the kick and the punch only come out with the target in reach, and Claire only heals herself when she is hurt.
+- **Bots did not react to shots in the back:** now they notice their health dropping, find out who shot and turn around, faster the higher the difficulty.
+- **Sliding on stairs:** they walk more slowly on steps and ramps.
+- **Bot stuck on a door corner:** it notices within half a second that its body is not moving, takes a step to the side and carries on.
 
-### Adicionado
-- **Bots buscam ervas, vírus e munição:** fora de combate, o bot ferido vai até uma erva verde, e o bot com menos de duas cápsulas de vírus vai atrás delas para voltar como uma criatura mais forte, mesmo que estejam do outro lado do mapa. Dois bots não vão atrás do mesmo item, e eles só largam a busca se levarem tiro ou se um inimigo chegar perto.
-- **Mais variedade de criaturas:** o jogo põe poucas cápsulas de vírus no mapa, e quase todo bot voltava como Fat Molded. Agora parte dos bots recebe uma cápsula durante a vida, e às vezes duas, mais no Pesadelo e menos no Fácil. As do mapa e as suas não mudam.
-- **Munição dos bots acaba** quando Munição infinita está desligada: cada vida começa com um pente e mais 150 tiros, e o bot procura uma caixa quando a reserva fica baixa. Se não houver caixa ao alcance, ele recebe um pente depois de alguns segundos.
+### Added
+- **Bots go looking for herbs, viruses and ammo:** out of combat, a hurt bot goes to a green herb, and a bot with fewer than two virus capsules goes after them to come back as a stronger creature, even if they are on the other side of the map. Two bots do not go after the same item, and they only give up the search if they get shot or an enemy comes close.
+- **More creature variety:** the game places few virus capsules on the map, and almost every bot came back as a Fat Molded. Now some of the bots get a capsule during their life, and sometimes two, more on Nightmare and fewer on Easy. The ones on the map and yours do not change.
+- **Bot ammo runs out** when Infinite ammo is turned off: each life starts with one magazine plus 150 shots, and the bot looks for an ammo box when its reserve gets low. If there is no box within reach, it gets a magazine after a few seconds.
 
-### Alterado
-- **Criaturas usam mais as próprias habilidades:** o custo de energia do Jack, do Super Tyrant e do Lycan agora é o do jogo, elas nascem com a barra cheia, não gastam a habilidade durante a transformação e seguram o botão até o golpe anterior terminar, para o jogo não ignorar o pedido.
+### Changed
+- **Creatures use their own abilities more:** the energy cost of Jack, Super Tyrant and Lycan is now the game's, they are born with a full bar, do not spend the ability during the transformation and hold the button until the previous strike ends, so the game does not ignore the request.
 
-## 1.0.0 RC6 (28/12/2026)
+## 1.0.0 RC6 (2026-12-28)
 
-### Corrigido
-- **Arquivo novo que abria o programa antigo:** quem já tinha a RC6 instalada e abria um arquivo mais novo da mesma versão continuava no programa antigo, sem aviso. Agora o arquivo montado por último substitui o instalado.
-- **Habilidades dos bots humanos que não apareciam:** cada personagem tem as duas habilidades em uma ordem e com um tipo de animação próprios, e a tabela dos bots estava trocada para 8 dos 11 personagens. Dois em cada três usos pediam ao jogo uma habilidade que o personagem não tem. A tabela agora é a dos dados do jogo, e a invisibilidade do Hunk usa o lugar certo.
-- **Criatura parada dando golpe no ar:** os bots de criatura usavam um "ataque pesado" que nenhuma criatura tem; o jogo ignorava e o bot ficava parado. Era o golpe mais usado por eles. Saiu.
-- **Passe Premium e pacotes que sumiam:** o jogo apagava a lista de pacotes toda vez que voltava à tela de título (bastava a conexão cair) e mostrava "O seguinte conteúdo foi removido". Agora o RE:NASCIDO impede isso enquanto o jogo está aberto, e os pacotes ficam até você fechar o jogo. Nenhum arquivo do jogo é alterado.
-- **Partida com amigos e bots que travava em 96%:** o jogo de quem entrava nunca terminava de carregar quando havia bots na partida, e um minuto depois todos tinham que fechar o jogo. Os bots agora respondem ao jogo do amigo o que ele espera de cada participante, e a partida carrega e segue até o fim com amigos e bots juntos.
-- **Bots parados a partida inteira:** se o servidor encontrava o jogo no instante em que ele abria, ficava sem saber onde ler as posições e os bots não saíam do lugar até o jogo ser fechado. Agora ele tenta de novo até conseguir.
-- **Partida com Senha que não iniciava:** com bots na sala, a opção de iniciar sumia para quem a criou, porque o jogo espera o "pronto" de todos. Agora a Partida com Senha é só entre pessoas: nenhum bot entra nela, qualquer que seja a opção escolhida, e quem criou a sala inicia quando os amigos estiverem prontos.
-- **Sala com senha que fechava em 2 minutos:** quem criava a sala e esperava um amigo era tirado dela depois de 2 minutos, com o aviso "Você foi removido(a) da partida pelo anfitrião devido a um longo período de inatividade". Agora a sala espera 15 minutos.
-- **Ctrl+V na senha da sala** colocava um "V" na frente da senha.
-- **Painel dentro do jogo** piscava enquanto estava aberto. Agora ele é sólido o tempo todo.
-- **Instalador com o jogo fora da Steam:** ao escolher Externo, aparece logo abaixo o botão para mostrar a pasta do jogo, e Instalar só libera depois que a pasta é escolhida.
+### Fixed
+- **New file that opened the old program:** anyone who already had RC6 installed and opened a newer file of the same version stayed on the old program, with no warning. Now the most recently built file replaces the installed one.
+- **Human bot abilities that did not show up:** each character has its two abilities in its own order and with its own animation type, and the bots' table was swapped for 8 of the 11 characters. Two out of every three uses asked the game for an ability the character does not have. The table is now the one from the game's data, and Hunk's invisibility uses the right slot.
+- **Creature standing still and striking at the air:** creature bots used a "heavy attack" that no creature has; the game ignored it and the bot just stood there. It was the strike they used the most. It is gone.
+- **Premium Pass and packs that disappeared:** the game erased the list of packs every time it went back to the title screen (a dropped connection was enough) and showed "The following content has been removed". Now RE:NASCIDO prevents this while the game is open, and the packs stay until you close the game. No game file is changed.
+- **Match with friends and bots that froze at 96%:** the game of whoever joined never finished loading when there were bots in the match, and a minute later everyone had to close the game. The bots now answer the friend's game with what it expects from each participant, and the match loads and runs to the end with friends and bots together.
+- **Bots standing still the whole match:** if the server found the game at the very moment it was opening, it did not know where to read the positions and the bots did not move until the game was closed. Now it tries again until it succeeds.
+- **Passcode Match that would not start:** with bots in the room, the option to start disappeared for whoever created it, because the game waits for everyone's "ready". Now the Passcode Match is for people only: no bot joins it, whatever option is chosen, and whoever created the room starts when the friends are ready.
+- **Password room that closed after 2 minutes:** whoever created the room and waited for a friend was removed from it after 2 minutes, with the notice "You were removed from the match by the host due to a long period of inactivity". Now the room waits 15 minutes.
+- **Ctrl+V in the room password** put a "V" in front of the password.
+- **In-game panel** flickered while open. Now it is solid the whole time.
+- **Installer with the game outside Steam:** when you choose External, the button to show the game folder appears right below, and Install is only enabled after the folder is chosen.
 
-### Adicionado
-- **Pular a abertura do jogo**, em Opções > Jogo: o jogo abre sem mostrar as logos, e o RE:NASCIDO passa sozinho pelo aviso da abertura e pela tela de título até o menu. Vem desligada. As logos são puladas na memória do jogo aberto, sem mexer em nenhum arquivo dele; se o jogo não for a versão que o programa conhece, elas são passadas uma a uma com a tecla, como antes.
-- **Completar a Partida Padrão com bots** (antes "Bots com amigos") pode ser ligado e desligado a qualquer momento, com o servidor aberto, no launcher e no painel dentro do jogo (F8). Ligado, os bots ocupam os lugares que sobrarem na Partida Padrão, junto com você e os seus amigos. Na Partida com Senha só entram pessoas.
+### Added
+- **Skip the game's intro**, in Options > Game: the game opens without showing the logos, and RE:NASCIDO gets past the opening notice and the title screen to the menu by itself. It comes turned off. The logos are skipped in the memory of the running game, without touching any of its files; if the game is not the version the program knows, they are skipped one by one with the key, as before.
+- **Fill the Standard Match with bots** (previously "Bots with friends") can be turned on and off at any time, with the server open, in the launcher and in the in-game panel (F8). When on, the bots take the spots left over in the Standard Match, alongside you and your friends. Only people join a Passcode Match.
 
-### Alterado
-- **Visual do RE:NASCIDO** vem ligado, com uma explicação direta do que ele faz, e pede confirmação antes de desligar.
-- **Conta no máximo** deixa claro que é opcional e vem desligada.
-- **Mira dos bots mais humana**, em todas as dificuldades: erram mais de longe, contra quem corre de lado e no primeiro disparo depois de achar alguém, e firmam a mira depois de alguns disparos no mesmo alvo. Sair da vista deles faz a mira recomeçar.
-- **Bots reagem como gente:** mais rápido ao que está na frente, mais devagar a quem aparece de lado, por trás ou de longe, e na hora a quem acabou de acertá-los. Dá para ganhar o primeiro tiro de qualquer bot, também no Pesadelo, chegando por onde ele não está olhando.
-- **Bots que lutam como gente, em todas as dificuldades:**
-  - **Habilidades na recarga real do jogo:** os bots apertavam habilidade a cada 1 ou 2 segundos no Pesadelo, e cada uma os deixava parados por um instante. Agora cada habilidade só volta quando o jogo a recarrega (5 a 15 segundos, lidos dos dados do jogo). A dificuldade muda só o tempo que o bot leva para perceber que ela voltou.
-  - **Criaturas com a barra de energia de verdade:** as habilidades das criaturas gastam a mesma energia que gastam para uma pessoa e esperam a barra encher.
-  - **Combos:** colada em você, a criatura emenda um ataque no outro. No Pesadelo ela não dá respiro enquanto você estiver ao alcance; no Fácil e no Médio sobra uma brecha entre os combos para fugir ou revidar.
-  - **Criatura não larga a vítima:** fica em cima do mesmo alvo até ele morrer. Só desiste se o perder de vista por 6 segundos, ou para revidar em quem bate nela de perto.
-  - **Mira em quem se move:** os bots miravam até 1,4 metro à frente de quem corria, e o tiro neste jogo acerta na hora; só quem ficava parado levava tiro, e quanto maior a dificuldade, pior. Agora a mira antecipa só o atraso real, e a dificuldade diz quanto desse atraso o bot compensa.
-  - **Tiro para matar no Difícil e no Pesadelo:** eles reagem mais rápido, sentem menos o alvo longe, correndo ou vindo de lado, e não cortam mais a rajada para 2 a 4 tiros de longe. No Pesadelo a pausa entre rajadas também é menor. Fácil e Médio não mudam.
-  - **Hunk invisível de verdade:** a invisibilidade do bot acabava em menos de um segundo, no meio da própria animação. Agora dura o tempo do jogo, e termina quando ele atira ou usa a lâmina.
-  - **Bot que olha em volta:** no Difícil e no Pesadelo, o bot que está em cima de alguém e recebe a mira de outra pessoa, de lado ou por trás, vira para ela em menos de um segundo. No Fácil e no Médio ele termina o que estava fazendo primeiro.
-  - **Bot deslizando ao atirar:** o bot andava com a arma apontada, e o corpo deslizava sem mexer as pernas. Agora ele atira parado e se move correndo, de arma baixa: dá a rajada, corre para outro ponto, para e atira de novo.
-  - **Bot batendo no vento:** depois de matar alguém, a criatura continuava atacando o corpo caído. Agora o bot larga quem ficou imóvel enquanto apanhava e vai atrás de quem está vivo.
-  - **Bot que passava reto:** com dois bots já em cima de uma pessoa, um terceiro a ignorava mesmo com ela parada na frente dele. Agora quem está à vista a até 9 metros nunca é deixado para os outros.
-  - **Criatura parada perto do alvo:** ela parava na distância de uma habilidade pronta mesmo sem ver o alvo, ou sem conseguir usá-la, e ficava ali sem atacar. Agora só para com o alvo à vista, e se a habilidade não sair em meio segundo ela parte para o corpo a corpo.
-  - **Golpe de perto:** com o chute, o soco, a lâmina ou a investida prontos, o bot vem para cima atirando, acerta e volta a atirar, em qualquer dificuldade.
-  - **Hunk furtivo:** fica invisível, para de atirar e vai buscar você com a lâmina. No Difícil e no Pesadelo ele dá a volta para chegar pelas costas.
-  - **Contra criatura:** o bot sobrevivente recua atirando e rola para fora do alcance quando ela encosta.
-  - **Alvos:** entre uma pessoa e um bot parecidos, o bot escolhe a pessoa. No máximo dois bots vão na mesma pessoa ao mesmo tempo, a não ser que ela esteja colada neles.
-- O projeto passa a ter nome próprio em tudo: código, pastas, textos do launcher e página do projeto.
-- O `RE-NASCIDO.exe` agora mostra nome, versão e licença em Propriedades > Detalhes.
+### Changed
+- **RE:NASCIDO look** comes turned on, with a direct explanation of what it does, and asks for confirmation before turning off.
+- **Max out the account** makes it clear that it is optional and comes turned off.
+- **More human bot aim**, on every difficulty: they miss more from far away, against someone running sideways and on the first shot after finding someone, and they steady their aim after a few shots at the same target. Getting out of their sight makes the aim start over.
+- **Bots react like people:** faster to what is in front of them, slower to someone who appears from the side, from behind or from far away, and instantly to someone who has just hit them. You can get the first shot on any bot, even on Nightmare, by coming from where it is not looking.
+- **Bots that fight like people, on every difficulty:**
+  - **Abilities on the game's real cooldown:** bots pressed an ability every 1 or 2 seconds on Nightmare, and each one left them standing still for a moment. Now each ability only comes back when the game recharges it (5 to 15 seconds, read from the game's data). The difficulty only changes how long the bot takes to notice it is back.
+  - **Creatures with the real energy bar:** creature abilities spend the same energy they spend for a person and wait for the bar to fill.
+  - **Combos:** right up against you, the creature chains one attack into another. On Nightmare it gives you no breathing room while you are in reach; on Easy and Medium there is a gap between combos to run away or fight back.
+  - **Creature does not let go of the victim:** it stays on the same target until it dies. It only gives up if it loses sight of it for 6 seconds, or to retaliate against someone hitting it from close by.
+  - **Aim at moving targets:** bots aimed up to 1.4 meters ahead of someone running, and the shot in this game hits instantly; only someone standing still got shot, and the higher the difficulty, the worse it was. Now the aim only anticipates the real delay, and the difficulty says how much of that delay the bot makes up for.
+  - **Shooting to kill on Hard and Nightmare:** they react faster, are less affected by a target that is far, running or coming from the side, and no longer cut the burst down to 2 to 4 shots from far away. On Nightmare the pause between bursts is also shorter. Easy and Medium do not change.
+  - **Truly invisible Hunk:** the bot's invisibility ended in less than a second, in the middle of its own animation. Now it lasts as long as it does in the game, and ends when he shoots or uses the blade.
+  - **Bot that looks around:** on Hard and Nightmare, a bot that is on top of someone and gets aimed at by another person, from the side or from behind, turns to them in less than a second. On Easy and Medium it finishes what it was doing first.
+  - **Bot sliding while shooting:** the bot walked with its weapon aimed, and its body slid without moving its legs. Now it shoots standing still and moves by running, weapon lowered: it fires the burst, runs to another spot, stops and shoots again.
+  - **Bot striking at thin air:** after killing someone, the creature kept attacking the fallen body. Now the bot lets go of anyone who stayed motionless while being hit and goes after whoever is alive.
+  - **Bot that walked right past:** with two bots already on one person, a third one ignored them even when they were standing right in front of it. Now anyone in sight within 9 meters is never left to the others.
+  - **Creature standing still near the target:** it stopped at the range of a ready ability even without seeing the target, or without being able to use it, and stayed there without attacking. Now it only stops with the target in sight, and if the ability does not come out within half a second it goes for melee.
+  - **Close-range strike:** with the kick, the punch, the blade or the charge ready, the bot closes in while shooting, lands the hit and goes back to shooting, on any difficulty.
+  - **Stealthy Hunk:** he turns invisible, stops shooting and comes after you with the blade. On Hard and Nightmare he circles around to come at your back.
+  - **Against a creature:** the survivor bot backs off while shooting and rolls out of reach when it gets close.
+  - **Targets:** between a person and a similar bot, the bot picks the person. At most two bots go after the same person at the same time, unless that person is right up against them.
+- The project now has its own name everywhere: code, folders, launcher texts and project page.
+- `RE-NASCIDO.exe` now shows name, version and license in Properties > Details.
 
-## 1.0.0 RC5 (27/12/2026)
+## 1.0.0 RC5 (2026-12-27)
 
-### Bots, fúria e dificuldade
-- **Transformação corrigida:** a forma de cada corpo vem do prefab autoritativo (`Character/Player/...` ou `Character/BOW/...`) recebido junto da criação, não mais da paridade do nome/spawn. Um jogador transformado em criatura nunca recebe carência de renascimento, continua sendo alvo mesmo colado ao bot e mantém a fúria que o bot já tinha contra ele. Criaturas agora atacam **todos** os jogadores (humanos e transformados), inclusive quando estão ao lado; quem chega perto interrompe a trava de escolha de alvo.
-- **Habilidades dos sobreviventes:** o campo `St8c` (`skillBits`) agora é preenchido de verdade (Active+Trigger na borda, Active durante a execução, liberação com aumento de PrecedeID), junto do pedido `Precede` correto para cada personagem e tipo de movimento (corpo inteiro vs parte superior). Bots usam habilidades de ataque, defesa, dispositivo e buff em aproximação, luta, recuo e perseguição, não só parados atirando. Tabela por personagem em `internal/bots/skills.go` (Leon, Claire, Hunk, Jill, Chris, Ada, Umber Eyes, Canine, Lobo, Night Howl, Tundra e fallback).
-- **Criaturas:** mapeamento real dos controles (R1 = Habilidade Ativa 2 / `SPECIAL_SKILL` `0x10`, L1 = Habilidade Ativa 1 / `ULTIMATE_SKILL` `0x20`) e perfil honesto por BOW: Fat Molded usa R1 Enrage (buff sem travar o movimento; segundo R1 = salto) e L1 Self Destruct só corpo a corpo (2,2 m) depois de lutar enfurecido no Difícil/Pesadelo, nunca a 4,5 m; Hunter usa R1 Acid Spray à distância (8 m, com `LookAt`) e L1 Devour só colado (2,2 m); Jack usa R1 Whirlwind (4,5 m) e L1 soco (2,1 m); Super Tyrant usa R1 salto (5,5 m) e L1 dash (7 m); Nemesis usa R1 Rocket Launcher (segura ~0,85 s mirando e solta para disparar, longo alcance) e L1 tentáculos (8 m); Lycan/desconhecidos ficam em alcance curto. Nenhuma habilidade começa fora do alcance real, sem LOS/proximidade ou sem o corpo virado; ataques segurados enraízam o cérebro, não brigam com o caminhar e são cancelados se o alvo morrer, trocar, mudar de andar, sumir atrás de cobertura ou sair do alcance. Histerese de 0,35 m no `creature_follow` e recuperação de 0,12 s acabaram com o tremor de start/stop; cada BOW tem velocidade de caminhada própria em vez de ganhar +15% no Pesadelo. Morte por Self Destruct não culpa um jogador aleatório pelo rancor. Ataque pesado (`HEAVY_ATTACK`) entra no Difícil/Pesadelo.
-- **Fúria persistente e personalidades:** o bot é uma entidade só entre sobrevivente e criatura e entre partidas do launcher. Mortes para um jogador geram rancor por slot que cresce com o número de mortes, sobrevive à transformação do jogador e do próprio bot, e influencia escolha de alvo, foco da mira, uso de habilidades, aproximação, riscos e erros impulsivos — com limite para nunca ignorar alguém bem na frente. O humor muda a cada poucos segundos e após mortes entre sete personalidades (calmo, agressivo, vingativo, cauteloso, imprevisível, sangue-quente, estrategista), escalado pela dificuldade.
-- **Nova dificuldade Pesadelo:** quarta opção no seletor (Fácil, Médio, Difícil, Pesadelo, Personalizada), com reação, mira, memória, habilidades, fúria e mecânicas mais agressivas. Fácil/Médio usam habilidades raras e lentas; Difícil/Pesadelo usam todas com frequência crescente. Configurações salvas de RC3/RC4 são migradas automaticamente para os novos presets.
-- **Táticas extras:** rolagem com três cargas de stamina e recarga (só contra ameaça a até 24 m), direção de rolagem buscando cobertura, recuo para cobertura no mapa, perseguição de criatura com interceptação pela velocidade do alvo, chance de reposicionamento/strafe por personalidade, variação do ângulo de flanco, e foco de mira/reação ajustados por humor e fúria. Bots agressivos com habilidade corpo a corpo pronta avançam até o alcance dela (`WantClose`/pressure) e priorizam essa habilidade em vez de buffs à distância.
-- **Fim do tremor e conflito de comandos:** postura de tiro (`HOLD_WHEEL|FOCUS_HOLD`) mantida durante toda a rajada em vez de alternar a cada tiro; habilidades de corpo inteiro enraízam o movimento e travam esquivas até terminar (antes uma rolagem cortava a skill no meio); início de skill já zera o movimento no mesmo tick; fim de skill emite um frame limpo (`St8c=0`, `PrecedeID+1`) com 0,16 s antes de encadear a próxima; recarga e skill não começam durante o deslocamento da rolagem; criaturas mantêm fase de caminhada estável com histerese e não sobrescrevem mais o `rotationY` enquanto andam (paravam de brigar com `WHEEL`/`watchDirTarget`).
-- **Disciplina de gatilho e munição:** rajadas encurtam no longo alcance e contra alvos rápidos; o tamanho é limitado quando o pente está baixo (não esvazia o pente numa rajada), recarga tática acontece entre rajadas com munição baixa quando o alvo não está colado, e em curta distância só recarrega quando o pente está quase seco; pausas variam com paciência/impulso/estratégia.
-- **Pesadelo mais inteligente, não só números no máximo:** valores brutos de mira/reação do Pesadelo deixaram de ser todos o extremo máximo; a força vem de táticas exclusivas do nível 3 (foco coordenado com menor custo de multidão, aproximação para skills corpo a corpo, flanco variado, maior intensidade de humor/fúria, cadência de habilidades e uso real das habilidades dos BOWs), mantendo velocidade honesta e sem trapaça de status.
-- **Formulários e telemetria:** logs de bots mostram variante, humor, alvo, morte/ranque e cada habilidade de sobrevivente/criatura usada; novos testes cobrem classificação por prefab, alvos transformados, fúria, personalidades, sequência de `St8c`/`PrecedeID` e habilidades de criatura emitidas pelo fluxo real.
-
-
-## 1.0.0 RC4 (27/12/2026)
-
-### Adicionado
-- **Relatar um bug** e **Sobre**, em Opções > Sistema > Programa: o primeiro abre a página de problemas do projeto no GitHub; o segundo explica o que é o RE:NASCIDO, de onde veio e os créditos.
-- **Moedas RE** no "Colocar a conta no máximo": todas as de sobreviventes e criaturas são desbloqueadas no nível máximo, junto com os itens. Continuam só na conta no máximo, e **Voltar ao meu progresso** desfaz.
-- Quatro ajustes finos novos para os bots na dificuldade Personalizada: velocidade da mira, antecipação do alvo, memória do alvo e uso de habilidades.
-
-### Alterado
-- **IA dos bots repensada** nas três dificuldades: perseguem, se aproximam, recuam, flanqueiam, empurram atrás de quem sumiu da vista, desviam e miram com antecipação e velocidade de mira. Longe do alvo (além de `catchup`) correm com a arma abaixada; em combate recarregam durante as pausas quando a munição está baixa, procuram cobertura sem linha de visão para recarregar, dão prioridade a criatura colada e só usam habilidades quando estão lutando. As dificuldades mudam também a mira, a memória e a chance de usar habilidades.
-- **Bots zumbis/criaturas** perseguem só os sobreviventes, param na distância de ataque, atacam sem parar e usam as habilidades especiais e a definitiva conforme a dificuldade. Quando não há ninguém para perseguir, andam pelo mapa em vez de ficar parados.
-- **Bots sobreviventes** usam as habilidades do personagem em combate e continuam atirando enquanto andam e desviam.
-- **Conquistas no Externo** agora acompanham o registro do próprio jogo no save, além da lista da emulação e da cópia do launcher: o que o jogo marca como concluído aparece no launcher, e o que é marcado no launcher vale no jogo.
-
-### Corrigido
-- Bots criaturas ficavam parados olhando para outros zumbis em vez de perseguir e atacar os sobreviventes.
-- Um bot podia ser tratado como criatura ou sobrevivente errado quando a rodada recomeçava, e ficava parado ou com comportamento trocado.
-- Conquistas ganhas jogando no modo Externo não apareciam no launcher nem no save quando o emulador não registrava.
-- Na troca de um bot por uma pessoa, a pessoa que herdava o lugar não é mais tratada como bot nem como criatura pela IA dos outros bots; a lista de jogadores da conexão é atualizada na hora em que o bot sai; e uma sala de 2 lugares não perde mais a conexão quando o amigo entra no lugar do bot. O sinal de conexão também é renovado se a contagem inicial já tinha vencido.
-- O launcher podia abrir duas janelas independentes se fosse clicado duas vezes na inicialização, e duas cópias do arquivo baixado podiam tentar instalar ao mesmo tempo.
-- Alterações feitas imediatamente antes de uma ação do painel podiam ser descartadas; cliques em fechar durante uma ação longa não respondiam; abrir uma página de leitura dentro de outra perdia o destino do botão Voltar; e o diagnóstico de falha ao abrir o jogo podia ser pulado se um diálogo estivesse aberto.
-- Criar ou remover atalhos nas opções mexia também no bloqueador de conquistas e no firewall; agora mexe só nos atalhos.
-- A remoção não desinstalava o bloqueador de conquistas e podia apagar atalhos antes de detectar que o jogo estava aberto ou que o DLL não podia ser restaurado.
-- Erros do painel/setup/save apareciam sem tradução em inglês e espanhol, e erros antigos de firewall/pastas não eram reconhecidos pelo tradutor.
-- Textos do helper de conquistas da Steam eram lidos com um índice calculado em uma cópia aparada diferente da usada no corte.
-- “Conta no máximo” não permitia voltar ao progresso guardado quando o save atual tinha sido apagado ou corrompido.
-- A conta podia ficar marcada como conquistada no painel sem estar no save do jogo ou na lista da emulação, e a sincronização simultânea podia perder conquistas ou gravar um save parcial.
-- Um visual antigo, quebrado ou de outro mod podia ser aceito só pelo marcador ou sobrescrito; o marcador era gravado antes do pak, deixando o visual parecendo instalado quando a troca falhava.
-- Um pak com contagem de entradas absurda, tamanho declarado gigante ou compressão maior que o declarado podia causar consumo excessivo de memória ou pânico; mapas de navegação com célula inválida podiam quebrar os spots dos bots; offsets do cenário podiam estourar em arquivos modificados.
-- Amenidades do launcher: perda de captura do mouse deixava um arraste preso, o clipboard podia ser usado sem bloqueio válido, e uma falha ao criar o alvo D3D deixava o alvo parcial para o quadro seguinte.
-- A tecla do painel alternava duas vezes quando ficava pressionada, e o painel ficava com escala antiga ao mudar de monitor.
+### Bots, rage and difficulty
+- **Transformation fixed:** each body's form comes from the authoritative prefab (`Character/Player/...` or `Character/BOW/...`) received along with its creation, no longer from the parity of the name/spawn. A player transformed into a creature never gets respawn grace, remains a target even when right next to the bot and keeps the rage the bot already had against them. Creatures now attack **all** players (humans and transformed), including when they are beside them; anyone who gets close breaks the target selection lock.
+- **Survivor abilities:** the `St8c` field (`skillBits`) is now actually filled in (Active+Trigger on the edge, Active during execution, release with an increase of PrecedeID), along with the correct `Precede` request for each character and movement type (full body vs upper body). Bots use attack, defense, device and buff abilities while approaching, fighting, retreating and chasing, not only while standing and shooting. Per-character table in `internal/bots/skills.go` (Leon, Claire, Hunk, Jill, Chris, Ada, Umber Eyes, Canine, Lobo, Night Howl, Tundra and fallback).
+- **Creatures:** real mapping of the controls (R1 = Active Ability 2 / `SPECIAL_SKILL` `0x10`, L1 = Active Ability 1 / `ULTIMATE_SKILL` `0x20`) and an honest profile per BOW: Fat Molded uses R1 Enrage (buff without locking movement; second R1 = leap) and L1 Self Destruct only at melee range (2.2 m) after fighting enraged on Hard/Nightmare, never at 4.5 m; Hunter uses R1 Acid Spray at a distance (8 m, with `LookAt`) and L1 Devour only up close (2.2 m); Jack uses R1 Whirlwind (4.5 m) and L1 punch (2.1 m); Super Tyrant uses R1 leap (5.5 m) and L1 dash (7 m); Nemesis uses R1 Rocket Launcher (holds ~0.85 s aiming and releases to fire, long range) and L1 tentacles (8 m); Lycan/unknown ones stay at short range. No ability starts outside its real range, without LOS/proximity or without the body facing; held attacks root the brain, do not fight with walking and are canceled if the target dies, switches, changes floor, disappears behind cover or gets out of range. A 0.35 m hysteresis in `creature_follow` and a 0.12 s recovery ended the start/stop jitter; each BOW has its own walking speed instead of getting +15% on Nightmare. Death by Self Destruct does not blame a random player for the grudge. Heavy attack (`HEAVY_ATTACK`) comes in on Hard/Nightmare.
+- **Persistent rage and personalities:** the bot is a single entity across survivor and creature and across launcher matches. Deaths to a player generate a per-slot grudge that grows with the number of deaths, survives the transformation of both the player and the bot itself, and influences target choice, aim focus, ability use, approach, risks and impulsive mistakes — with a limit so it never ignores someone right in front of it. The mood changes every few seconds and after deaths among seven personalities (calm, aggressive, vengeful, cautious, unpredictable, hot-blooded, strategist), scaled by difficulty.
+- **New Nightmare difficulty:** fourth option in the selector (Easy, Medium, Hard, Nightmare, Custom), with more aggressive reaction, aim, memory, abilities, rage and mechanics. Easy/Medium use abilities rarely and slowly; Hard/Nightmare use all of them with increasing frequency. Settings saved from RC3/RC4 are migrated automatically to the new presets.
+- **Extra tactics:** roll with three stamina charges and recharge (only against a threat up to 24 m away), roll direction seeking cover, retreat to cover on the map, creature chase with interception based on the target's speed, chance of repositioning/strafe by personality, variation of the flanking angle, and aim focus/reaction adjusted by mood and rage. Aggressive bots with a melee ability ready advance to its range (`WantClose`/pressure) and prioritize that ability over ranged buffs.
+- **End of the jitter and command conflicts:** firing stance (`HOLD_WHEEL|FOCUS_HOLD`) held during the whole burst instead of toggling on every shot; full-body abilities root movement and lock dodges until they finish (before, a roll cut the skill halfway); the start of a skill already zeroes movement on the same tick; the end of a skill emits a clean frame (`St8c=0`, `PrecedeID+1`) with 0.16 s before chaining the next one; reload and skill do not start during the roll's displacement; creatures keep a stable walking phase with hysteresis and no longer overwrite `rotationY` while walking (they stopped fighting with `WHEEL`/`watchDirTarget`).
+- **Trigger and ammo discipline:** bursts get shorter at long range and against fast targets; their size is limited when the magazine is low (it does not empty the magazine in one burst), a tactical reload happens between bursts with low ammo when the target is not right up close, and at short distance it only reloads when the magazine is almost dry; pauses vary with patience/impulse/strategy.
+- **Smarter Nightmare, not just maxed-out numbers:** Nightmare's raw aim/reaction values are no longer all at the extreme maximum; the strength comes from tactics exclusive to level 3 (coordinated focus with a lower crowding cost, approach for melee skills, varied flanking, higher mood/rage intensity, ability cadence and real use of the BOW abilities), keeping an honest speed and no status cheating.
+- **Forms and telemetry:** bot logs show variant, mood, target, death/rank and each survivor/creature ability used; new tests cover classification by prefab, transformed targets, rage, personalities, the `St8c`/`PrecedeID` sequence and creature abilities emitted by the real flow.
 
 
-### Segurança e estabilidade
-- **Servidor e entrada de amigos:** a resposta de descoberta do servidor agora é assinada com IP, porta e dados do anúncio; a resposta de entrada também é assinada, e o endereço precisa bater com o servidor contactado. Nonces de jogadores são validados e únicos.
-- **Sessões e transporte:** quem é removido da sala perde a sessão na hora; alertas DTLS fortes só encerram conexões autenticadas; o primeiro contato DTLS é respondido sem alocar estado; limites de memória e de pacotes foram adicionados a streams, fragmentos, listas retidas, mensagens e bots.
-- **Servidor HTTP local:** páginas da web abertas no navegador não conseguem mais falar com a API local nem com o WebSocket de notificações; tipos de conteúdo de formulário também são recusados.
-- **Launcher:** uma segunda abertura não cria outra janela nem outra instalação; configurações são gravadas de forma atômica e não se perdem ao fechar durante uma alteração; a janela fecha de forma limpa durante ações longas.
-- **Instalação e remoção:** o bloqueador de conquistas é instalado de forma atômica, recria o marcador se ele sumir e restaura o DLL original mesmo sem o marcador; a remoção limpa também regras amplas do firewall, confirma a limpeza e só apaga atalhos depois de validar o jogo; o executável do jogo configurado é respeitado também ao remover e ao instalar.
-- **Firewall e ferramentas do sistema:** `netsh.exe` e `rundll32.exe` são chamados pelo diretório de sistema real, não por `PATH`/`SystemRoot`; a pasta do jogo só é aceita com `re_chunk_000.pak`.
-- **Save, conquistas e conta no máximo:** escrita atômica com temporário único e verificação antes da troca; `Unlock`/`SetCleared` não deixam o save pela metade em erro; sincronização de conquistas serializada; “Voltar ao meu progresso” funciona mesmo com o save atual apagado ou corrompido.
-- **Arquivos do jogo:** o visual só é reconhecido com o pak válido, outro mod nunca é sobrescrito, o marcador é gravado depois do pak e os arquivos embutidos não são descompactados a cada checagem; leitura de pak, navegação e offsets do cenário têm limites contra arquivos malformados.
-- **Painel no jogo:** o executável externo configurado é reconhecido, a tecla não alterna mais por auto-repeat e o DPI acompanha a mudança de monitor.
-- **Mensagens e versão:** erros de instalação, save, firewall e pastas aparecem traduzidos em PT/EN/ES; o build injeta a versão da tag para o executável e a release nunca ficarem diferentes.
+## 1.0.0 RC4 (2026-12-27)
 
-### Ainda não testado
-- Uma partida completa com o jogo real nesta RC4 (bots, criaturas e dois PCs pelo Radmin VPN), nem conquistas em um perfil real da Steam.
-- O fluxo completo de instalação/remoção/UAC em um Windows limpo e o jogo aberto durante atualização/remoção; os testes no Windows cobriram o launcher, o painel, o setup (atalhos, bloqueador, save), a rede e os arquivos do jogo.
+### Added
+- **Report a bug** and **About**, in Options > System > Program: the first opens the project's issues page on GitHub; the second explains what RE:NASCIDO is, where it came from and the credits.
+- **RE coins** in "Max out the account": all the survivor and creature ones are unlocked at the maximum level, along with the items. They remain only in the maxed-out account, and **Restore my progress** undoes it.
+- Four new fine settings for bots on the Custom difficulty: aim tracking, target lead, target memory and ability use.
 
-## 1.0.0 RC3 (27/12/2026)
+### Changed
+- **Bot AI rethought** on all three difficulties: they chase, approach, retreat, flank, push after whoever went out of sight, dodge and aim with lead and aim tracking. Far from the target (beyond `catchup`) they run with the weapon lowered; in combat they reload during pauses when ammo is low, look for cover with no line of sight to reload, give priority to a creature right up close and only use abilities when they are fighting. The difficulties also change aim, memory and the chance of using abilities.
+- **Zombie/creature bots** chase only the survivors, stop at attack distance, attack nonstop and use the special and ultimate abilities according to the difficulty. When there is no one to chase, they walk around the map instead of standing still.
+- **Survivor bots** use the character's abilities in combat and keep shooting while walking and dodging.
+- **Achievements on External** now follow the game's own record in the save, in addition to the emulation's list and the launcher's copy: what the game marks as completed shows up in the launcher, and what is marked in the launcher counts in the game.
 
-### Adicionado
-- **Passe Premium e pacotes de visuais** liberados para todo mundo. Eles saíram da loja e não dá mais para comprar. "Colocar a conta no máximo" libera todos os itens de uma vez, com a conquista do nível 10 do Passe de Batalha.
-- **Conquistas**, em Opções > Jogo: mostra as 12 do jogo e libera todas ou só as escolhidas. Na Steam, são as do perfil da pessoa, e o launcher pergunta antes de mudar.
-- No Externo, as conquistas ganhas jogando aparecem no canto da tela, com um som, e ficam guardadas no launcher.
-- **Amigos**, no menu principal: quem está hospedando, quem está no seu servidor e quando cada pessoa apareceu. Dá para pôr apelido, deixar entrar direto, perguntar antes, bloquear, tirar do servidor e tirar da lista.
-- O painel do jogo abre pelo controle: segure View + Menu. Dá para trocar por L3 + R3 ou desligar.
-- Com o jogo na frente e uma sala aberta, Ctrl+V digita a senha da sala. O F8 também tem um botão para isso.
+### Fixed
+- Creature bots stood still looking at other zombies instead of chasing and attacking the survivors.
+- A bot could be treated as the wrong creature or survivor when the round restarted, and stood still or had swapped behavior.
+- Achievements earned by playing in External mode did not show up in the launcher or in the save when the emulator did not record them.
+- When a bot was replaced by a person, the person who inherited the spot is no longer treated as a bot or as a creature by the other bots' AI; the connection's player list is updated the moment the bot leaves; and a 2-spot room no longer loses the connection when the friend takes the bot's spot. The connection signal is also renewed if the initial countdown had already expired.
+- The launcher could open two independent windows if it was clicked twice at startup, and two copies of the downloaded file could try to install at the same time.
+- Changes made immediately before a panel action could be discarded; clicks on close during a long action did not respond; opening a reading page inside another lost the Back button's destination; and the diagnosis of a failure to open the game could be skipped if a dialog was open.
+- Creating or removing shortcuts in the options also touched the achievement blocker and the firewall; now it touches only the shortcuts.
+- Removal did not uninstall the achievement blocker and could delete shortcuts before detecting that the game was open or that the DLL could not be restored.
+- Panel/setup/save errors appeared untranslated in English and Spanish, and old firewall/folder errors were not recognized by the translator.
+- Texts from the Steam achievement helper were read with an index computed on a trimmed copy different from the one used in the cut.
+- "Max out the account" did not allow going back to the saved progress when the current save had been deleted or corrupted.
+- The account could be marked as achieved in the panel without being in the game's save or in the emulation's list, and simultaneous syncing could lose achievements or write a partial save.
+- An old, broken or other mod's look could be accepted just by the marker or overwritten; the marker was written before the pak, leaving the look appearing installed when the swap failed.
+- A pak with an absurd entry count, a giant declared size or compression larger than declared could cause excessive memory consumption or a panic; navigation maps with an invalid cell could break the bots' spots; scenery offsets could overflow in modified files.
+- Launcher niceties: losing mouse capture left a drag stuck, the clipboard could be used without a valid lock, and a failure to create the D3D target left the partial target for the next frame.
+- The panel key toggled twice when held down, and the panel kept the old scale when changing monitors.
 
-### Alterado
-- A dificuldade ganhou a opção Personalizada, e os doze ajustes aparecem logo abaixo dela em Jogar com bots, Hospedar e Opções > Bots.
-- "Completar com bots" vem ligado e preenche a partida até 6 lugares, qualquer que seja a quantidade escolhida em Jogar com bots.
-- Copiar a senha copia só a senha, sem o texto em volta.
-- Os bots escolhem o alvo entre todos na partida, pessoas e bots. Antes só iam atrás de quem hospeda.
 
-### Corrigido
-- Quem entrava no jogo de um amigo caía com "Caiu a conexão com a rede" poucos segundos depois de todos entrarem, quando havia bots: os bots não respondiam ao jogo dos convidados.
-- Um bot podia ficar com o lugar de uma pessoa na sala com senha. Agora ele sai quando alguém chega.
-- Quem fechava o jogo continuava ocupando um lugar vazio na sala.
-- O lugar guardado para um amigo ficava vazio para sempre se ele não entrasse. Agora é guardado por 2 minutos, e depois um bot completa. Se o amigo chegar mais tarde, o bot sai.
-- Quem hospeda podia ser desconectado quando um bot dava o lugar para uma pessoa.
-- O launcher continuava mostrando os botões do controle quando a pessoa voltava para o mouse.
-- O ícone na barra do Windows às vezes aparecia vazio.
+### Security and stability
+- **Server and friends joining:** the server's discovery response is now signed with IP, port and announcement data; the join response is also signed, and the address has to match the server contacted. Player nonces are validated and unique.
+- **Sessions and transport:** anyone removed from the room loses the session immediately; strong DTLS alerts only end authenticated connections; the first DTLS contact is answered without allocating state; memory and packet limits were added to streams, fragments, held lists, messages and bots.
+- **Local HTTP server:** web pages open in the browser can no longer talk to the local API or to the notification WebSocket; form content types are also refused.
+- **Launcher:** a second opening does not create another window or another installation; settings are written atomically and are not lost when closing during a change; the window closes cleanly during long actions.
+- **Installation and removal:** the achievement blocker is installed atomically, recreates the marker if it disappears and restores the original DLL even without the marker; removal also cleans up broad firewall rules, confirms the cleanup and only deletes shortcuts after validating the game; the configured game executable is respected both when removing and when installing.
+- **Firewall and system tools:** `netsh.exe` and `rundll32.exe` are called from the real system directory, not via `PATH`/`SystemRoot`; the game folder is only accepted with `re_chunk_000.pak`.
+- **Save, achievements and maxed-out account:** atomic writing with a unique temporary file and verification before the swap; `Unlock`/`SetCleared` do not leave the save half-done on error; achievement syncing is serialized; "Restore my progress" works even with the current save deleted or corrupted.
+- **Game files:** the look is only recognized with a valid pak, another mod is never overwritten, the marker is written after the pak and the embedded files are not decompressed on every check; reading of the pak, navigation and scenery offsets have limits against malformed files.
+- **In-game panel:** the configured external executable is recognized, the key no longer toggles by auto-repeat and the DPI follows the change of monitor.
+- **Messages and version:** installation, save, firewall and folder errors appear translated in PT/EN/ES; the build injects the tag's version so the executable and the release are never different.
 
-### Ainda não testado
-- Uma partida com bots entre dois PCs de verdade, do começo ao fim, depois destas correções. Os testes automáticos simulam os dois jogos.
-- Os itens do Passe Premium e dos pacotes vistos dentro do jogo. O jogo reconheceu os 9 pacotes em uma cópia separada.
-- Conquistas em um perfil da Steam. A conversa com a Steam foi testada com um emulador.
-- O atalho do controle e o Ctrl+V da senha com o jogo aberto.
+### Not yet tested
+- A complete match with the real game on this RC4 (bots, creatures and two PCs over Radmin VPN), nor achievements on a real Steam profile.
+- The complete installation/removal/UAC flow on a clean Windows and the game open during update/removal; the tests on Windows covered the launcher, the panel, the setup (shortcuts, blocker, save), the network and the game files.
 
-## 1.0.0 RC2 (26/12/2026)
+## 1.0.0 RC3 (2026-12-27)
 
-### Adicionado
-- Tudo em um programa só, o `RE-NASCIDO.exe`. Ele se instala sem administrador, prepara o jogo, hospeda, entra, se atualiza e se remove.
-- O launcher acha os servidores na mesma rede, pelo nome. Ninguém precisa mandar nem digitar IP.
-- Pedido para entrar: quem hospeda aceita cada pessoa uma vez, no launcher ou no F8.
-- Jogar com amigos sem senha: todos vão em Partida Padrão > Organizar partida, e a partida começa quando todo mundo estiver procurando. Quem demorar mais de 1 minuto fica para a próxima. A sala com senha continua para quem quiser escolher o mapa.
-- O launcher procura o jogo no PC na primeira vez e já preenche a pasta.
-- "Jogar com bots" ganhou uma página própria, com quantidade, dificuldade, mapa e duração.
-- Se o jogo não abrir, o launcher testa tudo sozinho e mostra só o que falhou.
-- O F8, os avisos e as mensagens de instalar e remover agora aparecem em português, inglês e espanhol.
-- Cada pessoa escolhe o próprio nome.
-- Hospedar em qualquer VPN, ou na rede de casa.
-- Aviso de versão nova, com atualização em um clique.
-- O F8 de quem entra mostra a senha da sala.
+### Added
+- **Premium Pass and costume packs** unlocked for everyone. They have left the store and can no longer be bought. "Max out the account" unlocks all the items at once, with the Battle Pass level 10 achievement.
+- **Achievements**, in Options > Game: shows the game's 12 and unlocks all of them or only the chosen ones. On Steam, they are the ones on the person's profile, and the launcher asks before changing.
+- On External, achievements earned by playing appear in the corner of the screen, with a sound, and are kept in the launcher.
+- **Friends**, in the main menu: who is hosting, who is on your server and when each person was last seen. You can give a nickname, let them join directly, be asked first, block, remove from the server and remove from the list.
+- The game panel opens with the controller: hold View + Menu. You can change it to L3 + R3 or turn it off.
+- With the game in front and a room open, Ctrl+V types the room password. F8 also has a button for this.
 
-### Alterado
-- O menu principal mostra direto os três jeitos de jogar.
-- Opções passou de cinco abas para três (Jogo, Bots e Sistema). O que quase ninguém usa foi para Avançado.
-- "Overlay" agora se chama "Painel no jogo", e o nome do projeto é RE:NASCIDO em todas as telas.
-- O launcher só pergunta antes de sair se houver amigos no servidor ou um jogo aberto.
-- O Windows pede permissão para o firewall só na primeira vez, e não a cada partida.
-- Os programas "Hospedar" e "Instalar Mod" saíram. Os ajustes, a lista de amigos e o visual de quem já usava são aproveitados.
+### Changed
+- Difficulty got the Custom option, and the twelve settings appear right below it in Play with bots, Host and Options > Bots.
+- "Fill with bots" comes turned on and fills the match up to 6 spots, whatever number is chosen in Play with bots.
+- Copying the password copies only the password, without the surrounding text.
+- Bots choose their target among everyone in the match, people and bots. Before, they only went after the host.
 
-### Corrigido
-- Os amigos perdiam o acesso cerca de 40 segundos depois de o servidor abrir: o programa não reconhecia o próprio servidor ligado e apagava as regras do firewall.
-- Em um PC lento, "Jogar com amigos" desistia depois de 10 segundos com "As regras do firewall não ficaram prontas". Agora espera até 1 minuto.
-- O servidor derrubava da sala quem ficasse 10 segundos sem responder, o que acontece em um PC lento carregando o mapa. Agora espera até 1 minuto.
-- Se quem hospeda fechasse e abrisse o servidor de novo, o amigo só voltava fechando o jogo. Agora o launcher dele continua tentando enquanto o jogo estiver aberto.
-- A senha da sala aparecia sem a letra do final, que o jogo exige.
-- Quando o jogo de alguém desistia de esperar em um PC lento, o servidor tratava como ataque e derrubava a conexão.
-- Quem esperava os amigos na Partida Padrão por mais de 2 minutos ficava preso em "Procurando adversários" até reabrir o jogo. Agora a busca continua enquanto a pessoa estiver conectada.
-- Em um PC lento, a partida com bots podia nunca começar: o jogo repetia um pacote antes de ver a resposta, os bots respondiam de novo com outro número, e o jogo passava a ignorar os bots.
-- O launcher podia fechar sozinho depois de muito uso do F8 e dos avisos.
-- Com o jogo já aberto, "Abrir o jogo" parecia não fazer nada. Agora traz o jogo para a frente.
-- Se o jogo abrisse e fechasse na mesma hora, o launcher não dizia nada. Agora ele avisa e procura o motivo.
-- O aviso de que o RE:NASCIDO foi removido saía no idioma do Windows, e não no escolhido.
-- Na preparação, o launcher dizia "Jogo não encontrado" enquanto ainda procurava.
-- Uma das dicas de carregamento cobria o texto "Mudar Dica".
-- "Procurar atualização" culpava a internet quando a página do projeto não estava pública.
-- "Testar tudo" acusava um problema na porta do servidor que não existia.
-- Com o jogo ainda carregando, o F8 abria, mas as setas e o Enter não respondiam.
+### Fixed
+- Anyone joining a friend's game dropped with "The network connection was lost" a few seconds after everyone had joined, when there were bots: the bots did not respond to the guests' game.
+- A bot could keep a person's spot in the password room. Now it leaves when someone arrives.
+- Anyone who closed the game kept occupying an empty spot in the room.
+- The spot saved for a friend stayed empty forever if they did not join. Now it is saved for 2 minutes, and then a bot fills it. If the friend arrives later, the bot leaves.
+- The host could be disconnected when a bot gave its spot to a person.
+- The launcher kept showing the controller buttons when the person went back to the mouse.
+- The icon on the Windows taskbar sometimes appeared empty.
 
-### Ainda não testado
-- Uma partida entre pessoas do começo ao fim. Em duas máquinas virtuais sem placa de vídeo, o servidor junta os dois na Partida Padrão, mas os jogos são lentos demais e desistem antes de o mapa abrir. Pela sala com senha, os dois chegaram ao mapa e caíram logo depois.
-- A atualização em um clique, que depende de o projeto estar público.
-- Um controle de verdade.
+### Not yet tested
+- A match with bots between two real PCs, from start to finish, after these fixes. The automated tests simulate the two games.
+- The Premium Pass and pack items seen inside the game. The game recognized the 9 packs on a separate copy.
+- Achievements on a Steam profile. The communication with Steam was tested with an emulator.
+- The controller shortcut and Ctrl+V of the password with the game open.
 
-## 1.0.0 RC (25/12/2026)
+## 1.0.0 RC2 (2026-12-26)
 
-Primeira versão candidata pública. A numeração recomeça em 1.0.0.
+### Added
+- Everything in a single program, `RE-NASCIDO.exe`. It installs itself without administrator, sets up the game, hosts, joins, updates and removes itself.
+- The launcher finds servers on the same network, by name. No one needs to send or type an IP.
+- Join request: the host accepts each person once, in the launcher or with F8.
+- Playing with friends without a password: everyone goes to Standard Match > Start Matchmaking, and the match starts when everyone is searching. Anyone who takes more than 1 minute waits for the next one. The password room remains for those who want to choose the map.
+- The launcher looks for the game on the PC the first time and fills in the folder.
+- "Play with bots" got its own page, with number, difficulty, map and duration.
+- If the game does not open, the launcher tests everything by itself and shows only what failed.
+- F8, the notices and the install and remove messages now appear in Portuguese, English and Spanish.
+- Each person chooses their own name.
+- Hosting on any VPN, or on the home network.
+- New version notice, with one-click update.
+- The F8 of whoever joins shows the room password.
 
-### Adicionado
-- Launcher nativo do Windows, no estilo dos menus do Resident Evil Requiem, em português, inglês e espanhol, com teclado, mouse e controle.
-- Partidas contra 1 a 5 bots, com três dificuldades, 11 personagens e ajuste fino.
-- Partidas com amigos pelo Radmin VPN, só para os IPs da lista, com regras temporárias no Firewall do Windows.
-- Bots completando a sala com amigos (desligado por padrão).
-- Overlay por cima do jogo (F8), avisos rápidos e código da sala automático.
-- Origem do jogo: Steam ou Externo (uma pasta escolhida).
-- "Conta no máximo", opcional, com o progresso anterior guardado.
-- "Testar tudo", que confere jogo, servidor, rede, firewall e overlay.
-- Instaladores "Hospedar" e "Instalar Mod", com guia ilustrado.
-- Visual próprio dentro do jogo.
+### Changed
+- The main menu directly shows the three ways to play.
+- Options went from five tabs to three (Game, Bots and System). What almost nobody uses went to Advanced.
+- "Overlay" is now called "In-game panel", and the project's name is RE:NASCIDO on every screen.
+- The launcher only asks before quitting if there are friends on the server or a game open.
+- Windows asks for firewall permission only the first time, and not for every match.
+- The "Hospedar" and "Instalar Mod" programs are gone. The settings, friends list and look of anyone who was already using them are carried over.
 
-### Corrigido
-- O jogo fechava sozinho perto de 2 minutos em partidas com bots.
-- A tecla F8 não respondia dentro do jogo.
-- O jogo parava na tela de EULA sem os servidores oficiais.
+### Fixed
+- Friends lost access about 40 seconds after the server opened: the program did not recognize its own running server and deleted the firewall rules.
+- On a slow PC, "Play with friends" gave up after 10 seconds with "The firewall rules were not ready". Now it waits up to 1 minute.
+- The server dropped from the room anyone who went 10 seconds without answering, which happens on a slow PC loading the map. Now it waits up to 1 minute.
+- If the host closed and reopened the server, the friend could only get back by closing the game. Now their launcher keeps trying while the game is open.
+- The room password appeared without the final letter, which the game requires.
+- When someone's game gave up waiting on a slow PC, the server treated it as an attack and dropped the connection.
+- Anyone who waited for friends in the Standard Match for more than 2 minutes got stuck on "Searching for opponents" until reopening the game. Now the search continues while the person is connected.
+- On a slow PC, the match with bots might never start: the game repeated a packet before seeing the response, the bots answered again with another number, and the game started ignoring the bots.
+- The launcher could close by itself after heavy use of F8 and the notices.
+- With the game already open, "Open the game" seemed to do nothing. Now it brings the game to the front.
+- If the game opened and closed right away, the launcher said nothing. Now it warns and looks for the reason.
+- The notice that RE:NASCIDO had been removed came out in the Windows language, and not the chosen one.
+- During setup, the launcher said "Game not found" while it was still searching.
+- One of the loading tips covered the "Change Tip" text.
+- "Check for updates" blamed the internet when the project page was not public.
+- "Run tests" reported a problem on the server port that did not exist.
+- With the game still loading, F8 opened, but the arrows and Enter did not respond.
 
-### Alterado
-- A interface em HTML e WebView2 foi substituída pela janela nativa.
-- O programa não chama mais o PowerShell para o firewall nem para o atalho.
+### Not yet tested
+- A match between people from start to finish. On two virtual machines without a graphics card, the server brings the two together in the Standard Match, but the games are too slow and give up before the map opens. Through the password room, both reached the map and dropped right after.
+- One-click updating, which depends on the project being public.
+- A real controller.
 
-### Ainda não testado
-- Um amigo entrando de outro PC e uma partida entre pessoas.
-- Um controle de verdade.
-- Os instaladores no PC de outra pessoa.
+## 1.0.0 RC (2026-12-25)
 
+First public release candidate. Numbering starts over at 1.0.0.
+
+### Added
+- Native Windows launcher, in the style of the Resident Evil Requiem menus, in Portuguese, English and Spanish, with keyboard, mouse and controller.
+- Matches against 1 to 5 bots, with three difficulties, 11 characters and fine tuning.
+- Matches with friends over Radmin VPN, only for the IPs on the list, with temporary rules in the Windows Firewall.
+- Bots filling the room with friends (off by default).
+- Overlay on top of the game (F8), quick notices and automatic room code.
+- Game source: Steam or External (a chosen folder).
+- "Max out the account", optional, with the previous progress saved.
+- "Run tests", which checks game, server, network, firewall and overlay.
+- "Hospedar" and "Instalar Mod" installers, with an illustrated guide.
+- Own look inside the game.
+
+### Fixed
+- The game closed by itself at around 2 minutes in matches with bots.
+- The F8 key did not respond inside the game.
+- The game stopped at the EULA screen without the official servers.
+
+### Changed
+- The HTML and WebView2 interface was replaced by the native window.
+- The program no longer calls PowerShell for the firewall or for the shortcut.
+
+### Not yet tested
+- A friend joining from another PC and a match between people.
+- A real controller.
+- The installers on someone else's PC.

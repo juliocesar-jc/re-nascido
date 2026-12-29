@@ -1,15 +1,15 @@
-# compilador e arquivos temporários: cada PC tem o seu
-/ferramentas/go-*/
-/ferramentas/gocache/
-/ferramentas/gopath/
-/ferramentas/*.git/
+# compiler and temporary files: each PC has its own
+/tools/go-*/
+/tools/gocache/
+/tools/gopath/
+/tools/*.git/
 
-# resultado da montagem
-/prontos/
+# what the build makes
+/dist/
 *.exe
 *.zip
 
-# dados de quem usa: nunca entram no repositório
+# data of whoever uses it: never goes in the repository
 conta-guardada/
 logs/
 players.json
@@ -23,9 +23,9 @@ aviso.txt
 data00-1.bin
 localconfig.vdf*
 
-# binário pronto, que não usamos: o nosso é compilado do código
+# the game's
 steam_api64.dll
 
-# montados a partir do jogo de cada um (internal/navmake); os testes usam, se estiverem aqui
-/codigo/data/nav/
-/codigo/data/mcol/
+# made out of each person's own game (internal/navmake); the tests use them if they are here
+/src/data/nav/
+/src/data/mcol/

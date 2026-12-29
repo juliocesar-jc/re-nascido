@@ -1,10 +1,10 @@
-# O Dependabot confere uma vez por semana se há versão nova do que o projeto usa e abre um PR para cada atualização.
-# Falhas de segurança (CVEs) não esperam a semana: o GitHub avisa e abre o PR na hora.
-# Para aceitar um PR dele: espere os testes ficarem verdes e comente /juntar (docs/publicar-uma-versao.md).
+# Once a week Dependabot looks for new versions of what the project uses, and opens a PR for each update.
+# Security flaws (CVEs) do not wait for the week: GitHub tells about them and opens the PR right away.
+# To take one of its PRs: wait for the tests to be green and comment /merge (docs/releasing.md).
 version: 2
 updates:
-  - package-ecosystem: gomod # bibliotecas do programa; a cópia em codigo/vendor é atualizada junto
-    directory: /codigo
+  - package-ecosystem: gomod # bibliotecas do programa; a cópia em src/vendor é atualizada junto
+    directory: /src
     schedule:
       interval: weekly
       day: monday
@@ -12,8 +12,8 @@ updates:
       timezone: America/Sao_Paulo
     open-pull-requests-limit: 5
     commit-message:
-      prefix: "Biblioteca"
-  - package-ecosystem: github-actions # as ações usadas em .github/workflows
+      prefix: "Library"
+  - package-ecosystem: github-actions # the actions used in .github/workflows
     directory: /
     schedule:
       interval: weekly
@@ -24,5 +24,5 @@ updates:
     commit-message:
       prefix: "GitHub Actions"
     groups:
-      acoes:
+      actions:
         patterns: ["*"]

@@ -1,6 +1,8 @@
 <div align="center">
 
-<img src="docs/midia/banner.jpg" alt="RE:NASCIDO" width="100%">
+**Português** · [English](README.en.md)
+
+<img src="docs/media/banner.jpg" alt="RE:NASCIDO" width="100%">
 
 # RE:NASCIDO
 
@@ -16,7 +18,7 @@ Com amigos pelo Radmin VPN ou sozinho contra bots.
 </div>
 
 <div align="center">
-<img src="docs/midia/launcher.gif" alt="O launcher em uso: menu, hospedar, aceitar um amigo e entrar no jogo de alguém" width="800">
+<img src="docs/media/launcher.gif" alt="O launcher em uso: menu, hospedar, aceitar um amigo e entrar no jogo de alguém" width="800">
 </div>
 
 ## Trailer
@@ -25,7 +27,7 @@ Com amigos pelo Radmin VPN ou sozinho contra bots.
 
 | Trailer | Versão com outra música |
 |:---:|:---:|
-| [![Assistir ao trailer no YouTube](docs/midia/trailer.jpg)](https://youtu.be/77dyty4q0oo) | [![Assistir à versão com outra música no YouTube](docs/midia/trailer-2.jpg)](https://youtu.be/BIhXDr3Pnh0) |
+| [![Assistir ao trailer no YouTube](docs/media/trailer.jpg)](https://youtu.be/77dyty4q0oo) | [![Assistir à versão com outra música no YouTube](docs/media/trailer-2.jpg)](https://youtu.be/BIhXDr3Pnh0) |
 
 <em>Clique para assistir no YouTube</em>
 </div>
@@ -54,7 +56,7 @@ Resident Evil e Re:Verse são marcas da Capcom. Este é um projeto de fã não o
 *Resident Evil and Re:Verse are trademarks of Capcom. This is an unofficial fan project, not affiliated with or endorsed by Capcom.*
 
 <div align="center">
-<img src="docs/midia/partida.gif" alt="Trechos de uma partida com 5 bots na Delegacia" width="600">
+<img src="docs/media/match.gif" alt="Trechos de uma partida com 5 bots na Delegacia" width="600">
 <br><em>Partida com 5 bots na Delegacia, jogada pelo launcher</em>
 </div>
 
@@ -74,7 +76,7 @@ Resident Evil e Re:Verse são marcas da Capcom. Este é um projeto de fã não o
 
 Na primeira vez, o launcher procura o jogo no seu PC e pergunta o seu nome. Clique em **Preparar e continuar** e pronto.
 
-![Preparar o jogo](docs/midia/preparar.jpg)
+![Preparar o jogo](docs/media/setup.jpg)
 
 ### Sozinho, contra bots
 
@@ -112,13 +114,13 @@ Na Partida com Senha só jogam pessoas. Bots nunca entram nela, seja qual for a 
 
 | Hospedar | Entrar |
 |---|---|
-| ![Página de hospedar, com os amigos procurando partida](docs/midia/hospedar.jpg) | ![Lista de servidores na rede](docs/midia/entrar.jpg) |
+| ![Página de hospedar, com os amigos procurando partida](docs/media/host.jpg) | ![Lista de servidores na rede](docs/media/join.jpg) |
 
 ## O launcher
 
 ### Menu principal
 
-![Menu principal](docs/midia/menu.jpg)
+![Menu principal](docs/media/menu.jpg)
 
 No canto direito ficam o seu nome e um cardiograma, que mostra como está o servidor: parado, abrindo o jogo, tudo ligado ou em partida.
 
@@ -145,13 +147,13 @@ Pode trocar entre o controle, o teclado e o mouse a qualquer momento.
 
 ### Jogar com bots
 
-![Página Jogar com bots](docs/midia/jogar-com-bots.jpg)
+![Página Jogar com bots](docs/media/play-with-bots.jpg)
 
 | Item | O que muda |
 |---|---|
 | **Bots** | De 1 a 5 |
-| **Dificuldade** | Fácil, Médio, Difícil, **Pesadelo** ou Personalizada. Na Personalizada, dezesseis ajustes de mira, tiro, movimento e habilidades aparecem logo abaixo; os bots usam habilidades, esquivas, fúria e personalidades que mudam durante a partida |
-| **Mapa** | Aleatório, Delegacia de Raccoon City, Casa dos Baker, Vilarejo, Tutorial ou Área de treino. Escolher o mapa é experimental |
+| **Dificuldade** | Fácil, Médio, Difícil, **Pesadelo** ou Personalizada. Na Personalizada, dezesseis ajustes de mira, tiro, movimento e habilidades aparecem logo abaixo; os bots usam habilidades, esquivas, fúria e personalidades que mudam durante a partida. Eles só começam a se mexer quando a contagem termina, como você |
+| **Mapa** | Aleatório, Delegacia de Raccoon City, Casa dos Baker, Vilarejo, Tutorial ou Área de treino. Escolher o mapa é experimental. No Tutorial e na Área de treino, só o mapa é usado: as mensagens, as missões e os bonecos ficam de fora da partida |
 | **Duração** | De 1 a 30 minutos; o padrão do jogo é 5. O relógio do jogo conta a partir do tempo escolhido. Vale contra bots e com amigos |
 | **Nomes e personagens** | Abre a aba Bots, em Opções |
 
@@ -167,7 +169,7 @@ A quantidade de bots e o mapa valem só para o jogo com bots. A duração vale t
 | **Dificuldade** | A mesma de Jogar com bots, com os ajustes logo abaixo na Personalizada |
 | **Amigos** | Abre a lista de quem você conhece |
 
-![Pedido para entrar](docs/midia/pedido.jpg)
+![Pedido para entrar](docs/media/request.jpg)
 
 ### Entrar no jogo de um amigo
 
@@ -175,7 +177,7 @@ Os servidores da sua rede aparecem pelo nome, sem IP. Se nenhum aparecer em algu
 
 ### Amigos
 
-![Página Amigos](docs/midia/amigos.jpg)
+![Página Amigos](docs/media/friends.jpg)
 
 A lista se preenche sozinha, com quem você já aceitou e com quem já recebeu você. Ela mostra quem está com o servidor aberto agora, quem está no seu e quando cada pessoa apareceu pela última vez. Em cada pessoa dá para:
 
@@ -187,7 +189,7 @@ A lista se preenche sozinha, com quem você já aceitou e com quem já recebeu v
 
 ### Opções > Jogo
 
-![Aba Jogo](docs/midia/opcoes-jogo.jpg)
+![Aba Jogo](docs/media/options-game.jpg)
 
 - **Seu nome:** o que seus amigos veem na lista de servidores e dentro do jogo.
 - **Origem do jogo:** **Steam** acha o jogo sozinha. **Externo** usa a pasta que você escolher, e reconhece o programa do jogo mesmo com outro nome.
@@ -200,11 +202,11 @@ A lista se preenche sozinha, com quem você já aceitou e com quem já recebeu v
 
 O Passe Premium e os pacotes não dependem da conta no máximo, e cada um liga e desliga sozinho. A mudança vale a partir da próxima vez que o jogo abrir pelo launcher, e o que estiver ligado continua liberado até você fechar o jogo, também depois de uma queda de conexão. Eles saíram da loja e não dá mais para comprar.
 
-![Página Conquistas](docs/midia/conquistas.jpg)
+![Página Conquistas](docs/media/achievements.jpg)
 
 ### Opções > Bots
 
-![Aba Bots](docs/midia/opcoes-bots.jpg)
+![Aba Bots](docs/media/options-bots.jpg)
 
 A dificuldade, o comportamento, o nome e o personagem de cada bot. Os personagens são Leon, Claire, Hunk, Jill, Ada, Chris, Umber Eyes, Canine, Lobo, Night Howl e Tundra, ou aleatório.
 
@@ -247,7 +249,7 @@ O ajuste fino aparece logo abaixo da dificuldade quando ela está em **Personali
 
 | Sistema | Testar tudo |
 |---|---|
-| ![Aba Sistema](docs/midia/opcoes-sistema.jpg) | ![Resultado do Testar tudo](docs/midia/testar-tudo.jpg) |
+| ![Aba Sistema](docs/media/options-system.jpg) | ![Resultado do Testar tudo](docs/media/test-everything.jpg) |
 
 - **Idioma:** português, inglês ou espanhol. Vale também para o F8.
 - **Testar tudo:** confere o jogo, o servidor, a rede, o firewall e o painel no jogo. Não muda nada. Se o jogo não abrir, o launcher faz esse teste sozinho e mostra só o que falhou.
@@ -263,7 +265,7 @@ O ajuste fino aparece logo abaixo da dificuldade quando ela está em **Personali
 
 <br>
 
-![Página Avançado](docs/midia/avancado.jpg)
+![Página Avançado](docs/media/advanced.jpg)
 
 - **Quem hospeda:** **Você**, com bots que jogam por conta própria, ou uma **partida gravada**, com um bot que repete o que foi gravado.
 - **Conteúdo do jogo:** define quais personagens aparecem. A 3.5, recomendada, tem todos.
@@ -276,12 +278,12 @@ O ajuste fino aparece logo abaixo da dificuldade quando ela está em **Personali
 
 | English | Español |
 |---|---|
-| ![Menu em inglês](docs/midia/menu-en.jpg) | ![Menu em espanhol](docs/midia/menu-es.jpg) |
+| ![Menu em inglês](docs/media/menu-en.jpg) | ![Menu em espanhol](docs/media/menu-es.jpg) |
 
 ## Dentro do jogo (F8)
 
 <div align="center">
-<img src="docs/midia/painel.jpg" alt="O painel do F8, com um amigo pedindo para entrar" width="720">
+<img src="docs/media/overlay.jpg" alt="O painel do F8, com um amigo pedindo para entrar" width="720">
 </div>
 
 O F8 abre o RE:NASCIDO por cima da partida, sem Alt+Tab. Use as setas e Enter, ou o mouse. No controle, segure **View + Menu** por meio segundo, ande com o direcional, confirme com A e feche com B. O jogo não pausa e continua lendo o controle, então abra o painel em um lugar seguro.
@@ -407,51 +409,42 @@ flowchart LR
 
 O jogo aceita outro servidor por uma opção de inicialização dele mesmo, `/Rebe/HjmUriStr:http://<ip>:5080`. É ela que o launcher usa.
 
-Para ir mais fundo, veja [arquitetura](codigo/docs/architecture.md), [protocolo](codigo/docs/protocol.md), [bots](codigo/docs/bots.md) e [navegação](codigo/docs/navigation.md), em inglês.
+Para ir mais fundo, veja [arquitetura](src/docs/architecture.md), [protocolo](src/docs/protocol.md), [bots](src/docs/bots.md) e [navegação](src/docs/navigation.md), em inglês.
 
-## Política de assinatura de código (Code signing policy)
+## Privacidade
 
-O pedido de assinatura digital gratuita para projetos de código aberto está em andamento. **Enquanto ele não for aprovado, o `RE-NASCIDO.exe` não é assinado**, e o Windows mostra o aviso descrito em [Algo não funciona?](#algo-não-funciona). Depois de aprovado, vale o que está abaixo.
-
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
-
-- **De onde vem o arquivo assinado:** só do código deste repositório, montado pelo GitHub com [`assinar.yml`](.github/workflows/assinar.yml), que roda o mesmo `montar-tudo.ps1` descrito em [Montar](#montar). Nenhum arquivo montado em outro lugar é assinado.
-- **Aprovação:** cada versão é aprovada à mão antes de ser assinada.
-- **Quem faz o quê (team roles):**
-  - Autores e revisores (committers and reviewers): [juliocesar-jc](https://github.com/juliocesar-jc), dono do repositório. Toda mudança de outra pessoa entra por pull request e é revisada por ele.
-  - Aprovadores (approvers): [juliocesar-jc](https://github.com/juliocesar-jc).
-- **Privacidade (privacy policy):** este programa não envia nenhuma informação a outros sistemas em rede, a não ser quando pedido por quem o instala ou usa (*this program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it*). Em detalhe: ele consulta a página do projeto no GitHub para saber se há versão nova, sem mandar nada sobre você, e conversa com os PCs dos amigos que você mesmo aceitou, na sua rede ou VPN, para a partida acontecer. Não há coleta de dados nem telemetria.
-- **O que ele muda no PC e como remover:** está em [Segurança](#segurança). O launcher remove tudo em Opções > Sistema.
+O programa não manda nenhuma informação sobre você. Ele só consulta a página do projeto no GitHub para saber se há versão nova, e só fala com outros PCs quando você hospeda, procura ou entra no jogo de um amigo. O que ele muda no PC, e como remover tudo, está em [Segurança](#segurança).
 
 ## Montar
 
 1. Windows 10 ou 11 de 64 bits.
-2. [Go 1.27.5](https://go.dev/dl/), instalado ou extraído em `ferramentas\go-1.27.5`.
+2. [Go 1.27.5](https://go.dev/dl/), instalado ou extraído em `tools\go-1.27.5`.
 3. No PowerShell, nesta pasta:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\montar-tudo.ps1
+powershell -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-Ele testa, compila e deixa o `RE-NASCIDO.exe` em `prontos`. Não baixa nada e não mexe na Steam nem no jogo. O GitHub roda o mesmo script a cada envio.
+Ele testa, compila e deixa o `RE-NASCIDO.exe` em `dist`. Não baixa nada e não mexe na Steam nem no jogo. O GitHub roda o mesmo script a cada envio.
 
 Para montar uma versão com número, acrescente `-Tag v1.0.1`: o número também é gravado nas informações do arquivo, e para isso é preciso ter o Node instalado.
 
-Para mandar uma versão aos jogadores, siga [como publicar uma versão](docs/publicar-uma-versao.md).
+Para mandar uma versão aos jogadores, siga [como publicar uma versão](docs/releasing.md).
 
-Para refazer as peças da logo que vão dentro do programa (`codigo/internal/setup/marca.bin.gz`) também são necessários Node e ffmpeg. O jogo não é preciso para isso.
+Para refazer as peças da logo que vão dentro do programa (`src/internal/setup/brand.bin.gz`) também são necessários Node e ffmpeg. O jogo não é preciso para isso.
 
 ### O que tem aqui
 
 | Pasta | O que é |
 |---|---|
-| `codigo` | O servidor, os bots e o launcher (Go) |
-| `mod-visual/fonte` | O que gera as peças da logo usadas no visual dentro do jogo (Node) |
-| `docs/midia` | As imagens e animações desta página |
+| `src` | O servidor, os bots e o launcher (Go) |
+| `visual-mod` | O que gera as peças da logo usadas no visual dentro do jogo (Node) |
+| `docs/media` | As imagens e animações desta página |
 | `logo`, `banner` | A marca do projeto |
-| `ferramentas` | Script do ícone e do compilador |
+| `tools` | Scripts do ícone, da marca e do compilador |
+| `build.ps1` | Testa e monta o programa |
 | `CHANGELOG.md` | O que mudou em cada versão |
-| `CONTEXTO.md`, `ANOTACOES.md` | Contexto para continuar o projeto e o histórico |
+| `CONTEXT.md`, `NOTES.md` | Contexto para continuar o projeto e o histórico, em inglês |
 
 ### Cuidados
 
@@ -460,5 +453,5 @@ Para refazer as peças da logo que vão dentro do programa (`codigo/internal/set
 ## Créditos
 
 - O código do RE:NASCIDO é aberto, com licença MIT: veja o arquivo [`LICENSE`](LICENSE).
-- As fontes Cutive, Saira, Hind e Special Elite, com as licenças em [`fonts`](codigo/internal/launcher/fonts).
+- As fontes Cutive, Saira, Hind e Special Elite, com as licenças em [`fonts`](src/internal/launcher/fonts).
 - Resident Evil e Re:Verse são marcas da Capcom. Este é um projeto de fã não oficial, sem ligação com a Capcom nem apoio dela.
