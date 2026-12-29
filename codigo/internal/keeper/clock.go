@@ -6,6 +6,7 @@ import (
 	"math"
 	"sync"
 	"sync/atomic"
+	"time"
 )
 
 // The round clock belongs to the game of whoever runs the match. When the countdown starts it takes the length of the
@@ -39,6 +40,7 @@ type Clock struct {
 	want  func() int // seconds; 0 = the game's own
 	round atomic.Int64
 	done  chan struct{}
+	ended chan struct{} // closed once the game has its own length back; nil = nothing to wait for
 	stop  sync.Once
 }
 
@@ -47,7 +49,15 @@ type Clock struct {
 func (c *Clock) Round() int { return int(c.round.Load()) }
 
 // Stop ends it. The game goes back to its own length first, if it is open.
-func (c *Clock) Stop() { c.stop.Do(func() { close(c.done) }) }
+func (c *Clock) Stop() {
+	c.stop.Do(func() { close(c.done) })
+	if c.ended != nil {
+		select {
+		case <-c.ended:
+		case <-time.After(time.Second):
+		}
+	}
+}
 
 func pointer(m memory, at uint64) uint64 {
 	b := m.read(at, 8)

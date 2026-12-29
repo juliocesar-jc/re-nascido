@@ -88,7 +88,7 @@ func TestMatchLengthWithoutTheClock(t *testing.T) {
 		account string
 		clock   int
 		sent    int
-	}{{"player-127-0-0-1", 60, 0}, {"player-127-0-0-1", 300, 1}, {"player-127-0-0-1", 0, 1}, {"player-26-1-2-3", 60, 1}} {
+	}{{"player-127-0-0-1", 60, 0}, {"player-127-0-0-1", 600, 0}, {"player-127-0-0-1", 300, 1}, {"player-127-0-0-1", 0, 1}, {"player-26-1-2-3", 60, 1}} {
 		h := NewHandler(t.TempDir(), nil, nil)
 		h.Clock = func() int { return x.clock }
 		n := 0

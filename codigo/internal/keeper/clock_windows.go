@@ -25,8 +25,9 @@ func (g gameMemory) write(at uint64, b []byte) bool {
 
 // StartClock follows the game called exe() for as long as the server runs. want is the length chosen, in seconds.
 func StartClock(exe func() string, want func() int) *Clock {
-	c := &Clock{want: want, done: make(chan struct{})}
+	c := &Clock{want: want, done: make(chan struct{}), ended: make(chan struct{})}
 	go func() {
+		defer close(c.ended)
 		skip := map[uint32]bool{} // games that are not the one we know
 		for c.wait(2 * time.Second) {
 			for pid := range pids(exe()) {
@@ -72,7 +73,7 @@ func (c *Clock) follow(pid uint32) (unknown bool) {
 		if !open() {
 			return false
 		}
-		if i == 15 {
+		if i == 150 { // five minutes: a slow PC takes its time
 			logx.Log("clock", "game %d is not the one we know: its round clock is left as it is", pid)
 			return true
 		}
