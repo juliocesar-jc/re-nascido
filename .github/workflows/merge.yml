@@ -1,0 +1,94 @@
+name: Merge PR
+# Merges a PR into main signed by the project (RE:NASCIDO). GitHub's "Merge" button would record the account's name and
+# e-mail. How to use: comment /merge on the PR. Or Actions > Merge PR > Run workflow, with the PR's number.
+# Only the owner of the repository can use it, and only with the PR's tests green. Nothing of the PR runs here.
+on:
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: 'PR number'
+        required: true
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  statuses: write
+  checks: read
+  actions: write
+jobs:
+  merge:
+    if: ${{ github.actor == github.repository_owner && (github.event_name == 'workflow_dispatch' || (github.event.issue.pull_request && startsWith(github.event.comment.body, '/merge'))) }}
+    runs-on: ubuntu-latest
+    concurrency: # on the job, and per PR: an ordinary comment or another PR does not cancel a request in the queue
+      group: merge-${{ inputs.pr || github.event.issue.number }}
+      cancel-in-progress: false
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      OWNER: ${{ github.repository_owner }}
+      PR: ${{ inputs.pr || github.event.issue.number }}
+      NAME: 'RE:NASCIDO'
+      EMAIL: contato@re-nascido.invalid
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Merge
+        shell: bash
+        run: |
+          set -euo pipefail
+          stop() {
+            echo "::error::$1"
+            gh pr comment "$PR" --body "Not merged: $1" || true
+            exit 1
+          }
+          [[ "$PR" =~ ^[0-9]+$ ]] || { echo '::error::The PR number must be digits only.'; exit 1; }
+          data=$(gh pr view "$PR" --json state,isDraft,baseRefName,headRefOid,title,author)
+          field() { jq -r "$1" <<< "$data"; }
+          [ "$(field .state)" = OPEN ] || stop 'the PR is not open.'
+          [ "$(field .isDraft)" = false ] || stop 'the PR is still a draft.'
+          [ "$(field .baseRefName)" = main ] || stop 'the PR does not go to main.'
+          sha=$(field .headRefOid); title=$(field .title); author=$(field .author.login)
+
+          # Waits for the "build" test of this commit, for up to 25 minutes.
+          test=none
+          for _ in $(seq 50); do
+            test=$(gh api "repos/$GH_REPO/commits/$sha/check-runs?check_name=build" --jq '[.check_runs[]] | sort_by(.started_at) | last | if . == null then "none" elif .status != "completed" then "running" else .conclusion end')
+            case "$test" in running|none) sleep 30 ;; *) break ;; esac
+          done
+          [ "$test" = success ] || stop "the \"build\" test is not green (it is: $test). When it passes, comment /merge again."
+
+          git config user.name "$NAME"; git config user.email "$EMAIL"
+          git fetch -q origin main "refs/pull/$PR/head"
+          git cat-file -e "$sha^{commit}" 2>/dev/null || stop 'the PR changed while I was merging it. Comment /merge again.'
+          git checkout -q -B main origin/main
+          others=$(git log --format='%ae%n%ce' "origin/main..$sha" | grep -vxF "$EMAIL" || true)
+          squashed=no
+          if [ "$author" = "$OWNER" ] && [ -n "$others" ]; then
+            # Some commit of the owner carries the account's name (edited on the site, for instance): it becomes one commit, by the project.
+            git merge -q --squash "$sha" || stop 'it conflicts with main. Fix it in the PR and comment /merge again.'
+            git diff --cached --quiet && stop 'the PR changes nothing in main.'
+            git commit -q -m "$title (#$PR)"; squashed=yes
+          elif git merge-base --is-ancestor origin/main "$sha"; then
+            git merge -q --ff-only "$sha"
+          else
+            git merge -q --no-ff -m "Merge PR #$PR: $title" "$sha" || stop 'it conflicts with main. Fix it in the PR and comment /merge again.'
+          fi
+          new=$(git rev-parse HEAD)
+          [ "$new" != "$(git rev-parse origin/main)" ] || stop 'main already has everything in this PR.'
+
+          # main only takes commits marked by this robot: the commit goes up on a passing branch, is marked, and then goes in.
+          passing="robot/pr-$PR"
+          git push -q -f origin "HEAD:refs/heads/$passing" || stop 'GitHub refused the push. See the log in Actions.'
+          gh api -X POST "repos/$GH_REPO/statuses/$new" -f state=success -f context=merged-by-robot -f description='Checked by the robot' >/dev/null
+          ok=yes; git push -q origin HEAD:refs/heads/main || ok=no
+          git push -q origin --delete "$passing" || true
+          [ "$ok" = yes ] || stop 'main refused the push, maybe because another PR went in at the same moment. Comment /merge again; if it happens again, see the log in Actions.'
+          if [ "$squashed" = yes ]; then gh pr close "$PR" --comment "Merged into main at $new, as one commit."; fi
+          # A push made by the robot does not start the tests by itself.
+          gh workflow run build.yml --ref main
+          echo "PR #$PR merged into main: $new" | tee -a "$GITHUB_STEP_SUMMARY"

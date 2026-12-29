@@ -1,0 +1,77 @@
+# How to publish a version
+
+The program looks for new versions in the [project's releases](https://github.com/juliocesar-jc/re-nascido/releases) and **only offers final versions**. On its own it ignores drafts, everything marked as a pre-release and any tag that is not just numbers, such as `v1.0.1-rc1` or `v1.0.1-beta`.
+
+The tag is the version's name on GitHub. The examples below use 1.0.1.
+
+## First: merging a PR into main
+
+GitHub's **Merge** button records the account's name and e-mail in the project. That is why it is blocked, and a bot does the merging:
+
+1. Open the PR and wait for the **build** check to turn green (the bot also waits, for up to 25 minutes).
+2. Write a comment on the PR with just `/merge`.
+3. In one or two minutes the PR shows as merged. If something prevents it, the bot writes the reason on the PR itself. Fix it and comment `/merge` again.
+
+You can also use **Actions > Merge PR > Run workflow**, with the PR number. Only the repository owner can. The bot is `.github/workflows/merge.yml`.
+
+Editing files on the GitHub website also records the account's name. The bot merges such a PR as a single commit, without the name, but the original commits remain visible on the PR page.
+
+## Update and vulnerability notices (Dependabot)
+
+GitHub checks on its own the libraries and actions the project uses (`.github/dependabot.yml`):
+
+- **Security flaw (CVE):** it shows in the **Security** tab, arrives by e-mail according to your GitHub notification settings, and Dependabot opens a PR with the fix.
+- **New version:** every Monday it opens a PR for what changed.
+
+In both cases, wait for the **build** check to turn green and comment `/merge`. The fix only reaches players in the next published version.
+
+Dependabot does not change the Go version. It is written in `build.yml`, `release-build.yml`, `build.ps1` and `README.md`.
+
+## 1. Building the file
+
+`RE-NASCIDO.exe` is built by `build.ps1`, which runs the tests, compiles, writes the version number into the file and, if Windows antivirus is on, scans the file with it. On GitHub:
+
+1. Merge the changes into `main`, by commenting `/merge` on the PR.
+2. Open **Actions > Build a release** (`release-build.yml`) and click **Run workflow**, on `main`. In the version field, type the tag, such as `v1.0.1`.
+3. When it finishes, download the file at the bottom of that run's page. It comes inside a `.zip` named `RE-NASCIDO`. The file is not digitally signed.
+
+Use only the file built for that tag. A test file (`v1.0.1-rc1`) identifies itself as a test: for the final version, build again with `v1.0.1`.
+
+## 2a. Publishing a test version
+
+1. Open **Releases > Draft a new release**.
+2. Create the tag `v1.0.1-rc1`, pointing to `main`.
+3. Attach the file, named `RE-NASCIDO.exe`.
+4. Check **Set as a pre-release**.
+5. **Never** check **Set as the latest release**.
+6. Click **Publish release**.
+
+Testers download the file from the release page. The program notifies nobody.
+
+## 2b. Publishing a final version
+
+1. Open **Releases > Draft a new release**.
+2. Create the tag `v1.0.1`, with nothing after the number, pointing to `main`.
+3. Attach the file, with the exact name `RE-NASCIDO.exe`. Only one file with that name.
+4. Leave **Set as a pre-release** unchecked.
+5. Click **Save draft**. Nobody receives a draft.
+6. Go through the list below.
+7. Open the draft and click **Publish release**. From then on the program offers the version.
+
+## What to check before publishing
+
+- The number is higher than that of the last published version.
+- The tag is right: `v1.0.1`, with the `v` and three numbers.
+- The file is named `RE-NASCIDO.exe` and, in Properties > Details, shows version `1.0.1.1000`.
+- The file has been tested: it opens, sets up the game and a match works.
+- `CHANGELOG.md` says what changed.
+- The download link in `README.md` points to the new version (change it after publishing).
+
+After publishing, open **Actions > Check the published release**. If it is red, click to read what to fix. That check only looks at the settings and the file name, and does not block publishing.
+
+## If a faulty version went out
+
+1. So that nobody else receives it, open the release and delete it, or check **Set as a pre-release**. The check will turn red in that case, and that is expected.
+2. Fix it and publish with a **higher** number, such as `v1.0.2`.
+
+The program never goes back to an earlier version. Anyone who already updated only leaves the faulty version when there is a higher number. Do not replace the file of an already published version: publish another one.
