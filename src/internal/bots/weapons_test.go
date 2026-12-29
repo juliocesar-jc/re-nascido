@@ -1,12 +1,17 @@
 package bots
 
 import (
+	"cmp"
+	"encoding/json"
 	"math"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"renascido/internal/brain"
 	"renascido/internal/nav"
 	"renascido/internal/netid"
+	"renascido/internal/paths"
 	"renascido/internal/signaling"
 	"renascido/internal/usercmd"
 )
@@ -59,15 +64,19 @@ func TestSpecialWeaponsOnTheMap(t *testing.T) {
 // specialRun is a bot with a launcher in its bag, on the real map, with a game that puts guns in its hand a while after it
 // is asked for them. refuses: the round never leaves. deaf: orders for its own gun the game does not hear. dry: the bot
 // has no round left for its own gun. near: the other one stands on top of it.
+// closes: it rushes up to the bot once the launcher is out.
 type specialRun struct {
-	refuses, dry, near bool
-	deaf, level        int
+	refuses, dry, near, closes bool
+	deaf, level                int
+	variant                    string
 }
 
 type specialResult struct {
 	shots, orders int     // rounds let go, and orders to change guns
 	own           float64 // when it last got its own gun back (-1: it does not have it)
 	ownShots      int     // rounds from its own gun after that
+	silent        float64 // the longest it went without a round
+	hidden        int     // abilities that began under an order to change guns
 }
 
 func (r specialRun) play(t *testing.T) (res specialResult) {
@@ -87,10 +96,11 @@ func (r specialRun) play(t *testing.T) (res specialResult) {
 	st := newBotState(bot, game, 1)
 	st.roundOn.Store(true)
 	ch := netid.Char{Slot: 1, Life: 2, N: 1, Name: me}
-	st.char, st.charID, st.kind, st.variant = &ch, []byte{1, 2, 3, 4}, "survivor", "Jill"
+	st.char, st.charID, st.kind, st.variant = &ch, []byte{1, 2, 3, 4}, "survivor", cmp.Or(r.variant, "Jill")
 	h.states[[2]uint32{host, bot}] = st
 	c := &Ctx{BotContext: &signaling.BotContext{PlayerNonce: host, BotNonce: bot, BotNumber: 1}, Game: game}
-	syn := map[string]any{"hz": hz, "seconds": 90.0, "ai_level": float64(r.level), "speed": 3.9, "near": 7.0, "far": 14.0, "shoot": true, "survivor_skills": false}
+	syn := map[string]any{"hz": hz, "seconds": 90.0, "ai_level": float64(r.level), "speed": 3.9, "near": 7.0, "far": 14.0, "shoot": true, "survivor_skills": r.variant != "", "skill_chance": 1.0, "infinite_ammo": r.closes}
+	quiet, skill := 0.0, false
 	tick, last, lastSeq, asked, want, heard := 0, -1, -1, 0.0, uint32(62), 0
 	res.own = -1
 	runStream(t, st, h, c, syn, int(80*hz), func() {
@@ -105,6 +115,19 @@ func (r specialRun) play(t *testing.T) (res specialResult) {
 		cmd := st.win[len(st.win)-1]
 		s := p.Slots[1]
 		s.X, s.Y, s.Z = cmd.Pos[0], cmd.Pos[1], cmd.Pos[2]
+		o := p.Slots[0]
+		o.Yaw, o.HasYaw = now, true // it looks about: somebody who never moves is taken for dead
+		p.Slots[0] = o
+		if o := p.Slots[0]; r.closes && s.Gear.Hand == 0x7300 {
+			if d := math.Hypot(s.X-o.X, s.Z-o.Z); d > 1.8 {
+				o.X, o.Z = o.X+(s.X-o.X)/d*20/hz, o.Z+(s.Z-o.Z)/d*20/hz
+				p.Slots[0] = o
+			}
+		}
+		if on := st.skillSlot != 0; on && !skill && cmd.St88&usercmd.PrecedeChangeWeapon != 0 {
+			res.hidden++
+		}
+		skill = st.skillSlot != 0
 		if r.near { // it follows the bot around
 			o := p.Slots[0]
 			o.X, o.Z = s.X+0.8, s.Z
@@ -130,10 +153,12 @@ func (r specialRun) play(t *testing.T) (res specialResult) {
 				s.Gear.Hand, res.own = 0x8100, now
 			} else {
 				s.Gear.Hand, res.own = 0x7300, -1
+				quiet, res.silent = 0, 0 // from here on it counts
 			}
 		}
+		quiet += 1 / hz
 		if n := int(cmd.V94 >> 12 & 0xf); cmd.V94&0x200 != 0 && n != last {
-			last = n
+			last, quiet = n, 0
 			if gun == 62 {
 				if res.own > 0 {
 					res.ownShots++
@@ -152,6 +177,10 @@ func (r specialRun) play(t *testing.T) (res specialResult) {
 					s.Gear.Slots[3] = 0 // the game takes it away
 				}
 			}
+		}
+		res.silent = max(res.silent, quiet)
+		if cmd.Aim == nil && cmd.St86 == usercmd.PetientHoldWheel|usercmd.PetientFocusHold {
+			t.Errorf("%+v: the stance of firing with no aim", r)
 		}
 		lastSeq = int(cmd.Seq8a)
 		p.Slots[1] = s
@@ -180,5 +209,54 @@ func TestSpecialWeaponGoneWrong(t *testing.T) {
 	}
 	if r := (specialRun{level: 3, near: true}).play(t); r.shots != 0 {
 		t.Errorf("fires at its own feet: %+v", r)
+	}
+	for level := 0; level < 4; level++ {
+		if r := (specialRun{level: level, closes: true}).play(t); r.silent > 5 {
+			t.Errorf("level %d: somebody walked up to it, and it held a launcher it could not fire: %+v", level, r)
+		}
+	}
+	for _, who := range []string{"Tundra", "NightHowl", "Claire"} {
+		if r := (specialRun{level: 3, variant: who}).play(t); r.hidden > 0 {
+			t.Errorf("%s: an ability began while it was changing guns: %+v", who, r)
+		}
+	}
+}
+
+// Infinite ammo switched on in the middle of a match reaches a bot that has nothing left.
+func TestInfiniteAmmoReachesADryBot(t *testing.T) {
+	navs, a, b := openPair(t)
+	p := &Positions{HasItems: true, Slots: map[int]SlotPos{
+		0: {Name: "obj_RemoteSlot_0002_1", X: b[0], Y: b[1], Z: b[2]},
+		1: {Name: "obj_RemoteSlot_0102_1", X: a[0], Y: a[1], Z: a[2]}}}
+	h, st, c := rig(t, "survivor", "Leon", p)
+	h.Nav = navs
+	h.script = map[string]any{"usercmd_synth": map[string]any{}}
+	syn := map[string]any{"survivor_skills": false}
+	for k, v := range rigSyn {
+		syn[k] = v
+	}
+	os.MkdirAll(filepath.Dir(paths.Root(h.Root).BotScript()), 0o755)
+	write := func(infinite bool, level int) {
+		syn["infinite_ammo"], syn["ai_level"] = infinite, float64(level)
+		b, _ := json.Marshal(map[string]any{"usercmd_synth": syn})
+		os.WriteFile(paths.Root(h.Root).BotScript(), b, 0o644)
+		h.scriptMT = 0
+	}
+	write(false, 3)
+	n, shots := 0, 0
+	runStream(t, st, h, c, syn, 20*20, func() {
+		switch n++; n {
+		case 100:
+			st.combat.ammo, st.errand.reserve = 0, 0
+			write(true, 1)
+		case 140:
+			shots = st.combat.shots
+		}
+	})
+	if st.combat.shots <= shots {
+		t.Error("it never fired again")
+	}
+	if got := st.brain.Level(); got != 1 {
+		t.Errorf("the difficulty changed to 1 in the middle of the match, and the bot plays at %d", got)
 	}
 }

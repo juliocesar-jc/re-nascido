@@ -177,8 +177,13 @@ func (u *ui) watch() {
 func (u *ui) take(st status) {
 	was, launching := u.st.Joined, u.st.Launching
 	u.st = st
-	if u.saveAt == 0 && !u.saving && u.edit == "" {
-		u.set = st.Settings
+	if u.saveAt == 0 && !u.saving {
+		if u.edit == "" {
+			u.set = st.Settings
+		} else { // a name is being written: the rest may have been changed over the game meanwhile
+			n := st.Settings
+			u.set.Bot, u.set.OwnLevel, u.set.OwnBot, u.set.Bots, u.set.Stage, u.set.MatchMin, u.set.FriendBots = n.Bot, n.OwnLevel, n.OwnBot, n.Bots, n.Stage, n.MatchMin, n.FriendBots
+		}
 	}
 	if !u.known && !st.Prepared {
 		u.page, u.pageAt, u.tabAt = "setup", u.t, u.t

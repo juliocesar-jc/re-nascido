@@ -226,6 +226,10 @@ func (h *Handler) errands(host uint32, botNumber int, st *botState, t float64, m
 	if self.HasHP {
 		health = float64(self.HP) / float64(self.MaxHP)
 	}
+	if st.brain.Visiting() { // somebody waits for it at the other end of the map
+		h.dropErrand(st)
+		return
+	}
 	e.armed = !self.HasGear || self.Gear.free() == 0
 	if e.on {
 		d := math.Hypot(e.item.X-me[0], e.item.Z-me[2])

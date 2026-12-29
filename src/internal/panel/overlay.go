@@ -37,7 +37,7 @@ func (p *Panel) overlayState() overlay.State {
 	s, room := p.load(), p.room()
 	st := overlay.State{Lang: p.Language(), Server: p.running(), Online: p.onlineIP() != "", Game: tracker.GameRunning(), Recorded: s.Mode == "joiner",
 		Room: room.Code, RoomPlayers: room.Players, Key: s.OverlayKey, Pad: s.OverlayPad, Quiet: s.OverlayQuiet, SkipIntro: s.SkipIntro, InMatch: p.inMatch(),
-		Match: overlay.Match{Bots: s.Bots, Stage: s.Stage, Minutes: s.MatchMin}, FillBots: s.FriendBots, Level: s.level()}
+		Match: overlay.Match{Bots: s.Bots, Stage: s.Stage, Minutes: s.MatchMin}, FillBots: s.FriendBots, Level: s.level(), HasOwn: s.OwnBot != nil}
 	if st.Online {
 		for _, g := range p.guests() {
 			name, _ := g["name"].(string)
@@ -103,7 +103,7 @@ func needsRestart(used, now Settings) bool {
 		s.OverlayKey, s.OverlayQuiet, s.Source, s.GameExe, s.Lang = "", false, "", "", ""
 		s.OverlayPad, s.WonQuiet, s.SkipIntro, s.NoPass, s.NoPacks = "", false, false, false, false
 		s.Friends, s.Prepared = nil, false
-		s.Bot, s.BotNames, s.BotChars, s.OwnLevel = nil, nil, nil, false // the bots read these when a match begins
+		s.Bot, s.BotNames, s.BotChars, s.OwnLevel, s.OwnBot = nil, nil, nil, false, nil // the bots read these when a match begins
 	}
 	a, _ := json.Marshal(used)
 	b, _ := json.Marshal(now)

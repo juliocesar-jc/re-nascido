@@ -73,13 +73,17 @@ func (s Settings) level() int {
 
 // setLevel changes the difficulty from the overlay. The bots of a match that is on follow it at once.
 func (p *Panel) setLevel(level int) string {
-	if level < 0 || level >= len(presets) {
-		return ""
-	}
 	s := p.load()
 	bot := map[string]any{}
-	presets[level].set(bot)
-	if e, _ := p.Do("save", map[string]any{"mode": s.Mode, "own_level": false, "bot": bot})["error"].(string); e != "" {
+	switch {
+	case level >= 0 && level < len(presets):
+		presets[level].set(bot)
+	case level == overlay.OwnLevel && s.OwnBot != nil:
+		bot = s.OwnBot
+	default:
+		return ""
+	}
+	if e, _ := p.Do("save", map[string]any{"mode": s.Mode, "own_level": level == overlay.OwnLevel, "bot": bot})["error"].(string); e != "" {
 		return p.say(e)
 	}
 	return overlay.Tr(p.Language(), "Dificuldade trocada. Já está valendo.")
