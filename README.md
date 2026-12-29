@@ -153,7 +153,7 @@ Pode trocar entre o controle, o teclado e o mouse a qualquer momento.
 | **Duração** | De 1 a 30 minutos; o padrão do jogo é 5. O relógio do jogo conta a partir do tempo escolhido. Vale contra bots e com amigos |
 | **Nomes e personagens** | Abre a aba Bots, em Opções |
 
-A quantidade de bots, o mapa e a duração valem só para o jogo com bots. Os bots entram na **Partida Padrão**, nunca em **Partida com Senha**.
+A quantidade de bots e o mapa valem só para o jogo com bots. A duração vale também para quem hospeda, nas partidas em que você está; na **Partida com Senha**, só se quem criou a sala foi você. Os bots entram na **Partida Padrão**, nunca em **Partida com Senha**.
 
 ### Hospedar para amigos
 
