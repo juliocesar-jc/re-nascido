@@ -11,11 +11,13 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"renascido/internal/gz"
 )
 
 //go:embed config/templates
 //go:embed data/game/static_hello_ids.json data/game/loadouts.json
-//go:embed data/recordings/host_timer7_f2722fd2.log
+//go:embed data/recordings/host_timer7_f2722fd2.log.gz
 var files embed.FS
 
 // Extract writes every embedded file that is missing under root and returns how many it wrote.
@@ -31,13 +33,19 @@ func write(root string, refresh bool) (int, error) {
 		if err != nil || d.IsDir() {
 			return err
 		}
-		dst := filepath.Join(root, filepath.FromSlash(p))
+		name, packed := strings.CutSuffix(p, ".gz")
+		dst := filepath.Join(root, filepath.FromSlash(name))
 		if _, err := os.Stat(dst); err == nil && !(refresh && strings.HasPrefix(p, "config/templates/")) {
 			return nil
 		}
 		b, err := files.ReadFile(p)
 		if err != nil {
 			return err
+		}
+		if packed {
+			if b, err = gz.Open(b); err != nil {
+				return err
+			}
 		}
 		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 			return err
