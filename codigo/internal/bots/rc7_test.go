@@ -20,6 +20,7 @@ func rig(t *testing.T, kind, variant string, p *Positions) (*Handler, *botState,
 	h := NewHandler(t.TempDir(), func(a string) string { return a }, func() *Positions { return p })
 	h.kinds[bodyKindKey{host, game, 0}] = bodyKindSeen{name: p.Slots[0].Name, kind: brain.Survivor, variant: "Leon", n: 1, form: true}
 	st := newBotState(bot, game, 1)
+	st.roundOn.Store(true)
 	_, group, n, _ := parseBodyName(name)
 	st.char, st.charID = &netid.Char{Slot: 1, Life: group, N: n, Name: name}, []byte{1, 2, 3, 4}
 	st.kind, st.variant = kind, variant

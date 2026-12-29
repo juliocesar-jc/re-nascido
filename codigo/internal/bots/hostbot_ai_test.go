@@ -38,6 +38,7 @@ func TestHostbotEmitsSurvivorSkillBits(t *testing.T) {
 	h := NewHandler(t.TempDir(), func(a string) string { return a }, func() *Positions { return p })
 	h.kinds[bodyKindKey{host, game, 0}] = bodyKindSeen{name: targetName, kind: brain.Survivor, variant: "Jill", n: 1, form: true}
 	st := newBotState(bot, game, 1)
+	st.roundOn.Store(true)
 	ch := netid.Char{Slot: 1, Life: 2, N: 1, Name: bodyName}
 	st.char = &ch
 	st.charID = []byte{1, 2, 3, 4}
@@ -97,6 +98,7 @@ func TestHostbotEmitsCreatureRangedAbility(t *testing.T) {
 	h := NewHandler(t.TempDir(), func(a string) string { return a }, func() *Positions { return p })
 	h.kinds[bodyKindKey{host, game, 0}] = bodyKindSeen{name: targetName, kind: brain.Survivor, variant: "Leon", n: 1, form: true}
 	st := newBotState(bot, game, 2)
+	st.roundOn.Store(true)
 	ch := netid.Char{Slot: 2, Life: 2, N: 1, Name: bodyName}
 	st.char = &ch
 	st.charID = []byte{5, 6, 7, 8}
@@ -169,6 +171,7 @@ func TestHostbotFullBodySkillIsCommitted(t *testing.T) {
 	h := NewHandler(t.TempDir(), func(a string) string { return a }, func() *Positions { return p })
 	h.kinds[bodyKindKey{host, game, 0}] = bodyKindSeen{name: targetName, kind: brain.Survivor, variant: "Leon", n: 1, form: true}
 	st := newBotState(bot, game, 1)
+	st.roundOn.Store(true)
 	ch := netid.Char{Slot: 1, Life: 2, N: 1, Name: bodyName}
 	st.char = &ch
 	st.charID = []byte{1, 2, 3, 4}
@@ -228,6 +231,7 @@ func TestHostbotFiringStanceIsStable(t *testing.T) {
 	h := NewHandler(t.TempDir(), func(a string) string { return a }, func() *Positions { return p })
 	h.kinds[bodyKindKey{host, game, 0}] = bodyKindSeen{name: targetName, kind: brain.Survivor, variant: "Leon", n: 1, form: true}
 	st := newBotState(bot, game, 1)
+	st.roundOn.Store(true)
 	ch := netid.Char{Slot: 1, Life: 2, N: 1, Name: bodyName}
 	st.char = &ch
 	st.charID = []byte{1, 2, 3, 4}
