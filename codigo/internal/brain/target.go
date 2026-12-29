@@ -148,7 +148,7 @@ func (b *Brain) Choose(now float64, me nav.Vec, bodies []Body) (Body, bool) {
 		}
 		// Nor somebody it can see a few steps away: a bot that walked past a player standing in front of it,
 		// to go after a third one, looked blind.
-		if d <= passByRange && math.Abs(x.Y-me[1]) <= otherFloorDY &&
+		if d <= [4]float64{5, 7, passByRange, passByRange}[b.tier()] && math.Abs(x.Y-me[1]) <= otherFloorDY &&
 			(b.Map == nil || b.Map.LOS(nav.Vec{me[0], me[1] + eyeHeight, me[2]}, nav.Vec{x.X, x.Y + eyeHeight, x.Z})) {
 			return false
 		}
@@ -158,7 +158,11 @@ func (b *Brain) Choose(now float64, me nav.Vec, bodies []Body) (Body, bool) {
 				n++
 			}
 		}
-		return n >= maxOnTarget
+		limit := maxOnTarget
+		if !x.Bot && b.c.AILevel <= 0 {
+			limit = 1 // a beginner is not ganged up on
+		}
+		return n >= limit
 	}
 	over := at >= 0 && crowded(bodies[at])
 	if i := b.hitBack(now, me, bodies, at); i >= 0 {
@@ -209,11 +213,8 @@ func (b *Brain) Choose(now float64, me nav.Vec, bodies []Body) (Body, bool) {
 	// Harder tiers coordinate pressure more: Nightmare bots mind a shared target less and use their different
 	// approach angles instead of politely splitting every fight, while still keeping the spacing cost.
 	crowdW := crowdCost
-	switch {
-	case b.c.AILevel >= 3:
+	if b.c.AILevel >= 3 {
 		crowdW *= 0.62
-	case b.c.AILevel == 2:
-		crowdW *= 0.88
 	}
 	best, cost := -1, math.Inf(1)
 	for i, x := range bodies {
@@ -222,7 +223,7 @@ func (b *Brain) Choose(now float64, me nav.Vec, bodies []Body) (Body, bool) {
 		c := d * (1 + 0.22*(0.5-persona.Aggression))
 		c += crowdW * float64(crowd[x.Slot])
 		if !x.Bot {
-			c -= humanBonus
+			c -= [4]float64{-2, 2, humanBonus, humanBonus}[b.tier()]
 		}
 		if crowded(x) {
 			c += crowdedCost
@@ -258,7 +259,7 @@ func (b *Brain) Choose(now float64, me nav.Vec, bodies []Body) (Body, bool) {
 			c -= 2 + 3*math.Min(1, b.RageAt(x.Slot))
 			// To the better players the one aiming at them right now matters as much as the one they were on.
 			if now-b.social.lastAttackerAt < flankFresh {
-				c -= flankBonus * float64(max(0, b.c.AILevel-1))
+				c -= flankBonus * [4]float64{0, 0, 0.5, 2}[b.tier()]
 			}
 		}
 		if c < cost {
@@ -320,7 +321,7 @@ func (b *Brain) Hit(now float64) {
 		return
 	}
 	if b.hitSlot != best || now-b.hitAt > hitFor {
-		wait := [4]float64{0.9, 0.55, 0.3, 0.15}[max(0, min(3, b.c.AILevel))]
+		wait := [4]float64{0.95, 0.7, 0.45, 0.15}[b.tier()]
 		b.hitTurn = now + wait*uniform(0.8, 1.2)
 	}
 	b.hitSlot, b.hitAt = best, now
@@ -358,7 +359,7 @@ func (b *Brain) flanked(now float64) float64 {
 	case b.c.AILevel >= 3:
 		return 0.3
 	case b.c.AILevel == 2:
-		return 0.6
+		return 0.9
 	}
 	return 0
 }

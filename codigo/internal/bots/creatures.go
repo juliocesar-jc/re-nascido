@@ -190,11 +190,11 @@ func abilityThink(aiLevel int, moodLove, rage float64) (float64, float64) {
 	var lo, hi float64
 	switch aiLevel {
 	case 0:
-		lo, hi = 2.2, 4.5
+		lo, hi = 3.0, 6.0
 	case 1:
-		lo, hi = 1.0, 2.4
+		lo, hi = 1.6, 3.2
 	case 2:
-		lo, hi = 0.4, 1.0
+		lo, hi = 0.8, 1.8
 	default:
 		lo, hi = 0.1, 0.35
 	}
@@ -211,11 +211,11 @@ func abilityThink(aiLevel int, moodLove, rage float64) (float64, float64) {
 func comboPlan(aiLevel int) (int, int, float64) {
 	switch aiLevel {
 	case 0:
-		return 2, 3, 1.0
+		return 1, 2, 1.2
 	case 1:
-		return 3, 4, 0.65
+		return 2, 3, 1.0
 	case 2:
-		return 4, 6, 0.33
+		return 3, 4, 0.55
 	default:
 		return 3, 5, 0
 	}

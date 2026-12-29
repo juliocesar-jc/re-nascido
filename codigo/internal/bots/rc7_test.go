@@ -280,7 +280,7 @@ func TestCapsuleMessage(t *testing.T) {
 }
 
 func TestBotsAreHandedCapsules(t *testing.T) {
-	for ai, want := range map[int][2]float64{0: {.60, .04}, 3: {.25, .19}} {
+	for ai, want := range map[int][2]float64{0: {.90, 0}, 3: {.25, .19}} {
 		none, two := 0, 0
 		const lives = 4000
 		for i := 0; i < lives; i++ {

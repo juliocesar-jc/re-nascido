@@ -76,14 +76,19 @@ func (h *Handler) registerBotDeath(host uint32, bot, killer int, aiLevel int) (i
 		ms.next = now + 4
 	}
 	ms.lastDeath = now
-	if deaths >= 2 || aiLevel >= 2 {
+	if aiLevel >= 3 || deaths >= [3]int{99, 3, 2}[max(0, aiLevel)] {
 		ms.archetype = []string{"vingativo", "sangue-quente", "agressivo"}[rand.IntN(3)]
 	}
 	ms.next = math.Min(ms.next, now+uniformRange(1.5, 4))
 	h.moods[sk] = ms
-	level := 0.30 + 0.07*float64(aiLevel) // easy .30, medium .37, hard .44, nightmare .51 per death
-	rage := math.Min(1.6, float64(deaths)*level)
+	rage := math.Min(1.6, float64(deaths)*rageStep(aiLevel))
 	return deaths, rage
+}
+
+// rageStep is how much each death to somebody adds to the grudge. Rage sharpens a bot's aim and draws it to that
+// player, so on the lower tiers a player who is winning must not be punished for it.
+func rageStep(aiLevel int) float64 {
+	return [4]float64{0.10, 0.18, 0.30, 0.51}[max(0, min(3, aiLevel))]
 }
 
 func uniformRange(a, b float64) float64 { return a + rand.Float64()*(b-a) }
@@ -162,12 +167,11 @@ func (h *Handler) rageFor(host uint32, botSlot, aiLevel int) [6]float64 {
 	var out [6]float64
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	level := 0.30 + 0.07*float64(aiLevel)
 	for k, deaths := range h.grudges {
 		if k.host != host || k.bot != botSlot || k.victim < 0 || k.victim > 5 {
 			continue
 		}
-		r := math.Min(1.6, float64(deaths)*level)
+		r := math.Min(1.6, float64(deaths)*rageStep(aiLevel))
 		// Very old grudges in the same session dim slowly, but a session keeps the memory.
 		out[k.victim] = r
 	}

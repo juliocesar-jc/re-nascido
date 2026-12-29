@@ -250,7 +250,7 @@ func TestCreatureProfilesAndAbilities(t *testing.T) {
 	if ch.bits != 4 || ch.kind != "normal" {
 		t.Fatalf("easy normal attack: %+v", ch)
 	}
-	if st.bowAtkNext < 10+0.22+0.8 || st.bowAtkNext > 10+0.22+1.5 {
+	if st.bowAtkNext < 10+0.22+0.8*1.2 || st.bowAtkNext > 10+0.22+1.5*1.2 {
 		t.Fatalf("rest after the string = %.2f", st.bowAtkNext-10)
 	}
 	if ch2 := chooseCreatureAttack(st, 0, 10.1, 1.5, 0, true, true, nem, 4, 0x10, 0x20, 0x8, 1.9, pause, 1.0, .5, 0, 0); ch2.bits != 0 {
@@ -326,7 +326,7 @@ func TestCreatureCombos(t *testing.T) {
 		if ai == 3 && gap > 1.6 { // a skill held through the end of a swing (comboHold) sits in there; it is not a rest
 			t.Fatalf("nightmare leaves a %.2f s gap in its string", gap)
 		}
-		if ai < 3 && (gap < 0.25 || gap > 2.6) {
+		if ai < 3 && (gap < 0.25 || gap > 3.2-0.3*float64(ai)) {
 			t.Fatalf("ai %d: rest between strings %.2f s", ai, gap)
 		}
 		if ai == 0 && len(at) < 20 {
