@@ -162,6 +162,7 @@ A quantidade de bots e o mapa valem só para o jogo com bots. A duração vale t
 | Item | O que faz |
 |---|---|
 | **Rede** | Em qual rede o servidor abre. A VPN ligada vem escolhida; a rede de casa só é usada se você escolher |
+| **Duração** | De 1 a 30 minutos; o padrão do jogo é 5. Dá para mudar com o servidor aberto, e vale a partir da próxima partida |
 | **Completar a Partida Padrão com bots** | Vale só para a Partida Padrão: os bots ocupam os lugares que sobrarem, junto com você e os seus amigos. Nenhum amigo fica de fora por causa deles. Em Partida com Senha nunca entram bots, só pessoas. Desligado, só pessoas jogam. Vem desligado, e dá para ligar e desligar a qualquer momento, mesmo com o servidor aberto. Uma partida que já começou não muda |
 | **Dificuldade** | A mesma de Jogar com bots, com os ajustes logo abaixo na Personalizada |
 | **Amigos** | Abre a lista de quem você conhece |
@@ -286,7 +287,7 @@ O ajuste fino aparece logo abaixo da dificuldade quando ela está em **Personali
 O F8 abre o RE:NASCIDO por cima da partida, sem Alt+Tab. Use as setas e Enter, ou o mouse. No controle, segure **View + Menu** por meio segundo, ande com o direcional, confirme com A e feche com B. O jogo não pausa e continua lendo o controle, então abra o painel em um lugar seguro.
 
 - **Com bots:** muda a quantidade, o mapa e a duração da próxima partida, e desliga o servidor.
-- **Quem hospeda:** aceita ou recusa pedidos, vê quem já está procurando partida e fecha o servidor.
+- **Quem hospeda:** aceita ou recusa pedidos, vê quem já está procurando partida, liga ou desliga os bots que completam a Partida Padrão e fecha o servidor.
 - **Quem entrou no jogo de alguém:** vê o que escolher no jogo e, se houver sala, a senha dela.
 
 A tecla só funciona com o jogo na frente. Fora dele, ela continua livre para os outros programas.
