@@ -50,6 +50,37 @@ func TestChoose(t *testing.T) {
 	}
 }
 
+// Test versions are never offered, whichever of the two marks gives them away.
+func TestChooseOnlyFinal(t *testing.T) {
+	release := func(tag, marks string) string {
+		return `{"tag_name":"` + tag + `",` + marks + `"assets":[{"name":"` + Asset + `","size":5,"digest":"sha256:` +
+			strings.Repeat("a", 64) + `","browser_download_url":"https://github.com/x"}]}`
+	}
+	const pre, draft = `"prerelease":true,`, `"draft":true,`
+	for _, c := range []struct {
+		name, current, want string
+		list                []string
+	}{
+		{"newer candidate", "1.0.0", "", []string{release("v1.0.1-rc1", pre)}},
+		{"candidate not marked", "1.0.0", "", []string{release("v1.0.1-rc1", "")}},
+		{"other suffix not marked", "1.0.0", "", []string{release("v1.0.1-beta", "")}},
+		{"final tag marked as test", "1.0.0", "", []string{release("v1.0.1", pre)}},
+		{"draft", "1.0.0", "", []string{release("v1.0.1", draft)}},
+		{"from the last candidate", "1.0.0-rc7", "1.0.0", []string{release("v1.0.0", "")}},
+		{"from a candidate, newer candidate", "1.0.0-rc6", "", []string{release("v1.0.0-rc7", "")}},
+		{"final below a candidate", "1.0.0", "1.0.1", []string{release("v1.0.2-rc1", pre), release("v1.0.1", "")}},
+	} {
+		r, err := choose([]byte("["+strings.Join(c.list, ",")+"]"), c.current)
+		got := ""
+		if r != nil {
+			got = r.Version
+		}
+		if err != nil || got != c.want {
+			t.Errorf("%s: %q %v", c.name, got, err)
+		}
+	}
+}
+
 // A file that is not the published one never gets its final name.
 func TestKeep(t *testing.T) {
 	body := "program"
