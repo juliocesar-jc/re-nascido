@@ -58,7 +58,12 @@ type SlotPos struct {
 	Name         string
 	HP, MaxHP    int // survivors only
 	HasHP        bool
+	Fallen       bool // a creature that is dead, its body still lying there
+	HasAct       bool // creatures only: whether Fallen could be read
 }
+
+// gone tells whether the body is known to be dead.
+func (s SlotPos) gone() bool { return s.HasHP && s.HP <= 0 || s.HasAct && s.Fallen }
 
 type botState struct {
 	ao            *wire.AckOnly
@@ -131,6 +136,9 @@ type botState struct {
 	stalkFrom         float64 // survivor: when the current walk-up under Stealth began
 	errand            errandState
 	bornAt            float64 // when the bot started driving this body (stream seconds)
+	wasTurning        bool    // the body was dying or being born at the previous tick
+	facing            float64 // where the body was last told to face
+	killedBy          int     // who the bot blames for the death it is going through
 	bowSwingAt        float64 // last normal attack of a creature
 	wake              wakeState
 	lastHP            int        // health at the last look, to notice a hit
@@ -758,6 +766,56 @@ func (st *botState) held(t float64) bool {
 	return false
 }
 
+// ---- dying and being born. A person who dies has no say over the body until the creature is there and its first
+// animation has played. The host would take a bot's commands all the while, and the body would slide about as it falls
+// and as it changes.
+
+// birthTime is how long the first animation of a creature lasts, in seconds, measured in the game (motion 500, until it
+// gives way to standing still). A person holding the walk key sets off at that very moment.
+func birthTime(variant string) float64 {
+	key := strings.ToLower(variant)
+	switch {
+	case strings.Contains(key, "tyrant"), strings.Contains(key, "hunter"):
+		return 1.0
+	case strings.Contains(key, "jack"):
+		return 1.35
+	case strings.Contains(key, "lycan"):
+		return 1.75
+	default: // Fat Molded and Nemesis
+		return 1.5
+	}
+}
+
+// turning tells whether the bot has to leave its body alone: it is dying, or it is a creature that is still being born.
+func (st *botState) turning(t float64, me SlotPos, have bool) bool {
+	if st.kind == "creature" && t-st.bornAt < birthTime(st.variant) {
+		return true
+	}
+	return have && me.Name == st.char.Name && me.gone()
+}
+
+// killer is who the bot blames for its death, t seconds into its stream: nobody (-1) if it blew itself up.
+func (st *botState) killer(t float64) int {
+	if since := t - st.bowSelfDestructAt; since >= 0 && since < 3 {
+		return noKiller
+	}
+	if who, at := st.brain.LastAttacker(); who >= 0 && t-at <= 6 {
+		return who
+	}
+	return st.foe
+}
+
+const noKiller = -1
+
+// stopActing lets go of everything the bot was doing with its body.
+func (st *botState) stopActing(t float64) {
+	st.clearBowAttack()
+	st.skillUntil = math.Min(st.skillUntil, t) // the order is ended as always, below
+	st.cloakUntil, st.stalkUntil, st.keepUntil, st.skillCtl = 0, 0, [3]float64{}, 0
+	st.combat.reloadT0, st.combat.reloadOff = -1, false
+	st.brain.Reset() // where it was going and who it was after
+}
+
 // ---- input stream
 
 func randBetween(a, b float64) float64 { return a + rand.Float64()*(b-a) }
@@ -1115,11 +1173,10 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 			name := st.char.Name
 			target := netid.ID("RPC", name)
 			if target != st.winTarget {
-				selfDestruct := t-st.bowSelfDestructAt >= 0 && t-st.bowSelfDestructAt < 3.0
-				if st.brain != nil && st.winTarget != 0 && !selfDestruct {
-					killer, at := st.brain.LastAttacker()
-					if killer < 0 || t-at > 6 {
-						killer = st.foe
+				if st.brain != nil && st.winTarget != 0 {
+					killer := st.killedBy
+					if !st.wasTurning {
+						killer = st.killer(t) // the new body came before the old one was seen dying
 					}
 					if killer >= 0 && killer != st.slot {
 						deaths, _ := h.registerBotDeath(c.PlayerNonce, st.slot, killer, aiLevel)
@@ -1127,9 +1184,8 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 							h.log("hostbot", "bot %d died to slot %d (grudge %d, mood now %s)", c.BotNumber, killer, deaths, st.moodName)
 						}
 					}
-				} else if selfDestruct {
-					h.log("hostbot", "bot %d finished Fat Molded Self Destruct", c.BotNumber)
 				}
+				st.killedBy, st.wasTurning = noKiller, false
 				st.win, st.bowWin, st.winTarget = nil, nil, target
 				st.bowGait, st.bowFace = gaitIdle, nil
 				st.clearBowAttack()
@@ -1197,9 +1253,20 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 			foes := h.others(hp, c.PlayerNonce, c.Game, st.slot)
 			waiting := st.heldTill == 0
 			held := st.held(t)
-			if held {
+			turning := !held && !waiting && st.turning(t, me, have)
+			if held || turning {
 				foes = nil
-			} else if waiting {
+			}
+			if turning != st.wasTurning {
+				st.wasTurning = turning
+				if turning && me.gone() {
+					st.killedBy = st.killer(t) // before it forgets everything
+				}
+				st.stopActing(t)
+				st.wake = wakeState{}
+				h.log("hostbot", "bot %d leaves its body alone: %v (%s %s)", c.BotNumber, turning, st.kind, st.variant)
+			}
+			if !held && waiting {
 				h.log("hostbot", "bot %d is let go", c.BotNumber)
 				st.bornAt = t
 				st.skillReady = skillStartReady(st.variant, t)
@@ -1254,7 +1321,7 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 			if someone {
 				distFoe = math.Hypot(foe.X-from[0], foe.Z-from[2])
 			}
-			if creature && creatureOn && have && me.Name == name {
+			if creature && creatureOn && !turning && have && me.Name == name {
 				if st.wakeUp(t, from, distFoe, someone, bowRange) {
 					h.log("hostbot", "bot %d creature %s has not moved: walking it out", c.BotNumber, st.variant)
 				}
@@ -1272,7 +1339,7 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 			} else {
 				st.errand.dryAt = 0
 			}
-			if !held && !creature && have && me.Name == name && !(me.HasHP && me.HP <= 0) {
+			if !held && !turning && !creature && have && me.Name == name && !(me.HasHP && me.HP <= 0) {
 				h.errands(c.PlayerNonce, c.BotNumber, st, t, from, hp, me,
 					pressed(st, t, foe, someone, distFoe), someone && st.brain.LOS && distFoe < 22, limitedAmmo, dry, aiLevel)
 				if dry && st.errand.reserve > 0 && cs.reloadT0 < 0 {
@@ -1333,7 +1400,7 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 			// animation; lock dodges while a survivor skill is running so a roll cannot cancel it.
 			skillBusy := !creature && st.skillSlot != 0 && t < st.skillUntil
 			st.brain.DodgeLock = skillBusy
-			st.brain.Rooted = held || (skillBusy && st.skillFullBody) || (holdActive && st.bowAtkRoot)
+			st.brain.Rooted = held || turning || (skillBusy && st.skillFullBody) || (holdActive && st.bowAtkRoot)
 			// A survivor with a short-range move ready goes in for it instead of waiting for the enemy to walk into
 			// it; this is how Kick/HotDogger/ChargeFist get used. On every tier: the lower ones only take
 			// longer to notice the move is back (skillSlack). Never into a creature: that one is kept at a distance.
@@ -1367,7 +1434,11 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 				}
 			}
 			var act brain.Action
-			if someone {
+			if turning {
+				// Where the game has the body, facing where it faced: nothing pulls at it.
+				act = brain.Action{Pos: resolved, Body: st.facing, Look: st.facing, MoveYaw: st.facing}
+				st.foe = -1
+			} else if someone {
 				if foe.Slot != st.foe {
 					st.foe = foe.Slot
 					h.log("hostbot", "bot %d goes after slot %d (%s %s)", c.BotNumber, foe.Slot, kindaName(foe), foe.Variant)
@@ -1383,12 +1454,13 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 			if act.Pos == nil {
 				return nil
 			}
+			st.facing = act.Body
 			// Reload during a lull or between bursts, using this tick's fresh line of sight. Starting it here,
 			// before the input is encoded, keeps this tick's shot/gun-up state off and avoids dry-firing a whole
 			// magazine at bad range: when a burst ends with low ammo the bot reloads while the target is not close.
 			skillOn := st.skillSlot != 0 && t < st.skillUntil
 			rollingNow := act.Rolling || st.brain.InRoll()
-			canReload := !limitedAmmo || st.errand.reserve > 0
+			canReload := !turning && (!limitedAmmo || st.errand.reserve > 0)
 			tacticalReload := canReload && cs.reloadT0 < 0 && shouldTacticalReload(cs.ammo, reloadAt, creature, shootOn, infiniteAmmo,
 				st.brain.Reloading, rollingNow, act.Firing, skillOn, someone, st.brain.LOS, distFoe, cfg.Near)
 			if canReload && !rollingNow && !skillOn && (shouldReload(cs.ammo, reloadAt, creature, shootOn, infiniteAmmo, st.brain.Reloading,

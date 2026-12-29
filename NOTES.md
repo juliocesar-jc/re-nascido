@@ -315,3 +315,10 @@ Project diary, in order. Some files and paths mentioned in the older parts no lo
 - The first version of that rule took a live creature that stood still for dead. An independent review found it, with a simulation. Lesson: test the living too, not only the dead.
 - A fight simulation failed once after the change. Measured over 90 simulated minutes for each version, the wait between two attacks was the same as before; the test's victim, who never moved, used to hide it. Measure before calling a random failure bad luck.
 - Size of the program: 18.5 MB to 12.2 MB with `-s -w`, fonts and recording packed with gzip, and no HTTP/2. No packer such as UPX: antivirus programs flag them.
+
+## 1.0.0: bodies that moved while dying or turning (2026-12-29)
+- Seen in the game: a bot with no health left kept walking for the 2 to 5 s until its creature came, and a newborn creature took commands in the middle of its first animation. The host accepts the commands of a remote player at any time; it is the person's own game that holds them back.
+- When a person gets the creature back: at the end of motion 500 (bank 1000, layer 0 of `via.motion.Motion`: layers at +0x190, a node's motion at +0xa0). With the walk key held, the walk (motion 200) starts right there. Measured: Super Tyrant 0.96 s, Hunter 0.98, Jack 1.26 to 1.38, Fat Molded 1.20 to 1.46, Nemesis 1.48 to 1.55, Lycan 1.76. They are in `birthTime`.
+- Some dying bodies still move, and should: motion 801 is a victim carried by a finishing move (Jack 650, Nemesis 611). The killer's animation moves it.
+- What a creature is doing can be read: `PlayerBOWControllerThink` (type 0xcd18), the list at +0x60, the entry whose layer (+0x28) is the one at +0x120, its state (+0x10), the action (+0x10). 5000 on is dying. So the bots know at once that a creature is dead (0.1 to 0.2 s, before 1.3 s of guessing), and a live one that stands still is no longer taken for dead. The guess stays for when the action cannot be read.
+- Action 2010 looked like "being born" in the code and is not: a newborn creature is in action 0. Measure in the game before trusting a reading of the code.

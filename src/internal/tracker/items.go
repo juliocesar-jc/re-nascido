@@ -14,6 +14,7 @@ const (
 	itemHostStatic  = 0x147c56248 - imageBase // app.village.ItemHost singleton
 	typeTableStatic = 0x147c7e350 - imageBase // type table, 0x50 bytes a type
 	survivorStatus  = 0x2804                  // app.village.survivor.SurvivorStatus
+	creatureThink   = 0xcd18                  // app.village.ThinkControl.PlayerBOWControllerThink
 	maxSpots        = 256
 	maxComponents   = 256
 )
@@ -124,10 +125,72 @@ func (m *mem) typeOf(o uint64) int {
 
 // body is what is remembered of one player body, by its name.
 type body struct {
-	name   string
-	status uint64 // its SurvivorStatus component
-	tries  int
-	top    int // the most health it was seen with: a body is born with all of it
+	name       string
+	status     uint64 // its SurvivorStatus component
+	tries      int
+	think      uint64 // its PlayerBOWControllerThink component, if it is a creature
+	thinkTries int
+	top        int // the most health it was seen with: a body is born with all of it
+}
+
+// component finds a body's component of the given type (0: it has none).
+func (m *mem) component(owner uint64, typ int) uint64 {
+	c := m.q(owner + 0x18)
+	for i := 0; c != 0 && i < maxComponents; i++ {
+		if m.typeOf(c) == typ {
+			return c
+		}
+		c = m.q(c + 0x18)
+	}
+	return 0
+}
+
+// The numbers of a creature's actions that are ways to die (EControlActionID, DIE_*).
+const dieFirst, dieLast = 5000, 5999
+
+// fallen tells whether a creature is dead. Its health is no use, the game keeps it scrambled; what the body is doing is
+// there to read: the think's list of layers, each with its number and its action. ok = it could be read.
+func (m *mem) fallen(o obj, b *body) (dead, ok bool) {
+	if b.name != o.name {
+		*b = body{name: o.name}
+	}
+	owner := m.q(o.addr + 0x10)
+	if owner == 0 {
+		return false, false
+	}
+	if b.think == 0 {
+		if b.thinkTries >= 8 {
+			return false, false
+		}
+		b.thinkTries++
+		if b.think = m.component(owner, creatureThink); b.think == 0 {
+			return false, false
+		}
+	}
+	if m.q(b.think+0x10) != owner || m.typeOf(b.think) != creatureThink {
+		b.think = 0
+		return false, false
+	}
+	list := m.q(b.think + 0x60)
+	layer, ok1 := m.u32(b.think + 0x120)
+	arr := m.q(list + 0x10)
+	n, ok2 := m.u32(list + 0x18)
+	if list == 0 || arr == 0 || !ok1 || !ok2 || n > 8 {
+		return false, false
+	}
+	for i := uint64(0); i < uint64(n); i++ {
+		e := m.q(arr + 0x20 + 8*i)
+		if no, ok := m.u32(e + 0x28); e == 0 || !ok || no != layer {
+			continue
+		}
+		state := m.q(e + 0x10)
+		if state == 0 {
+			return false, false
+		}
+		act, ok := m.u32(state + 0x10)
+		return ok && act >= dieFirst && act <= dieLast, ok
+	}
+	return false, false
 }
 
 // health reads a survivor's hit points. The component is looked for a few times on a new body (it may still be
@@ -145,15 +208,7 @@ func (m *mem) health(o obj, b *body) (int, int, bool) {
 			return 0, 0, false
 		}
 		b.tries++
-		c := m.q(owner + 0x18)
-		for i := 0; c != 0 && i < maxComponents; i++ {
-			if m.typeOf(c) == survivorStatus {
-				b.status = c
-				break
-			}
-			c = m.q(c + 0x18)
-		}
-		if b.status == 0 {
+		if b.status = m.component(owner, survivorStatus); b.status == 0 {
 			return 0, 0, false
 		}
 	}
