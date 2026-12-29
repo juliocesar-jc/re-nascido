@@ -63,7 +63,7 @@ Login, partida com bots, partida com um amigo pelo Radmin (cerca de 1 minuto, em
 - Origem Externo com o jogo de verdade: login, partida com bots e com amigos. Só foi testada com um programa de mentira.
 - RC3: partida com bots entre dois PCs de verdade; conquistas em um perfil da Steam; itens da loja depois da "Conta no máximo"; Ctrl+V na tela de senha.
 - "Conta no máximo" dentro do jogo, na origem Steam: só foi testado em cópias do save. No Externo com Goldberg já foi conferido no jogo. Pode liberar duas conquistas.
-- Relógio da partida com outra duração (1.0.0, `internal/keeper/clock.go`): 1, 3 e 10 minutos com bots, e com um amigo em outro PC, que tem de ver o mesmo tempo. No registro deve aparecer "the next round lasts" e "the game's own clock counts it".
+- Relógio da partida com outra duração (1.0.0, `internal/keeper/clock.go`): com um amigo em outro PC de verdade, que tem de ver o mesmo tempo. Com bots, com amigo (dois jogos no mesmo PC) e na sala com senha já foi visto. No registro deve aparecer "the next round lasts" e "the game's own clock counts it".
 - Fácil, Médio e Difícil novos (1.0.0): só medidos em simulação.
 - Visual montado no PC (1.0.0) numa instalação nova; a troca do visual antigo pelo novo já foi vista no jogo em 29/12/2026.
 - Instalação, atualização e remoção no PC de outra pessoa.
