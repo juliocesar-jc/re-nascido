@@ -17,7 +17,7 @@ The first final version of RE:NASCIDO.
 - **Library that reads the game file updated** (klauspost/compress 1.21.0), with the fix for two known security flaws.
 - **Tutorial and Training area as plain maps:** when you pick one of them for a match, the messages, the missions and the dummies stay out of it. The game's own tutorial and training, from its menu, did not change.
 - **Bots wait for the countdown:** they stand still, without aiming or using abilities, until the round starts, just like you.
-- **Smaller download:** the program went from 18.5 MB to about 12 MB, with nothing left out.
+- **Smaller download:** the program went from 18.5 MB to about 11 MB, with nothing left out.
 
 ### Fixed
 - **Match clock with the wrong duration:** with another duration chosen, the game showed 5 minutes and ended early, or stopped the clock at the start. Now it counts from the chosen time, on everyone's screen.

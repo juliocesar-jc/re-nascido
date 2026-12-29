@@ -23,6 +23,8 @@ $go = "$root\tools\go-1.27.5\go\bin\go.exe"
 if (Test-Path $go) { $env:GOROOT = "$root\tools\go-1.27.5\go" }
 else { $c = Get-Command go -ErrorAction SilentlyContinue; if (-not $c) { throw 'The Go compiler is missing. See "Build" in README.en.md.' }; $go = $c.Source }
 $env:GOPATH = "$root\tools\gopath"; $env:GOCACHE = "$root\tools\gocache"
+# nojsonv2: one JSON library in the file instead of two. The tests below run with the same one.
+$env:GOEXPERIMENT = 'nojsonv2'
 $env:GOTOOLCHAIN = 'local'; $env:GOPROXY = 'off'; $env:GOFLAGS = '-mod=vendor -buildvcs=false'
 function Step($name, $command) { Write-Host "== $name" -ForegroundColor Red; & $command; if ($LASTEXITCODE) { throw "Stopped at: $name" } }
 if ($version4) {
@@ -36,7 +38,10 @@ try {
   Step 'Testing' { & $go test -count=1 . ./internal/... }
   New-Item -ItemType Directory -Force $dist | Out-Null
   # nethttpomithttp2: the program only talks HTTP/1.1, so the other one stays out of the file.
-  Step 'Building RE-NASCIDO.exe' { & $go build -trimpath -tags nethttpomithttp2 -ldflags $ld -o "$dist\RE-NASCIDO.exe" ./cmd/re-nascido }
+  # -l: small functions are not copied to each place that calls them, except in our own code and in the reader of the
+  # game's file, where speed matters.
+  $gc = '-gcflags=all=-l', '-gcflags=renascido/...=', '-gcflags=github.com/klauspost/...='
+  Step 'Building RE-NASCIDO.exe' { & $go build -trimpath -tags nethttpomithttp2 @gc -ldflags $ld -o "$dist\RE-NASCIDO.exe" ./cmd/re-nascido }
 } finally { Pop-Location }
 # The antivirus of Windows looks at the finished file. If it finds something, do not send it: find what changed and fix it.
 $mp = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
