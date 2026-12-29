@@ -356,7 +356,7 @@ Não libere nem crie exceção. Avise quem te mandou ou abra uma issue.
 - Coloca dois arquivos novos na pasta do jogo, com imagens, textos e a liberação do Passe Premium e dos pacotes que você deixar ligados. Tudo é montado no seu PC, a partir do seu jogo: o programa só traz a logo e as frases do RE:NASCIDO. Nenhum arquivo original muda.
 - **Origem Steam:** se uma versão antiga deixou um endereço nas opções de inicialização do jogo, ele sai. A Steam só fecha com a sua permissão, e uma cópia do arquivo dela é guardada ao lado, em `localconfig.vdf.antes-do-RE-NASCIDO`.
 - **Só para quem hospeda:** a regra do Firewall do Windows. É o único momento que pede administrador, além de tirar essa regra.
-- **Origem Externo, com a emulação Goldberg:** coloca a lista de conquistas em `steam_settings`, se não houver uma, e desliga só o aviso de conquista da emulação, para não aparecerem dois. O arquivo de antes fica ao lado, e tudo volta quando você remove o programa.
+- **Origem Externo, com emulação de terceiros e outros:** coloca a lista de conquistas em `steam_settings`, se não houver uma, e desliga só o aviso de conquista da emulação, para não aparecerem dois. O arquivo de antes fica ao lado, e tudo volta quando você remove o programa.
 - **Só se você escolher "Colocar a conta no máximo":** muda os pontos, o nível, os itens e as moedas RE no seu progresso, e guarda o de antes em `conta-guardada`.
 
 Quem já usava "Hospedar" e "Instalar Mod" só precisa abrir o arquivo novo: ele aproveita os ajustes, a lista de amigos e o visual, e troca o atalho.
