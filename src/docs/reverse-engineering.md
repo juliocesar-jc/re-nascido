@@ -9,7 +9,6 @@ How the protocol and game behaviour were worked out, and the rules for doing mor
 - **gdb: breakpoints only.** Single-stepping makes the game time out of the match. Use Python breakpoints whose
   `stop()` returns False, and detach by sending gdb SIGTERM. Needs `ptrace_scope=0`.
 - **REFramework does not work on Re:Verse** ("Failed to get via.Application"), so there is no Lua scripting.
-- **Achievements**: keep the blocker installed and check `rebe_achievements.log` for `hooked ISteamUserStats`.
 - Restarting the server drops your match; the game re-queues by itself.
 - Wine crash dumps in `<game>/CrashReport/` contain no exception record or context.
 

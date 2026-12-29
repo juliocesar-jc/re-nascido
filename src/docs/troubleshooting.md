@@ -24,9 +24,7 @@
 | Bots bunch up in corridors | few valid spots on narrow maps | Raise `spacing` / lower `near` in the panel |
 | Game crashes ~2 minutes into a match | under investigation (see reverse-engineering.md) | Note the time since the match started and report it |
 | Game crashed when something read its memory | bulk memory scanning | Never scan the game's memory (only the tracker's small reads) |
-| Achievements unlock although you chose to block them | blocker missing after a Steam file verification | Windows: panel > Setup > Apply. Check `rebe_achievements.log` |
 | Setup: "Re:Verse is not installed in any Steam library" | the game is somewhere Steam doesn't list | `RE-Nascido setup --game "<game folder>"` |
-| Setup: "Re:Verse is running" | the game's files can't be changed while it runs | Close the game, run it again |
 | The shortcut opens the panel but the game doesn't start | Steam not running/installed, or it is asking to confirm the launch | Look for a Steam window; otherwise set the launch option by hand (README) and start the game from Steam |
 
 ## Logs worth keeping when something breaks
