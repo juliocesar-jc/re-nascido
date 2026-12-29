@@ -168,6 +168,24 @@ func TestRealPacks(t *testing.T) {
 	if n := binary.LittleEndian.Uint32(b[4:]); n != 10 {
 		t.Error("objects:", n)
 	}
+	own, err := packsFile(game, Packs{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range []Packs{{Pass: true}, {Skins: true}, AllPacks} { // each choice has its own packs and no other
+		b, err := packsFile(game, k)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, n := range packNames {
+			want := k.Pass && i == 0 || k.Skins && i > 0
+			name := utf16le(n + "\x00")
+			added := bytes.Count(b, name) - bytes.Count(own, name) // the game's scene mentions the packs too
+			if want != (added == 2) || !want && added != 0 {
+				t.Errorf("%+v: %s added %d times, want it %v", k, n, added, want)
+			}
+		}
+	}
 }
 
 func TestAddPacksRejectsOverflowingBlock(t *testing.T) {
