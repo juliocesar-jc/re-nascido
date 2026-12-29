@@ -46,11 +46,6 @@ var archetypes = []archetype{
 
 func nowAbs() float64 { return float64(time.Now().UnixNano()) / 1e9 }
 
-// socialFields are mixed into Handler; these helpers expect h.mu to be held.
-func (h *Handler) grudgeCountLocked(host uint32, bot, victim int) int {
-	return h.grudges[grudgeKey{host, bot, victim}]
-}
-
 // registerBotDeath records who killed this bot (a death/transformation of its own body). The killer slot keeps
 // the grudge even if it changes between survivor and creature.
 func (h *Handler) registerBotDeath(host uint32, bot, killer int, aiLevel int) (int, float64) {
@@ -176,30 +171,4 @@ func (h *Handler) rageFor(host uint32, botSlot, aiLevel int) [6]float64 {
 		out[k.victim] = r
 	}
 	return out
-}
-
-// grudgeSummary returns deaths per victim for logging.
-func (h *Handler) grudgeSummary(host uint32, botSlot int) (int, int) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	best, max := -1, 0
-	for k, v := range h.grudges {
-		if k.host == host && k.bot == botSlot && v > max {
-			best, max = k.victim, v
-		}
-	}
-	return best, max
-}
-
-// clearBotSocial forgets the social state of a bot that left its seat, so a person taking that slot does not
-// inherit its grudges or mood.
-func (h *Handler) clearBotSocial(host uint32, slot int) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	for k := range h.grudges {
-		if k.host == host && (k.bot == slot || k.victim == slot) {
-			delete(h.grudges, k)
-		}
-	}
-	delete(h.moods, socialKey{host, slot})
 }

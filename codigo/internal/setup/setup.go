@@ -1,13 +1,13 @@
-// Package setup is the one-click install: find the game through Steam, put the achievement blocker in its
-// folder, create the shortcuts and launch the game pointed at this server (so no Steam launch option is needed).
+// Package setup finds the game, creates the shortcuts, puts what we add in the game's folder and launches the game pointed
+// at this server (so no Steam launch option is needed).
 //
-// Game-folder files (names are historic, the DLL reads rebe_mock.ini):
+// Early versions could also put a wrapper in front of the game's steam_api64.dll, to block achievements. Nothing puts it
+// there any more; UninstallBlocker still takes it away where it was left:
 //
-//	steam_api64.dll        the blocker (scripts/steamblock), in front of
+//	steam_api64.dll        the wrapper
 //	steam_api64_o.dll      the game's original
 //	.rebe-mock-steamblock  marker: the two files above were arranged by us
-//	rebe_mock.ini          [steam] block_achievements=1|0
-//	rebe_achievements.log  written by the blocker
+//	rebe_mock.ini, rebe_achievements.log
 package setup
 
 import (
@@ -19,8 +19,6 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-
-	"renascido/scripts/steamblock"
 )
 
 const (
@@ -34,16 +32,6 @@ const (
 	markerName   = ".rebe-mock-steamblock"
 	iniName      = "rebe_mock.ini"
 	logName      = "rebe_achievements.log"
-	iniText      = "[steam]\r\n; 1 = block Steam achievement unlocks (default), 0 = allow\r\nblock_achievements=1\r\n"
-)
-
-// Blocker states.
-const (
-	BlockerInstalled = "installed"
-	BlockerOutdated  = "outdated" // an older build of the blocker
-	BlockerRemoved   = "removed"  // Steam's "verify game files" put the original back
-	BlockerMissing   = "missing"
-	BlockerBroken    = "broken" // blocker present, the original it forwards to is gone
 )
 
 // Status is what the control panel shows.
@@ -51,7 +39,6 @@ type Status struct {
 	Supported bool   `json:"supported"` // one-click setup exists on this OS
 	Game      string `json:"game"`      // game folder, "" when not found
 	GameError string `json:"game_error,omitempty"`
-	Blocker   string `json:"blocker"`
 	Shortcut  bool   `json:"shortcut"`
 	Visual    bool   `json:"visual"`        // our look is in the game folder
 	External  bool   `json:"external"`      // the game comes from a folder the player chose
@@ -131,99 +118,11 @@ func CheckGameDir(dir string) error {
 // isBlocker tells our wrapper from the game's own DLL: only the wrapper refers to steam_api64_o.
 func isBlocker(dll []byte) bool { return bytes.Contains(dll, []byte("steam_api64_o.")) }
 
-// BlockerState inspects the game folder.
-func BlockerState(game string) string {
-	cur, err := os.ReadFile(filepath.Join(game, dllName))
-	switch {
-	case err != nil:
-		return BlockerMissing
-	case !isBlocker(cur):
-		if exists(filepath.Join(game, markerName)) {
-			return BlockerRemoved
-		}
-		return BlockerMissing
-	case !exists(filepath.Join(game, origName)):
-		return BlockerBroken
-	case bytes.Equal(cur, steamblock.DLL):
-		return BlockerInstalled
-	}
-	return BlockerOutdated
-}
-
 func hint(err error) error {
 	if errors.Is(err, os.ErrPermission) {
 		return fmt.Errorf("%w (close the game; if it is closed, run this as administrator)", err)
 	}
 	return err
-}
-
-// InstallBlocker puts the blocker in front of the game's steam_api64.dll, or updates/repairs it.
-// The game must not be running.
-func InstallBlocker(game string) (string, error) {
-	if len(steamblock.DLL) == 0 {
-		return "", errors.New("not included in this build (choose to allow achievements)")
-	}
-	dll, orig, marker := filepath.Join(game, dllName), filepath.Join(game, origName), filepath.Join(game, markerName)
-	cur, err := os.ReadFile(dll)
-	if err != nil {
-		return "", fmt.Errorf("cannot read the game's %s: %w", dllName, err)
-	}
-	msg := "installed (the game's original is kept as " + origName + ")"
-	blocker := isBlocker(cur)
-	if blocker {
-		if !exists(orig) {
-			return "", fmt.Errorf("the game's original %s is missing: run \"Verify integrity of game files\" in Steam, then install again", dllName)
-		}
-		if bytes.Equal(cur, steamblock.DLL) {
-			msg = "already installed"
-		} else {
-			msg = "updated"
-		}
-	} else if exists(orig) {
-		if !exists(marker) {
-			return "", fmt.Errorf("%s already exists in the game folder and was not put there by RE-Nascido - not touching it", origName)
-		}
-		msg = "reinstalled (Steam had restored the original)"
-	}
-	tmp := dll + ".novo"
-	if err := os.WriteFile(tmp, steamblock.DLL, 0o644); err != nil {
-		os.Remove(tmp)
-		return "", hint(err)
-	}
-	if !blocker {
-		// cur is the game's own DLL: keep it as steam_api64_o.dll and put the wrapper under the old name.
-		if exists(orig) {
-			if err := os.Remove(orig); err != nil {
-				os.Remove(tmp)
-				return "", hint(err)
-			}
-		}
-		if err := os.Rename(dll, orig); err != nil {
-			os.Remove(tmp)
-			return "", hint(err)
-		}
-		if err := os.Rename(tmp, dll); err != nil {
-			os.Rename(orig, dll) // put the game's own DLL back
-			os.Remove(tmp)
-			return "", hint(err)
-		}
-	} else if !bytes.Equal(cur, steamblock.DLL) {
-		if err := os.Rename(tmp, dll); err != nil {
-			os.Remove(tmp)
-			return "", hint(err)
-		}
-	} else {
-		os.Remove(tmp)
-	}
-	if err := os.WriteFile(marker, nil, 0o644); err != nil {
-		return "", hint(err)
-	}
-	if ini := filepath.Join(game, iniName); !exists(ini) {
-		if err := os.WriteFile(ini, []byte(iniText), 0o644); err != nil {
-			return "", hint(err)
-		}
-	}
-	return msg, nil
 }
 
 // UninstallBlocker restores the game's original steam_api64.dll and removes our files from the game folder.
@@ -272,7 +171,7 @@ func UninstallBlocker(game string) (string, error) {
 
 // Check reports the setup state for the panel.
 func Check(src Source) Status {
-	st := Status{Supported: Supported, Blocker: BlockerMissing, External: src.External, Exe: src.Exe}
+	st := Status{Supported: Supported, External: src.External, Exe: src.Exe}
 	if !Supported {
 		return st
 	}
@@ -281,7 +180,7 @@ func Check(src Source) Status {
 		st.GameError = err.Error()
 		return st
 	}
-	st.Game, st.Blocker, st.Visual = game, BlockerState(game), HasVisual(game)
+	st.Game, st.Visual = game, HasVisual(game)
 	for _, l := range shortcutFiles() {
 		st.Shortcut = st.Shortcut || exists(l)
 	}
@@ -356,7 +255,7 @@ func look(steam string, account uint32) View {
 //
 // keepIn is set for a lone download (the per-user data folder): a copy of exe is kept there and the shortcuts
 // point at that copy, so the download can be moved or deleted. "" = the shortcuts point at exe where it is.
-func Install(exe, keepIn, game string, block, gameRunning bool) (lines []string, err error) {
+func Install(exe, keepIn, game string) (lines []string, err error) {
 	if !Supported {
 		return nil, errors.New("one-click setup is only available on Windows")
 	}
@@ -375,27 +274,6 @@ func Install(exe, keepIn, game string, block, gameRunning bool) (lines []string,
 		return nil, err
 	}
 	lines = append(lines, "Game:         "+game)
-	ours := exists(filepath.Join(game, markerName))
-	switch st := BlockerState(game); {
-	case block && st == BlockerInstalled && exists(filepath.Join(game, markerName)):
-		lines = append(lines, "Achievements: blocked (blocker already installed)")
-	case !block && !ours && st == BlockerMissing:
-		lines = append(lines, "Achievements: allowed (game files untouched)")
-	case gameRunning:
-		return lines, errors.New("Re:Verse is running - close the game, then run setup again")
-	case block:
-		msg, err := InstallBlocker(game)
-		if err != nil {
-			return lines, fmt.Errorf("achievement blocker: %w", err)
-		}
-		lines = append(lines, "Achievements: blocked - blocker "+msg)
-	default:
-		msg, err := UninstallBlocker(game)
-		if err != nil {
-			return lines, fmt.Errorf("achievement blocker: %w", err)
-		}
-		lines = append(lines, "Achievements: allowed - blocker "+msg)
-	}
 	made, err := createShortcuts(exe, exe)
 	if err != nil {
 		return lines, fmt.Errorf("shortcuts: %w", err)
@@ -423,7 +301,7 @@ func Uninstall(game string, gameRunning bool) (lines []string, err error) {
 			return append(lines, "Game not found - nothing to restore there ("+gerr.Error()+")"), nil
 		}
 	}
-	if gameRunning && (exists(filepath.Join(game, markerName)) || BlockerState(game) != BlockerMissing) {
+	if gameRunning && exists(filepath.Join(game, markerName)) {
 		return lines, errors.New("Re:Verse is running - close the game, then uninstall again")
 	}
 	msg, err := UninstallBlocker(game)

@@ -39,15 +39,6 @@ type bodyForm struct {
 	variant string
 }
 
-func spawnNumber(name string) int {
-	if i := strings.LastIndex(name, "_"); i >= 0 {
-		if n, err := strconv.Atoi(name[i+1:]); err == nil {
-			return n
-		}
-	}
-	return 0
-}
-
 // parseBodyName parses obj_RemoteSlot_<slot><group>_<n>.
 func parseBodyName(name string) (slot, group, n int, ok bool) {
 	const prefix = "obj_RemoteSlot_"

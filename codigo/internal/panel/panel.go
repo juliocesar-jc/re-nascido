@@ -890,30 +890,6 @@ func (p *Panel) launch(port int) string {
 	return ", abrindo o jogo pela Steam." + note
 }
 
-// install runs the one-click setup for this program; block = the player wants Steam achievements blocked.
-func (p *Panel) install(block bool) (string, error) {
-	game, err := p.source().Dir()
-	if err != nil {
-		return "", err
-	}
-	lines, err := setup.Install(p.Exe, p.KeepIn, game, block, tracker.GameRunning())
-	return oneLine(lines), err
-}
-
-// uninstall undoes install (shortcuts, achievement blocker); the settings folder stays.
-func (p *Panel) uninstall() (string, error) {
-	game, _ := p.source().Dir() // "" = look in Steam
-	lines, err := setup.Uninstall(game, tracker.GameRunning())
-	return oneLine(lines), err
-}
-
-func oneLine(lines []string) string {
-	for i, l := range lines {
-		lines[i] = strings.Join(strings.Fields(l), " ") // the lines are column-aligned for the console
-	}
-	return strings.Join(lines, "; ")
-}
-
 // RemotePlay asks a panel that is already running on port to play. ok = one answered.
 func RemotePlay(port int) (msg string, ok bool) {
 	c := http.Client{Timeout: 30 * time.Second}
@@ -1053,7 +1029,7 @@ func (p *Panel) Do(act string, body map[string]any) map[string]any {
 		return p.status()
 	case "firewall":
 		return map[string]any{"rules": firewallRules(), "wide": wideRules(p.Exe)}
-	case "start", "stop", "restart", "play", "online", "clearfw", "setup", "uninstall", "shortcuts", "check", "maxon", "maxoff", "achievements", "achieve", "source", "prepare", "visual", "knock", "update", "remove":
+	case "start", "stop", "restart", "play", "online", "clearfw", "shortcuts", "check", "maxon", "maxoff", "achievements", "achieve", "source", "prepare", "visual", "knock", "update", "remove":
 		if !p.proc.TryLock() {
 			return map[string]any{"error": "Outra ação ainda está em andamento. Tente de novo em instantes."}
 		}
@@ -1203,19 +1179,6 @@ func (p *Panel) Do(act string, body map[string]any) map[string]any {
 		}
 		list, err := p.achievements(want)
 		return answer(map[string]any{"list": list}, err)
-	case "setup":
-		block, chosen := body["block"].(bool)
-		if !chosen {
-			return map[string]any{"error": "choose whether to block achievements"}
-		}
-		msg, err := p.install(block)
-		if err != nil {
-			if msg != "" {
-				msg += "; "
-			}
-			return map[string]any{"error": msg + err.Error()}
-		}
-		return map[string]any{"msg": msg}
 	case "shortcuts":
 		on, _ := body["on"].(bool)
 		var err error
@@ -1225,15 +1188,6 @@ func (p *Panel) Do(act string, body map[string]any) map[string]any {
 			err = setup.RemoveShortcuts()
 		}
 		return answer(map[string]any{"msg": ""}, err)
-	case "uninstall":
-		msg, err := p.uninstall()
-		if err != nil {
-			if msg != "" {
-				msg += "; "
-			}
-			return map[string]any{"error": msg + err.Error()}
-		}
-		return map[string]any{"msg": msg}
 	}
 	return map[string]any{"error": "not found"}
 }

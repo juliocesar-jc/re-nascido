@@ -7,7 +7,6 @@
 package main
 
 import (
-	"bufio"
 	"fmt"
 	"net"
 	"os"
@@ -16,7 +15,6 @@ import (
 	"renascido/internal/setup"
 	"runtime"
 	"strconv"
-	"strings"
 
 	assets "renascido"
 
@@ -93,8 +91,7 @@ func usage() {
 	fmt.Fprintln(os.Stderr, `usage:
   RE-Nascido [--port P] [--no-window]        the launcher
   RE-Nascido play [--port P] [--no-window]   the launcher + start the server and the game (Windows)
-  RE-Nascido setup [--achievements block|allow] [--game DIR]
-                                                   one-click install: shortcuts, optional achievement blocker (Windows)
+  RE-Nascido setup [--game DIR]              keep a copy of the program and create the shortcuts (Windows)
   RE-Nascido uninstall [--game DIR]           undo setup
   RE-Nascido serve [ports...] [--bots N] [--players N] [--fill-wait S] [--root DIR] [--tu PATCH|none]
                          [--listen IP --friend IP...]  also accept these friends, on this PC's address IP
@@ -214,14 +211,10 @@ func main() {
 
 // install is "setup" (one-click install) and "uninstall". It returns the exit code.
 func install(undo bool, args []string) int {
-	game, choice := "", ""
+	game := ""
 	for i := 0; i < len(args); i++ {
-		if (args[i] == "--game" || args[i] == "--achievements") && i+1 < len(args) {
-			if args[i] == "--game" {
-				game = args[i+1]
-			} else {
-				choice = args[i+1]
-			}
+		if args[i] == "--game" && i+1 < len(args) {
+			game = args[i+1]
 			i++
 		} else {
 			usage()
@@ -241,33 +234,9 @@ func install(undo bool, args []string) int {
 		fmt.Printf("\nUninstalled. To remove everything, delete %s\n(a Steam launch option set by hand is still there).\n", root)
 		return 0
 	}
-	if choice != "" && choice != "block" && choice != "allow" {
-		usage()
-	}
-	if choice == "" {
-		fmt.Println("Steam achievements: playing offline against bots can unlock Re:Verse achievements on your Steam profile.")
-		fmt.Println("  B = block them while this is installed (the game's steam_api64.dll gets a wrapper; uninstall undoes it)")
-		fmt.Println("  A = allow them (the game's files are not touched)")
-		in := bufio.NewReader(os.Stdin)
-		for choice == "" {
-			fmt.Print("Block or allow? [B/A]: ")
-			line, err := in.ReadString('\n')
-			switch strings.ToLower(strings.TrimSpace(line)) {
-			case "b", "block":
-				choice = "block"
-			case "a", "allow":
-				choice = "allow"
-			}
-			if err != nil && choice == "" {
-				fmt.Println("\nNo answer - nothing was changed. Run setup again, or: RE-Nascido setup --achievements block|allow")
-				return 1
-			}
-		}
-		fmt.Println()
-	}
 	exe, _ := os.Executable()
 	unpack(root)
-	lines, err := setup.Install(exe, keepIn(root), game, choice == "block", tracker.GameRunning())
+	lines, err := setup.Install(exe, keepIn(root), game)
 	for _, l := range lines {
 		fmt.Println(l)
 	}

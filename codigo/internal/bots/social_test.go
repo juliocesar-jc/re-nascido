@@ -32,13 +32,6 @@ func TestGrudgePersistsAndGrows(t *testing.T) {
 	if otherHost := h.rageFor(99, 1, 2); otherHost[0] != 0 {
 		t.Fatalf("rage leaked to another session: %v", otherHost)
 	}
-	if best, deaths := h.grudgeSummary(host, 1); best != 0 || deaths != 2 {
-		t.Fatalf("summary: %d %d", best, deaths)
-	}
-	h.clearBotSocial(host, 1)
-	if got := h.rageFor(host, 1, 2); got[0] != 0 {
-		t.Fatalf("grudge survived clear: %v", got)
-	}
 }
 
 func TestMoodChangesAndScalesWithDifficulty(t *testing.T) {
