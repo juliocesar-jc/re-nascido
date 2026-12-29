@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"path/filepath"
+	"strings"
 	"unicode/utf16"
 
 	"renascido/internal/pak"
@@ -16,11 +17,56 @@ import (
 // which every copy has. It is made on this PC out of the player's own game, so we do not carry any of the game's files,
 // and it goes next to the originals, in the same file as our look.
 
+//
+// The player chooses the Premium Pass and the packs one by one (Packs).
+
 const packsScene = 0xb3049ca71017e3c9 // Scene/Contents/Extra/SCN_Contents_Extra.scn
 
 // packNames are the names the game knows the packs by. The first is the Premium Pass.
 var packNames = []string{"DLC_00_Pass", "DLC_01_Skin", "DLC_02_Skin", "DLC_03_Skin", "DLC_04_Skin", "DLC_05_Skin",
 	"DLC_06_Skin", "DLC_07_Skin", "DLC_08_Skin"}
+
+// Packs says what the game finds unlocked.
+type Packs struct{ Pass, Skins bool }
+
+// AllPacks is everything the store sold.
+var AllPacks = Packs{true, true}
+
+func (k Packs) any() bool { return k.Pass || k.Skins }
+
+func (k Packs) names() (l []string) {
+	if k.Pass {
+		l = append(l, packNames[0])
+	}
+	if k.Skins {
+		l = append(l, packNames[1:]...)
+	}
+	return l
+}
+
+// note is the line about them in our note, "" for none.
+func (k Packs) note() string {
+	switch k {
+	case AllPacks:
+		return packsNote
+	case Packs{Pass: true}:
+		return passNote
+	case Packs{Skins: true}:
+		return skinsNote
+	}
+	return ""
+}
+
+// packsIn tells which ones the file in the game folder has, by the note next to it. Without one it is everything, which
+// is what versions before the choice put there.
+func packsIn(note string) Packs {
+	for _, k := range []Packs{{Pass: true}, {Skins: true}} {
+		if strings.Contains(note, k.note()) {
+			return k
+		}
+	}
+	return AllPacks
+}
 
 // Kinds of things in a scene: the name's hash and the check code the game works out for each.
 const (
@@ -32,7 +78,7 @@ const (
 var errPacks = errors.New("Não achei o Passe Premium e os pacotes dentro dos arquivos do jogo")
 
 // packsFile makes our copy of the scene that looks after the packs.
-func packsFile(game string) ([]byte, error) {
+func packsFile(game string, which Packs) ([]byte, error) {
 	p, err := pak.Open(filepath.Join(game, mainPak))
 	if err != nil {
 		return nil, err
@@ -46,7 +92,7 @@ func packsFile(game string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return addPacks(scn, packNames)
+	return addPacks(scn, which.names())
 }
 
 // addPacks adds to a scene one object for each pack, with the component that has its name.

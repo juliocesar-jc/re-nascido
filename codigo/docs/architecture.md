@@ -63,7 +63,7 @@ goroutine. The tracker polls at 10 Hz on its own goroutine and publishes snapsho
 | `data/game/static_hello_ids.json` | the 113 static scene objects a joining bot says hello to |
 | `data/recordings/host_timer7_f2722fd2.log` | the host session replayed in *Bot hosts* mode |
 | `data/mcol/` | 909 collision meshes extracted from the game archive (not in the repo; `tools pak dump`) |
-| `data/nav/` | per-map walkability grids, `index.json`, `mcol_paths.json` |
+| `data/nav/` | per-map walkability grids and `index.json`, made on each PC by `internal/navmake` (not in the repo) |
 | `data/game/tdb_type_hashes.json`, `tdb_methods_runtime.bin` | game type names/hashes and method addresses (not in the repo; developer tools only) |
 
 ## Logs

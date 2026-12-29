@@ -6,12 +6,14 @@ A primeira versão final do RE:NASCIDO.
 
 ### Adicionado
 - **Duração da partida também com amigos:** quem abre o servidor escolhe de 1 a 30 minutos, e dá para mudar com ele aberto. Vale a partir da próxima partida. Na Partida com Senha, vale quando é você quem cria a sala.
+- **Passe Premium e pacotes com opção própria**, logo abaixo de "Colocar a conta no máximo". Cada um liga e desliga sozinho. Os dois vêm ligados, como antes.
 
 ### Alterado
 - **Fácil, Médio e Difícil estão mais fáceis**, com uma diferença clara entre um nível e o outro. Os bots desses níveis demoram mais a reagir, erram mais, atacam em sequências mais curtas, usam menos habilidades e recebem menos cápsulas de vírus. No Fácil, eles também se juntam menos contra você. O Pesadelo não mudou. Quem usava um desses níveis passa para os números novos sozinho; a dificuldade Personalizada fica como está.
 - **O programa só oferece versões finais.** Versões de teste nunca mais aparecem como atualização para ninguém.
 - **O visual dentro do jogo agora é montado no seu PC.** Antes o programa trazia as telas de carregamento, as de resultado e alguns textos do jogo já modificados. Agora ele traz só a logo e as frases do RE:NASCIDO, e monta o resto a partir do seu jogo, na hora de preparar, em menos de um segundo. O que você vê no jogo é o mesmo. Quem já tinha o visual recebe o novo sozinho, na primeira vez que abrir o jogo.
-- **Nada do jogo no repositório nem no programa:** saíram as imagens de fundo e a cópia da resposta do servidor oficial que ficavam guardadas aqui.
+- **Os mapas dos bots também são montados no seu PC**, a partir do seu jogo, na primeira vez que o servidor liga. Leva menos de um segundo, e o resultado é igual ao que vinha pronto.
+- **Menos coisa do jogo aqui:** saíram do repositório as imagens de fundo, os mapas prontos e a cópia da resposta do servidor oficial. Continuam no programa uma partida gravada da rede, os números que o jogo usa para reconhecer objetos e o equipamento de cada personagem, que os bots precisam para entrar na partida.
 
 ### Corrigido
 - **Relógio da partida com a duração errada:** com outra duração escolhida, o jogo mostrava 5 minutos e acabava antes, ou parava o relógio no começo. Agora ele conta a partir do tempo escolhido, na tela de todos.

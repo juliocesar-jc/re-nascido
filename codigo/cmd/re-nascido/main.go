@@ -23,6 +23,7 @@ import (
 	"renascido/internal/achievements"
 	"renascido/internal/httpapi"
 	"renascido/internal/launcher"
+	"renascido/internal/navmake"
 	"renascido/internal/panel"
 	"renascido/internal/server"
 	"renascido/internal/tracker"
@@ -343,6 +344,15 @@ func serve(args []string) {
 		os.Exit(2)
 	}
 	unpack(root)
+	if nav := paths.Root(root).Nav(); nbots > 0 && !navmake.Ready(nav) {
+		game, err := setup.GameDir()
+		if err == nil {
+			err = navmake.Make(filepath.Join(game, "re_chunk_000.pak"), nav)
+		}
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "the bots have no maps to walk on:", err)
+		}
+	}
 	if _, err := server.Start(server.Options{Root: root, Ports: ports, Bots: nbots, Players: players, FillWait: fill, TU: tu,
 		Listen: listen, Allow: func(ip net.IP) bool { return friends[ip.String()] }}); err != nil {
 		fmt.Fprintln(os.Stderr, err)

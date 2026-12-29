@@ -26,6 +26,7 @@ import (
 	"renascido/internal/httpapi"
 	"renascido/internal/keeper"
 	"renascido/internal/logx"
+	"renascido/internal/navmake"
 	"renascido/internal/overlay"
 	"renascido/internal/server"
 	"renascido/internal/setup"
@@ -88,6 +89,8 @@ type Settings struct {
 	OverlayPad   string `json:"overlay_pad"`          // one of overlay.Chords, or "off"
 	WonQuiet     bool   `json:"won_quiet,omitempty"`  // no notice over the game for an achievement
 	SkipIntro    bool   `json:"skip_intro,omitempty"` // the overlay skips the logos the game opens with
+	NoPass       bool   `json:"no_pass,omitempty"`    // leave the Premium Pass locked
+	NoPacks      bool   `json:"no_packs,omitempty"`   // leave the packs that were sold separately locked
 	// Where the game comes from (setup.Source): "steam", "external" or "" = as in the installer; GameExe is the
 	// program found in the chosen folder, kept when the player goes back to Steam.
 	Source  string `json:"source,omitempty"`
@@ -237,6 +240,12 @@ func (p *Panel) clean(in map[string]any) Settings {
 	}
 	if v, ok := in["skip_intro"].(bool); ok {
 		s.SkipIntro = v
+	}
+	if v, ok := in["no_pass"].(bool); ok {
+		s.NoPass = v
+	}
+	if v, ok := in["no_packs"].(bool); ok {
+		s.NoPacks = v
 	}
 	if v, ok := in["friend_bots"].(bool); ok {
 		s.FriendBots = v
@@ -649,6 +658,10 @@ func (p *Panel) start(s Settings) string {
 	if online != "" { // the public match waits for the people; bots, if wanted, take the seats left in it, never in a private room
 		s.Mode, s.Bots, s.People = "host", 0, 2
 	}
+	if err := p.maps(); err != nil && (s.Bots > 0 || withFriends > 0) { // bots cannot walk without them
+		logf.Close()
+		return "não ligou: " + strings.TrimSuffix(err.Error(), ".")
+	}
 	opt := server.Options{Root: p.Root, Ports: []int{s.Port}, Bots: s.Bots, Players: matchSize(s), FillWait: 15, TU: s.TU, Listen: online}
 	if !httpapi.ValidTU(opt.TU) {
 		opt.TU = httpapi.DefaultTU
@@ -675,6 +688,19 @@ func (p *Panel) start(s Settings) string {
 		}
 	}
 	return started
+}
+
+// maps makes the grids the bots walk on, out of the player's game, if they are not here yet.
+func (p *Panel) maps() error {
+	dir := p.r().Nav()
+	if navmake.Ready(dir) {
+		return nil
+	}
+	game, err := p.source().Dir()
+	if err != nil {
+		return err
+	}
+	return navmake.Make(filepath.Join(game, "re_chunk_000.pak"), dir)
 }
 
 // liveBots tells the server that is open to friends whether bots fill the matches, without restarting it.
@@ -833,10 +859,12 @@ func (p *Panel) ready() string {
 	note := p.refill()
 	p.describe()
 	game, err := p.source().Dir()
+	s := p.load()
+	packs := setup.Packs{Pass: !s.NoPass, Skins: !s.NoPacks}
 	if err == nil {
-		err = refresh(game, true)
+		err = refresh(game, packs)
 	}
-	if err != nil {
+	if err != nil && packs != (setup.Packs{}) {
 		note += " O Passe Premium e os pacotes não foram liberados agora: " + strings.TrimSuffix(err.Error(), ".") + "."
 	}
 	return note

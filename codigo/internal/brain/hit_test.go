@@ -54,6 +54,9 @@ func TestDeadBodiesAreLeftAlone(t *testing.T) {
 // Climbing, a body covers less of the map in the same time than on the flat, where it keeps its full speed.
 func TestStairsSlowTheBody(t *testing.T) {
 	navs := nav.Load("../../data/nav")
+	if len(navs.Maps) == 0 {
+		t.Skip("nav grids not available")
+	}
 	steepest, flat := 1.0, 0
 	for _, start := range []nav.Vec{{-15, 0, 6.5}, {9.8, 0.8, -3.9}, {-3.3, 0.4, 5.8}, {26.2, 0, 0.1}} {
 		m := navs.MapAt(start)

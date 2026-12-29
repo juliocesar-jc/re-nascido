@@ -42,14 +42,16 @@ O servidor oficial do Resident Evil Re:Verse foi desligado, e sem ele o jogo nã
 | **Launcher nativo** | Janela do Windows no estilo dos menus do Resident Evil Requiem. Sem navegador e sem janela preta |
 | **Painel no jogo (F8)** | Aceitar amigos, ver quem entrou e mudar a próxima partida, sem sair do jogo |
 | **Conquistas** | Ganhe jogando, com aviso dentro do jogo, ou libere todas ou só as que quiser |
-| **Tudo liberado** | Passe Premium, itens da loja e os pacotes que eram vendidos à parte |
+| **Desbloqueios separados** | Conta no máximo, Passe Premium e pacotes que eram vendidos à parte, cada um com a sua opção |
 | **Amigos** | Uma lista de quem você conhece: quem está hospedando, quem entra direto e quem está bloqueado |
 | **Bots do seu jeito** | Quatro dificuldades (Fácil a Pesadelo), 11 personagens, personalidades e fúria, nomes e 16 ajustes finos |
 | **Três idiomas** | Português, inglês e espanhol, trocados na hora |
 | **Steam ou pasta** | Acha o jogo pela Steam ou usa a pasta que você apontar |
 | **Diagnóstico** | Um botão testa tudo e diz, em português claro, o que falta |
 
-Projeto de fã, sem ligação com a Capcom. **O jogo não vem aqui.**
+Resident Evil e Re:Verse são marcas da Capcom. Este é um projeto de fã não oficial, sem ligação com a Capcom nem apoio dela. **O jogo não vem aqui.**
+
+*Resident Evil and Re:Verse are trademarks of Capcom. This is an unofficial fan project, not affiliated with or endorsed by Capcom.*
 
 <div align="center">
 <img src="docs/midia/partida.gif" alt="Trechos de uma partida com 5 bots na Delegacia" width="600">
@@ -190,10 +192,12 @@ A lista se preenche sozinha, com quem você já aceitou e com quem já recebeu v
 - **Origem do jogo:** **Steam** acha o jogo sozinha. **Externo** usa a pasta que você escolher, e reconhece o programa do jogo mesmo com outro nome.
 - **Visual do RE:NASCIDO:** a logo e o menu dentro do jogo. É só aparência, vem ligado, e dá para tirar e colocar.
 - **Pular a abertura do jogo:** passa sozinho pelas logos e pelo aviso da abertura e já entra no menu. Vem desligado.
-- **Colocar a conta no máximo:** opcional. Leva o Passe de Batalha ao nível 120 e os pontos a 999.999, libera todos os itens, também os do Passe Premium e dos pacotes que eram vendidos à parte, todas as moedas RE (de sobreviventes e criaturas) no nível máximo, e a conquista do nível 10 do Passe. O seu progresso de antes fica guardado, e **Voltar ao meu progresso** traz tudo de volta.
+- **Colocar a conta no máximo:** opcional. Leva o Passe de Batalha ao nível 120 e os pontos a 999.999, libera os itens do save, todas as moedas RE (de sobreviventes e criaturas) no nível máximo e a conquista do nível 10 do Passe. O seu progresso de antes fica guardado, e **Voltar ao meu progresso** traz tudo de volta.
+- **Liberar o Passe Premium:** a parte Premium do Passe de Batalha, sem mudar o seu nível. Vem ligado.
+- **Liberar todos os pacotes:** os 8 pacotes de visuais que eram vendidos à parte. Vem ligado.
 - **Conquistas:** as 12 do jogo, para liberar todas ou só as que você quiser. Na Steam, são as do seu perfil: a Steam precisa estar aberta, e o launcher pergunta antes de mudar. No Externo, as que você ganha jogando aparecem no canto da tela, com um som, e ficam guardadas neste PC; o launcher acompanha o save do jogo e a lista da emulação, então o que o jogo marca como concluído aparece aqui e o que você muda aqui vale no jogo. **Ver um exemplo do aviso** mostra como fica.
 
-O Passe Premium e os pacotes que eram vendidos à parte ficam liberados sempre que o jogo abre pelo launcher, mesmo sem a conta no máximo, e continuam liberados até você fechar o jogo, também depois de uma queda de conexão. Eles saíram da loja e não dá mais para comprar.
+O Passe Premium e os pacotes não dependem da conta no máximo, e cada um liga e desliga sozinho. A mudança vale a partir da próxima vez que o jogo abrir pelo launcher, e o que estiver ligado continua liberado até você fechar o jogo, também depois de uma queda de conexão. Eles saíram da loja e não dá mais para comprar.
 
 ![Página Conquistas](docs/midia/conquistas.jpg)
 
@@ -348,7 +352,7 @@ Não libere nem crie exceção. Avise quem te mandou ou abra uma issue.
 <br>
 
 - Fica em `%LOCALAPPDATA%\Programs\RE-Nascido`, com os ajustes ao lado, e cria dois atalhos e a entrada em **Aplicativos instalados**.
-- Coloca dois arquivos novos na pasta do jogo, com imagens, textos e a liberação do Passe Premium e dos pacotes. Tudo é montado no seu PC, a partir do seu jogo: o programa só traz a logo e as frases do RE:NASCIDO. Nenhum arquivo original muda.
+- Coloca dois arquivos novos na pasta do jogo, com imagens, textos e a liberação do Passe Premium e dos pacotes que você deixar ligados. Tudo é montado no seu PC, a partir do seu jogo: o programa só traz a logo e as frases do RE:NASCIDO. Nenhum arquivo original muda.
 - **Origem Steam:** se uma versão antiga deixou um endereço nas opções de inicialização do jogo, ele sai. A Steam só fecha com a sua permissão, e uma cópia do arquivo dela é guardada ao lado, em `localconfig.vdf.antes-do-RE-NASCIDO`.
 - **Só para quem hospeda:** a regra do Firewall do Windows. É o único momento que pede administrador, além de tirar essa regra.
 - **Origem Externo, com a emulação Goldberg:** coloca a lista de conquistas em `steam_settings`, se não houver uma, e desliga só o aviso de conquista da emulação, para não aparecerem dois. O arquivo de antes fica ao lado, e tudo volta quando você remove o programa.
@@ -363,7 +367,7 @@ Quem já usava "Hospedar" e "Instalar Mod" só precisa abrir o arquivo novo: ele
 | Parte | Feita com |
 |---|---|
 | **Servidor e bots** | [Go](https://go.dev), com HTTP, WebSocket e DTLS 1.2 sobre UDP |
-| **Navegação dos bots** | Grades de caminho tiradas das colisões dos mapas, com busca A* |
+| **Navegação dos bots** | Grades de caminho com busca A*, montadas no PC de cada pessoa a partir das colisões dos mapas do jogo instalado |
 | **Launcher** | Go com Win32, Direct2D e DirectWrite, sem navegador nem biblioteca de interface |
 | **Controle** | XInput |
 | **Painel no jogo** | Janela Win32 comum, por cima do jogo |
@@ -372,7 +376,7 @@ Quem já usava "Hospedar" e "Instalar Mod" só precisa abrir o arquivo novo: ele
 | **Montagem e testes** | PowerShell e GitHub Actions |
 | **Fontes** | Cutive, Saira, Hind e Special Elite, todas livres |
 
-As imagens de fundo vêm do jogo instalado no seu PC, não do programa. Sem o jogo, o fundo fica liso.
+As imagens de fundo e os mapas dos bots vêm do jogo instalado no seu PC, não do programa. Sem o jogo, o fundo fica liso e os bots não têm por onde andar.
 
 ### Como as peças se encaixam
 
@@ -456,4 +460,4 @@ Para refazer as peças da logo que vão dentro do programa (`codigo/internal/set
 
 - O código do RE:NASCIDO é aberto, com licença MIT: veja o arquivo [`LICENSE`](LICENSE).
 - As fontes Cutive, Saira, Hind e Special Elite, com as licenças em [`fonts`](codigo/internal/launcher/fonts).
-- Resident Evil e Resident Evil Re:Verse são marcas da Capcom. Este é um projeto de fã, sem ligação com ela.
+- Resident Evil e Re:Verse são marcas da Capcom. Este é um projeto de fã não oficial, sem ligação com a Capcom nem apoio dela.

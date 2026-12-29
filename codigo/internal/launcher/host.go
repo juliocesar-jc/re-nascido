@@ -109,6 +109,8 @@ type prefs struct {
 	OverlayPad   string   `json:"overlay_pad"`
 	WonQuiet     bool     `json:"won_quiet"`
 	SkipIntro    bool     `json:"skip_intro"`
+	NoPass       bool     `json:"no_pass"`
+	NoPacks      bool     `json:"no_packs"`
 	Lang         string   `json:"lang"`
 	Port         int      `json:"port"`
 	Network      string   `json:"network"` // "" = the VPN that is on
