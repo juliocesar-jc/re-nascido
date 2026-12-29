@@ -1,12 +1,21 @@
 # Changelog
 
-## 1.0.0
+## 1.0.0 (29/12/2026)
+
+A primeira versão final do RE:NASCIDO.
+
+### Adicionado
+- **Duração da partida também com amigos:** quem abre o servidor escolhe de 1 a 30 minutos, e dá para mudar com ele aberto. Vale a partir da próxima partida. Na Partida com Senha, vale quando é você quem cria a sala.
 
 ### Alterado
+- **Fácil, Médio e Difícil estão mais fáceis**, com uma diferença clara entre um nível e o outro. Os bots desses níveis demoram mais a reagir, erram mais, atacam em sequências mais curtas, usam menos habilidades e recebem menos cápsulas de vírus. No Fácil, eles também se juntam menos contra você. O Pesadelo não mudou. Quem usava um desses níveis passa para os números novos sozinho; a dificuldade Personalizada fica como está.
+- **O programa só oferece versões finais.** Versões de teste nunca mais aparecem como atualização para ninguém.
 - **O visual dentro do jogo agora é montado no seu PC.** Antes o programa trazia as telas de carregamento, as de resultado e alguns textos do jogo já modificados. Agora ele traz só a logo e as frases do RE:NASCIDO, e monta o resto a partir do seu jogo, na hora de preparar, em menos de um segundo. O que você vê no jogo é o mesmo. Quem já tinha o visual recebe o novo sozinho, na primeira vez que abrir o jogo.
 - **Nada do jogo no repositório nem no programa:** saíram as imagens de fundo e a cópia da resposta do servidor oficial que ficavam guardadas aqui.
 
 ### Corrigido
+- **Relógio da partida com a duração errada:** com outra duração escolhida, o jogo mostrava 5 minutos e acabava antes, ou parava o relógio no começo. Agora ele conta a partir do tempo escolhido, na tela de todos.
+- **Partida presa com o relógio parado:** se um bot perdia mensagens do jogo no começo da rodada, ele nunca avisava que estava pronto, e o tempo não andava para ninguém. Agora o bot pede de novo o que perdeu, os outros cobrem a falta dele, e o servidor guarda mais mensagens quando elas chegam todas juntas.
 - **Fundo deslocado atrás da logo nas telas de resultado:** um pedaço do cenário aparecia fora do lugar em volta da logo. Agora a logo é aplicada direto sobre a imagem do seu jogo.
 
 ## 1.0.0 RC7 (28/12/2026)
