@@ -84,7 +84,6 @@ func (c *Clock) follow(pid uint32) (unknown bool) {
 	defer func() {
 		if open() {
 			setRound(m, base, 0)
-			setScripts(m, base, false)
 		}
 	}()
 	for open() {
@@ -96,9 +95,6 @@ func (c *Clock) follow(pid uint32) (unknown bool) {
 			logx.Log("clock", "the next round lasts %d s", want)
 		}
 		c.round.Store(int64(roundNow(m, base)))
-		if match, known := inMatch(m, base); known && setScripts(m, base, match) && match {
-			logx.Log("clock", "the tutorial and the training scripts stay off in matches")
-		}
 		if !c.wait(250 * time.Millisecond) {
 			break
 		}

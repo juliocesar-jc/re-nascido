@@ -569,36 +569,54 @@ func TestLeavesTheDeadAlone(t *testing.T) {
 	}
 }
 
-// A dead creature is left alone sooner, and not looked at again while it still lies there; somebody whose health can be
-// read is never taken for dead only for standing still.
+// A creature that falls is left alone within a moment. One that only stands still is not dropped for good, one that
+// stops between two steps is not dropped at all, nor is one that hits back; and somebody whose health can be read is
+// never taken for dead.
 func TestDeadCreatureAndStillPerson(t *testing.T) {
-	hit := func(victim Body, secs float64) (left float64, back bool) {
+	const dt = 0.05
+	run := func(victim Body, secs float64, each func(b *Brain, now float64, v *Body)) (first, on float64) {
 		Reset()
 		b := New(Defaults(), nil)
 		b.Melee = true
 		defer b.Close()
 		other := at(2, 0, 20, true)
-		for k := 0; float64(k)*0.05 < secs; k++ {
-			now := float64(k) * 0.05
+		for k := 0; float64(k)*dt < secs; k++ {
+			now := float64(k) * dt
 			other.X += 0.05
+			if each != nil {
+				each(b, now, &victim)
+			}
 			x, _ := b.Choose(now, nav.Vec{0, 0, 0}, []Body{victim, other})
 			if x.Slot == victim.Slot {
 				b.Struck(now)
-				back = back || left > 0
-			} else if left == 0 {
-				left = now
+				on += dt
+			} else if first == 0 {
+				first = now
 			}
 		}
-		return left, back
+		return first, on / secs
 	}
-	dead := at(1, 1, 0, true)
-	dead.Kind = Creature
-	if left, back := hit(dead, 11); left == 0 || left > 1.2 || back {
-		t.Errorf("dead creature: left after %.2f s, went back %v", left, back)
+	creature := at(1, 1, 0, true)
+	creature.Kind = Creature
+	if first, _ := run(creature, 6, nil); first == 0 || first > 1.6 {
+		t.Errorf("a dead creature is still hit after %.2f s", first)
+	}
+	if _, on := run(creature, 60, nil); on < 0.8 {
+		t.Errorf("a creature that never moves is left alone most of the time (hit %.0f%% of it)", 100*on)
+	}
+	if first, _ := run(creature, 30, func(_ *Brain, now float64, v *Body) { v.X = 1 + 0.2*float64(int(now)%2) }); first != 0 {
+		t.Errorf("a creature that takes a step a second was dropped after %.2f s", first)
+	}
+	if first, _ := run(creature, 30, func(b *Brain, now float64, _ *Body) {
+		if int(now/dt)%40 == 0 {
+			b.social.lastAttacker, b.social.lastAttackerAt = 1, now
+		}
+	}); first != 0 {
+		t.Errorf("a creature that hits back was dropped after %.2f s", first)
 	}
 	person := at(1, 1, 0, false)
 	person.Alive = true
-	if left, _ := hit(person, 11); left != 0 {
-		t.Errorf("somebody alive who stands still was left alone after %.2f s", left)
+	if first, _ := run(person, 11, nil); first != 0 {
+		t.Errorf("somebody alive who stands still was left alone after %.2f s", first)
 	}
 }
