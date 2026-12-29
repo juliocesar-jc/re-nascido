@@ -25,10 +25,12 @@ func TestLines(t *testing.T) {
 		want string
 	}{
 		{State{Match: m}, m, "back start panel"},
-		{State{Server: true, Match: m}, m, "back bots stage minutes stop panel"},
-		{State{Server: true, Match: m}, Match{Bots: 4}, "back bots stage minutes restart stop panel"},
+		{State{Server: true, Match: m}, m, "back bots stage minutes level stop panel"},
+		{State{Server: true, Match: m}, Match{Bots: 4}, "back bots stage minutes restart level stop panel"},
 		{State{Server: true, Recorded: true, Match: m}, Match{Bots: 4}, "back stop panel"},
 		{State{Server: true, Online: true, Match: m}, m, "back fbots stop panel"},
+		{State{Server: true, Online: true, FillBots: true, Match: m}, m, "back level fbots stop panel"},
+		{State{Server: true, Host: "Ana", FillBots: true, Match: m}, m, "back bots stage minutes panel"},
 		{State{Server: true, Online: true, Match: m, Requests: []Request{{"a1", "Ana"}}}, m, "accept a1 refuse a1 back fbots stop panel"},
 		{State{Server: true, Online: true, Room: "0042", Match: m}, m, "back type copy fbots stop panel"},
 	} {
@@ -62,6 +64,19 @@ func TestTurn(t *testing.T) {
 	}
 	if m = (Match{Bots: 0, Stage: 5, Minutes: 99}).turn("stage", 1).turn("minutes", -1).turn("bots", 1); m != (Match{1, 1, 30}) {
 		t.Error("values from outside the lists:", m)
+	}
+}
+
+func TestTurnLevel(t *testing.T) {
+	for _, c := range [][3]int{{0, 1, 1}, {3, 1, 0}, {0, -1, 3}, {OwnLevel, 1, 0}, {OwnLevel, -1, 3}} {
+		if got := turnLevel(c[0], c[1]); got != c[2] {
+			t.Errorf("%d by %d: %d, want %d", c[0], c[1], got, c[2])
+		}
+	}
+	for _, l := range lines(State{Server: true, Level: 3}, Match{}) {
+		if l.id == "level" && (l.value != "Pesadelo" || l.confirm != "") {
+			t.Errorf("%+v", l)
+		}
 	}
 }
 

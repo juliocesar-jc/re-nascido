@@ -56,6 +56,7 @@ const (
 const (
 	PrecedeAttack          uint16 = 0x0004
 	PrecedeReload          uint16 = 0x0008
+	PrecedeChangeWeapon    uint16 = 0x0010
 	PrecedeHoldDodge       uint16 = 0x0800
 	PrecedeSkill01Fullbody uint16 = 0x1000
 	PrecedeSkill02Fullbody uint16 = 0x2000

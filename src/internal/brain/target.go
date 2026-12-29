@@ -47,6 +47,9 @@ const (
 	choiceLo             = 1.0 // s between two choices
 	choiceHi             = 2.0
 	noTarget             = -1
+	aloneRange           = 24.0 // m: a person with nobody this near is alone on that side of the map,
+	alonePull            = 45.0 // and this much closer to the two bots that are nearest,
+	busyRange            = 14.0 // unless they have somebody else this near
 	eyeHeight            = 1.4
 	otherFloorDY         = 2.5
 	interruptRange       = 4.2 // m: someone this close interrupts the choice lock
@@ -230,6 +233,7 @@ func (b *Brain) Choose(now float64, me nav.Vec, bodies []Body) (Body, bool) {
 	best, cost := -1, math.Inf(1)
 	for i, x := range bodies {
 		d := dist2(me[0], me[2], x.X, x.Z)
+		alone := b.leftAlone(me, x, bodies)
 		// Aggressive moods care a little less about distance; cautious ones keep their distance.
 		c := d * (1 + 0.22*(0.5-persona.Aggression))
 		c += crowdW * float64(crowd[x.Slot])
@@ -238,6 +242,8 @@ func (b *Brain) Choose(now float64, me nav.Vec, bodies []Body) (Body, bool) {
 		}
 		if crowded(x) {
 			c += crowdedCost
+		} else if alone {
+			c -= alonePull
 		}
 
 		if x.Kind == Creature && d < creatureThreatRange {
@@ -283,6 +289,30 @@ func (b *Brain) Choose(now float64, me nav.Vec, bodies []Body) (Body, bool) {
 	}
 	b.adoptTarget(bodies[best], now)
 	return bodies[best], true
+}
+
+// leftAlone tells whether x is a person whom the game put far from everybody, and this bot is one of the two (one, on
+// Easy) that are nearest, with nobody next to them. The game chooses where everybody is born. On the police station half of the bots are born at the
+// west end; with those next to them to fight, nobody ever went to see about the person born at the other end.
+func (b *Brain) leftAlone(me nav.Vec, x Body, bodies []Body) bool {
+	mine := dist2(me[0], me[2], x.X, x.Z)
+	if x.Bot || mine < aloneRange {
+		return false
+	}
+	nearer := 0
+	for _, o := range bodies {
+		if o.Slot == x.Slot {
+			continue
+		}
+		d := dist2(o.X, o.Z, x.X, x.Z)
+		if d < aloneRange || dist2(me[0], me[2], o.X, o.Z) < busyRange {
+			return false
+		}
+		if d < mine && o.Bot {
+			nearer++
+		}
+	}
+	return nearer < [4]int{1, 2, 2, 2}[b.tier()]
 }
 
 const (

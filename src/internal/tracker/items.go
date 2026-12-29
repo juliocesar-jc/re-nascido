@@ -88,7 +88,7 @@ func (m *mem) items() ([]bots.Item, bool) {
 		}
 		placed = true
 		if kind := bots.ItemKindOf(id); kind != bots.ItemOther {
-			out = append(out, bots.Item{Hash: hash[0], Kind: kind, X: p[0], Y: p[1], Z: p[2]})
+			out = append(out, bots.Item{Hash: hash[0], Kind: kind, Weapon: uint16(id), X: p[0], Y: p[1], Z: p[2]})
 		}
 	}
 	return out, placed
@@ -191,6 +191,39 @@ func (m *mem) fallen(o obj, b *body) (dead, ok bool) {
 		return ok && act >= dieFirst && act <= dieLast, ok
 	}
 	return false, false
+}
+
+// gear reads the guns of a survivor (app.village.survivor.Equipment): the one in hand and the four it can
+// change to. The first two are the character's own, the others are for the special weapons found on the map.
+func (m *mem) gear(status uint64) (g bots.Gear, ok bool) {
+	e := m.q(status + 0x448)
+	list := m.q(e + 0x110)
+	if e == 0 || list == 0 {
+		return g, false
+	}
+	if n, ok := m.u32(list + 0x1c); !ok || n != 4 {
+		return g, false
+	}
+	b := m.rd(list+0x20, 16)
+	hand, ok := m.u32(e + 0x90)
+	if len(b) != 16 || !ok {
+		return g, false
+	}
+	gun := func(v uint32) (uint16, bool) {
+		if v == 0xffffffff {
+			return 0, true
+		}
+		return uint16(v), v < 0x10000
+	}
+	for i := range g.Slots {
+		if g.Slots[i], ok = gun(binary.LittleEndian.Uint32(b[4*i:])); !ok {
+			return bots.Gear{}, false
+		}
+	}
+	if g.Hand, ok = gun(hand); !ok || g.Slots[1] == 0 {
+		return bots.Gear{}, false
+	}
+	return g, true
 }
 
 // health reads a survivor's hit points. The component is looked for a few times on a new body (it may still be

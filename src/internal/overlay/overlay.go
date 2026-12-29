@@ -50,6 +50,7 @@ type State struct {
 	Guests               []Guest
 	Requests             []Request
 	Match                Match
+	Level                int    // of the bots: 0 easy to 3 nightmare, or OwnLevel
 	Key                  string // one of Keys, or Off
 	Pad                  string // one of Chords, or Off
 	HasPad               bool   // there is a controller; the overlay finds out by itself
@@ -68,10 +69,26 @@ type Won struct {
 // Match is what can be changed for the next match against bots.
 type Match struct{ Bots, Stage, Minutes int }
 
+// OwnLevel is the difficulty the player made in the launcher.
+const OwnLevel = 4
+
+var levelNames = []string{"Fácil", "Médio", "Difícil", "Pesadelo", "Personalizada"}
+
+// turnLevel is the difficulty a step to a side. The player's own is left for the others and is not come back to here.
+func turnLevel(level, step int) int {
+	if level < 0 || level >= OwnLevel {
+		if step < 0 {
+			return OwnLevel - 1
+		}
+		return 0
+	}
+	return (level + step + OwnLevel) % OwnLevel
+}
+
 // Source connects the overlay to the panel.
 type Source struct {
 	State func() State
-	// Do runs a panel action ("start", "stop", "restart", "panel", or "accept " and "refuse " with a Request's ID) and returns the message to show.
+	// Do runs a panel action ("start", "stop", "restart", "panel", "level " with a number, or "accept " and "refuse " with a Request's ID) and returns the message to show.
 	Do   func(action string, m Match) string
 	Logo []byte // PNG
 }
@@ -146,6 +163,9 @@ func lines(s State, m Match) []line {
 		if m != s.Match {
 			l = append(l, line{id: "restart", label: t("Aplicar mudanças"), confirm: t("Reinicia o servidor e sai da partida. Confirmar?")})
 		}
+	}
+	if s.Host == "" && s.Server && !s.Recorded && (!s.Online || s.FillBots) && s.Level >= 0 && s.Level < len(levelNames) { // changed at once
+		l = append(l, line{id: "level", label: t("Dificuldade"), value: t(levelNames[s.Level])})
 	}
 	switch {
 	case s.Host != "": // their server, not ours
