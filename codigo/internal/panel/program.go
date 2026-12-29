@@ -36,6 +36,8 @@ func (p *Panel) prepare(s Settings, look, mayCloseSteam bool) (map[string]any, e
 	done := "Tudo pronto."
 	if err := p.visual(game, look); errors.Is(err, setup.ErrOtherMod) {
 		done += " O visual do RE:NASCIDO ficou de fora, porque já existe outro mod no lugar dele." // the game plays the same
+	} else if errors.Is(err, setup.ErrNoLook) {
+		done += " O visual do RE:NASCIDO ficou de fora, porque os arquivos deste jogo não são os que o programa conhece."
 	} else if err != nil {
 		return nil, err
 	}

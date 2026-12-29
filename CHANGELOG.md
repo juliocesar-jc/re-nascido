@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.0
+
+### Alterado
+- **O visual dentro do jogo agora é montado no seu PC.** Antes o programa trazia as telas de carregamento, as de resultado e alguns textos do jogo já modificados. Agora ele traz só a logo e as frases do RE:NASCIDO, e monta o resto a partir do seu jogo, na hora de preparar, em menos de um segundo. O que você vê no jogo é o mesmo. Quem já tinha o visual recebe o novo sozinho, na primeira vez que abrir o jogo.
+- **Nada do jogo no repositório nem no programa:** saíram as imagens de fundo e a cópia da resposta do servidor oficial que ficavam guardadas aqui.
+
+### Corrigido
+- **Fundo deslocado atrás da logo nas telas de resultado:** um pedaço do cenário aparecia fora do lugar em volta da logo. Agora a logo é aplicada direto sobre a imagem do seu jogo.
+
 ## 1.0.0 RC7 (28/12/2026)
 
 Só a inteligência dos bots mudou, e vale para a partida sozinho e com amigos.

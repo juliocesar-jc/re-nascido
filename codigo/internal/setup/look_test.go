@@ -31,6 +31,7 @@ func TestLook(t *testing.T) {
 		t.Errorf("%+v", v)
 	}
 	put("\"StateFlags\"\t\t\"4\"\n", "steamapps", "appmanifest_"+AppID+".acf")
+	fakeGame(t, filepath.Join(steam, "steamapps", "common", defaultDir))
 	if err := AddVisual(filepath.Join(steam, "steamapps", "common", defaultDir)); err != nil {
 		t.Fatal(err)
 	}
