@@ -14,7 +14,7 @@ Responda em português do Brasil, em linguagem simples.
 - Modo bots: escuta só em 127.0.0.1. Modo amigos: escuta também no IP deste PC na rede escolhida. Os launchers se acham pela porta 5071 (`internal/door`): UDP para procurar e HTTP para pedir para entrar. Cada pessoa tem uma chave Ed25519; o host aceita uma vez, e só o endereço de quem foi aceito fala com o servidor do jogo.
 - Firewall: o próprio programa cria as regras (TCP porta do jogo e 5071, UDP 5070 e 5071), só para ele, só para redes locais e faixas de VPN. Pede administrador uma vez, e as regras ficam até a remoção.
 - Instalação: o arquivo baixado se copia para `%LOCALAPPDATA%\Programs\RE-Nascido` (`internal/setup/program*.go` e `cmd/re-nascido/install_windows.go`) e abre a cópia. A pasta só é usada ou apagada se tiver a marca `instalado-pelo-RE-NASCIDO.txt`. Ao lado de `config/templates` ele não se instala: roda ali mesmo.
-- Atualização: `internal/update`. A versão é a constante `Version`; a release precisa ter a tag `v<Version>` e o arquivo `RE-NASCIDO.exe`. O SHA-256 publicado pelo GitHub é conferido.
+- Atualização: `internal/update`. A versão é a constante `Version`; a release precisa ter a tag `v<Version>` e o arquivo `RE-NASCIDO.exe`. O SHA-256 publicado pelo GitHub é conferido. Só versões finais são oferecidas: rascunhos, pré-lançamentos e tags com sufixo (`-rc1`) são ignorados. Passos em `docs/publicar-uma-versao.md`; `.github/workflows/conferir-release.yml` acusa marcação errada.
 - Mod visual: um arquivo novo, `re_chunk_000.pak.patch_001.pak`, ao lado do original.
 
 ## Onde está cada coisa

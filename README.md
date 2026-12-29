@@ -430,7 +430,9 @@ powershell -ExecutionPolicy Bypass -File .\montar-tudo.ps1
 
 Ele testa, compila e deixa o `RE-NASCIDO.exe` em `prontos`. Não baixa nada e não mexe na Steam nem no jogo. O GitHub roda o mesmo script a cada envio.
 
-Para montar uma versão com número, acrescente `-Tag v1.0.0-rc7`: o número também é gravado nas informações do arquivo, e para isso é preciso ter o Node instalado.
+Para montar uma versão com número, acrescente `-Tag v1.0.1`: o número também é gravado nas informações do arquivo, e para isso é preciso ter o Node instalado.
+
+Para mandar uma versão aos jogadores, siga [como publicar uma versão](docs/publicar-uma-versao.md).
 
 Para refazer as peças da logo que vão dentro do programa (`codigo/internal/setup/marca.bin.gz`) também são necessários Node e ffmpeg. O jogo não é preciso para isso.
 
