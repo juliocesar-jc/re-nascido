@@ -17,13 +17,13 @@ permissions:
   statuses: write
   checks: read
   actions: write
-concurrency:
-  group: juntar
-  cancel-in-progress: false
 jobs:
   juntar:
     if: ${{ github.actor == github.repository_owner && (github.event_name == 'workflow_dispatch' || (github.event.issue.pull_request && startsWith(github.event.comment.body, '/juntar'))) }}
     runs-on: ubuntu-latest
+    concurrency: # no job, e por PR: um comentário comum ou outro PR não cancela um pedido na fila
+      group: juntar-${{ inputs.pr || github.event.issue.number }}
+      cancel-in-progress: false
     timeout-minutes: 40
     env:
       GH_TOKEN: ${{ github.token }}
@@ -87,7 +87,7 @@ jobs:
           gh api -X POST "repos/$GH_REPO/statuses/$novo" -f state=success -f context=juntar-pelo-robo -f description='Conferido pelo robô' >/dev/null
           ok=sim; git push -q origin HEAD:refs/heads/main || ok=nao
           git push -q origin --delete "$passagem" || true
-          [ "$ok" = sim ] || parar 'a main recusou o envio. Veja o registro em Actions.'
+          [ "$ok" = sim ] || parar 'a main recusou o envio, talvez porque outro PR entrou no mesmo instante. Comente /juntar de novo; se repetir, veja o registro em Actions.'
           if [ "$resumido" = sim ]; then gh pr close "$PR" --comment "Juntado na main em $novo, como um commit só."; fi
           # Um envio feito pelo robô não dispara os testes sozinho.
           gh workflow run montar.yml --ref main
