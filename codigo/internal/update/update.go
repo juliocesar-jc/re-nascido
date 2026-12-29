@@ -1,5 +1,6 @@
-// Package update knows this program's version and gets newer ones from the project's releases on GitHub. Nothing about
-// the player is sent: it is the same request a browser makes to open the page.
+// Package update knows this program's version and gets newer ones from the project's releases on GitHub. Only final
+// versions are ever offered, never one published for testing. Nothing about the player is sent: it is the same request a
+// browser makes to open the page.
 package update
 
 import (
@@ -21,7 +22,7 @@ import (
 
 // Version is of this program. The release it goes in is called "v" + Version, and has the program as Asset. Release
 // builds may override it with -ldflags -X so the tag and the binary can never disagree.
-var Version = "1.0.0-rc7"
+var Version = "1.0.0"
 
 // Built is when this file was built, as yyyyMMddHHmm in UTC; "" in a build made by hand. Two files of one version
 // can differ (a test file and the final one of the same release): the later one is the one to keep.
@@ -33,7 +34,7 @@ func NewerBuild(installed string) bool { return Built != "" && Built > installed
 
 const (
 	Asset   = "RE-NASCIDO.exe"
-	page    = "https://api.github.com/repos/juliocesar-jc/re-nascido/releases?per_page=20"
+	page    = "https://api.github.com/repos/juliocesar-jc/re-nascido/releases?per_page=100" // the most GitHub gives, so test versions don't push the last final one out
 	maxSize = 200 << 20
 )
 
@@ -46,6 +47,10 @@ func Shown(v string) string {
 	return n
 }
 
+// final is the only shape of tag that players are offered.
+var final = regexp.MustCompile(`^v\d{1,6}\.\d{1,6}\.\d{1,6}$`)
+
+// form also reads release candidates: the program that is running, or the installed one, may be one.
 var form = regexp.MustCompile(`^v?(\d{1,6})\.(\d{1,6})\.(\d{1,6})(?:-rc(\d{0,6}))?$`)
 
 // parse gives the numbers of a version, with a release candidate below the final one. ok = it is a version of ours.
@@ -84,7 +89,7 @@ func Newer(a, b string) bool {
 // ErrNotPublic: GitHub answered, but nobody outside the project can see its page yet.
 var ErrNotPublic = errors.New("the page of the project is not public")
 
-// Release is a newer version that can be downloaded.
+// Release is a newer final version that can be downloaded.
 type Release struct {
 	Version string
 	url     string
@@ -127,7 +132,7 @@ func get(ctx context.Context, address, accept string) (*http.Response, error) {
 	return r, nil
 }
 
-// Latest looks for a version after current. nil without an error = this is the newest.
+// Latest looks for a final version after current. nil without an error = this is the newest.
 func Latest(ctx context.Context, current string) (*Release, error) {
 	ctx, done := context.WithTimeout(ctx, 15*time.Second)
 	defer done()
@@ -136,7 +141,7 @@ func Latest(ctx context.Context, current string) (*Release, error) {
 		return nil, err
 	}
 	defer r.Body.Close()
-	b, err := io.ReadAll(io.LimitReader(r.Body, 4<<20))
+	b, err := io.ReadAll(io.LimitReader(r.Body, 16<<20))
 	if err != nil {
 		return nil, err
 	}
@@ -145,9 +150,10 @@ func Latest(ctx context.Context, current string) (*Release, error) {
 
 func choose(list []byte, current string) (*Release, error) {
 	var all []struct {
-		Tag    string `json:"tag_name"`
-		Draft  bool
-		Assets []struct {
+		Tag        string `json:"tag_name"`
+		Draft      bool
+		Prerelease bool
+		Assets     []struct {
 			Name   string
 			Size   int64
 			Digest string
@@ -159,7 +165,8 @@ func choose(list []byte, current string) (*Release, error) {
 	}
 	var best *Release
 	for _, r := range all {
-		if r.Draft || !Newer(r.Tag, current) || best != nil && !Newer(r.Tag, best.Version) {
+		// The mark on GitHub and the tag are checked apart: a slip in one of them must not reach players.
+		if r.Draft || r.Prerelease || !final.MatchString(r.Tag) || !Newer(r.Tag, current) || best != nil && !Newer(r.Tag, best.Version) {
 			continue
 		}
 		for _, a := range r.Assets {
