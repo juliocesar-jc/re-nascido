@@ -418,9 +418,13 @@ func (h *Handler) matchLength(c *Ctx, st *botState, script map[string]any) {
 	if want < 30 || want > 3600 || int(want) == defaultMatchSeconds {
 		return
 	}
-	if h.Clock != nil && c.PlayerAccount == lobbyHost && h.Clock() == int(want) {
-		h.log("hostbot", "match length %.0f s: the game's own clock counts it", want)
-		return
+	if h.Clock != nil && c.PlayerAccount == lobbyHost {
+		// Any other length than the game's own was put there by keeper.Clock, even if the player has just chosen
+		// another one, which is for the next match.
+		if n := h.Clock(); n != 0 && n != defaultMatchSeconds {
+			h.log("hostbot", "match length %d s: the game's own clock counts it", n)
+			return
+		}
 	}
 	current := func() bool { return h.timerGen.Load() == gen }
 	send := func(delay float64, msg []byte, what string) {
