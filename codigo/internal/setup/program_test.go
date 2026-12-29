@@ -61,11 +61,12 @@ func TestTrimOption(t *testing.T) {
 
 func TestVisual(t *testing.T) {
 	game := t.TempDir()
+	fakeGame(t, game)
 	pak := filepath.Join(game, visualPak)
 	if err := AddVisual(game); err != nil || !HasVisual(game) {
 		t.Fatal(err)
 	}
-	if fi, err := os.Stat(pak); err != nil || fi.Size() != 21989788 { // the one in every release since 1.0.0-rc2
+	if fi, err := os.Stat(pak); err != nil || fi.Size() < 20<<20 {
 		t.Error("size of the look:", fi, err)
 	}
 	if err := RemoveVisual(game); err != nil || exists(pak) || HasVisual(game) {

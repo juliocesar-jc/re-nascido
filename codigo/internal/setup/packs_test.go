@@ -84,9 +84,7 @@ func TestAddPacks(t *testing.T) {
 func TestVisualAndPacks(t *testing.T) {
 	game := t.TempDir()
 	path := filepath.Join(game, visualPak)
-	if err := writePak(filepath.Join(game, mainPak), []file{{packsScene, packScene(2)}}); err != nil {
-		t.Fatal(err)
-	}
+	fakeGame(t, game, file{packsScene, packScene(2)})
 	check := func(step string, err error, visual, packs bool) {
 		t.Helper()
 		v, p, other := inside(game)

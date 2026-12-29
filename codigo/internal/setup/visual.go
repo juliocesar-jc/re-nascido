@@ -1,29 +1,21 @@
 package setup
 
 import (
-	"bytes"
-	"compress/gzip"
-	_ "embed"
 	"encoding/binary"
 	"errors"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 
 	"renascido/internal/pak"
 )
 
 // What we add inside the game: our logo and menu, and the Premium Pass with the packs. It is one new file next to the
 // originals, with the name the game looks for, and a note that says it is ours. No original file changes, and only what
-// has the note is ever taken away.
-
-//go:embed logo.pak.gz
-var visualGz []byte
+// has the note is ever taken away. Both are made on this PC out of the player's own game (visualmake.go, packs.go).
 
 const (
-	visualVersion = "8" // changes only with logo.pak.gz
+	visualVersion = "9" // changes with what visualmake.go and visualtext.go make
 	packsVersion  = "1" // changes only with packs.go
 	visualMarker  = "RE-NASCIDO-visual.txt"
 	visualPak     = "re_chunk_000.pak.patch_001.pak"
@@ -47,10 +39,8 @@ func inside(game string) (visual, packs, other bool) {
 	}
 	defer p.Close()
 	logo := map[uint64]bool{}
-	if l, err := logoPak(); err == nil {
-		for _, e := range l {
-			logo[e.id] = true
-		}
+	for _, id := range lookIDs() {
+		logo[id] = true
 	}
 	seen := map[uint64]bool{}
 	found := 0
@@ -100,7 +90,8 @@ func RemoveVisual(game string) error {
 }
 
 // Refresh runs right before the game opens: it replaces a look of an earlier version, leaving a folder without it as it
-// is, and puts the Premium Pass and the packs in, or takes them out.
+// is, and puts the Premium Pass and the packs in, or takes them out. A game whose files we cannot make the look from
+// goes on without the look: the packs do not wait for it.
 func Refresh(game string, packs bool) error {
 	if game == "" {
 		return nil
@@ -109,7 +100,11 @@ func Refresh(game string, packs bool) error {
 	if note, err := os.ReadFile(filepath.Join(game, visualMarker)); err == nil && strings.Contains(string(note), visualNote) {
 		visual = true // our note with the pak missing or empty: rebuild it
 	}
-	return put(game, visual, packs)
+	err := put(game, visual, packs)
+	if errors.Is(err, ErrNoLook) {
+		err = put(game, false, packs)
+	}
+	return err
 }
 
 // RemoveAdded takes away everything we put in the game folder.
@@ -139,10 +134,20 @@ func put(game string, visual, packs bool) error {
 	if packs {
 		want += packsNote + packsVersion + ".\r\n"
 	}
+	var ids []uint64
+	if visual {
+		ids = append(ids, lookIDs()...)
+	}
+	if packs {
+		ids = append(ids, packsScene)
+	}
+	if b, err := os.ReadFile(note); err == nil && string(b) == want && pakHas(path, ids) {
+		return nil // already there: making the look again takes a moment, so only when something changed
+	}
 	var files []file
 	if visual {
 		var err error
-		if files, err = logoPak(); err != nil {
+		if files, err = makeLook(game); err != nil {
 			return err
 		}
 	}
@@ -152,9 +157,6 @@ func put(game string, visual, packs bool) error {
 			return err
 		}
 		files = append(files, file{id: packsScene, data: scn})
-	}
-	if b, err := os.ReadFile(note); err == nil && string(b) == want && pakMatches(path, files) {
-		return nil
 	}
 	if err := writePak(path+".novo", files); err != nil {
 		os.Remove(path + ".novo")
@@ -173,19 +175,19 @@ func put(game string, visual, packs bool) error {
 	return inFolder(err)
 }
 
-// pakMatches says whether the archive has exactly these entry ids (our embedded files), no more and no fewer.
-func pakMatches(path string, files []file) bool {
+// pakHas says whether the archive has exactly these files, no more and no fewer.
+func pakHas(path string, ids []uint64) bool {
 	p, err := pak.Open(path)
 	if err != nil {
 		return false
 	}
 	defer p.Close()
-	if len(p.Entries) != len(files) {
+	if len(p.Entries) != len(ids) {
 		return false
 	}
 	want := map[uint64]int{}
-	for _, f := range files {
-		want[f.id]++
+	for _, id := range ids {
+		want[id]++
 	}
 	for _, e := range p.Entries {
 		id := uint64(e.HashUpper)<<32 | uint64(e.HashLower)
@@ -204,35 +206,6 @@ type file struct {
 }
 
 const pakHead, pakEntry = 16, 48 // sizes in a KPKA v4 archive
-
-var logoDecoded = sync.OnceValues(func() ([]file, error) {
-	z, err := gzip.NewReader(bytes.NewReader(visualGz))
-	if err != nil {
-		return nil, err
-	}
-	b, err := io.ReadAll(z)
-	if err != nil {
-		return nil, err
-	}
-	var files []file
-	le := binary.LittleEndian
-	for i := 0; i < int(le.Uint32(b[8:])); i++ {
-		e := b[pakHead+pakEntry*i:]
-		from, n := le.Uint64(e[8:]), le.Uint64(e[16:])
-		files = append(files, file{le.Uint64(e), b[from : from+n]})
-	}
-	return files, nil
-})
-
-// logoPak unpacks our look: the archive and the files in it. The shared slice has no spare capacity so callers can
-// append to it without touching the cache.
-func logoPak() ([]file, error) {
-	files, err := logoDecoded()
-	if err != nil {
-		return nil, err
-	}
-	return files[:len(files):len(files)], nil
-}
 
 // writePak writes an archive of the kind the game reads.
 func writePak(path string, files []file) error {
