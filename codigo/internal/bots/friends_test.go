@@ -111,6 +111,7 @@ func TestBotAnswersPeerRequests(t *testing.T) {
 		}
 	}}}
 	st := newBotState(0x10cbe604, 0x923033f9, 1)
+	st.roundOn.Store(true)
 	token := "2d3bcb65"
 	request := func(from byte, id string) []byte { // as the host passes it on: [1, slot, token] [id, 0, 10, 0xff, -1, 0]
 		b, _ := hex.DecodeString("dd00000007" + "9301" + hex.EncodeToString([]byte{from}) + "ce" + token + "ce" + id + "000accffff00")

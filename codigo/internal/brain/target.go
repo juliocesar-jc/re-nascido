@@ -27,7 +27,8 @@ type Body struct {
 	Bot     bool
 	Kind    Kind
 	Variant string // prefab variant: Leon, Jill, FatMolded, Nemesis...
-	Dead    bool   // its health is known to be gone
+	Dead    bool   // its health is known to be gone, or a new body is on its way
+	Alive   bool   // its health can be read, and there is some left
 }
 
 const (
@@ -58,6 +59,8 @@ const (
 	stillTurn            = 0.02 // rad under which a body has not moved
 	deadStill            = 1.6  // s a body under attack lies still before it is taken for dead
 	deadFor              = 5.0  // s it is then left alone, unless it moves
+	deadStillCreature    = 0.7  // the same for a creature: its health cannot be read, and alive it hardly ever stands still
+	deadForCreature      = 12.0 // longer than a dead one stays on the floor
 	flankFresh           = 1.5  // s somebody's aim on the bot counts as happening now
 	flankBonus           = 4.0  // m closer the one aiming at the bot counts, per difficulty above Medium
 
@@ -95,13 +98,17 @@ func (b *Brain) Choose(now float64, me nav.Vec, bodies []Body) (Body, bool) {
 				s.safe = 0 // transforming into a creature must never make the bot look away
 			}
 		}
+		still, rest := deadStill, deadFor
+		if x.Kind == Creature {
+			still, rest = deadStillCreature, deadForCreature
+		}
 		switch {
 		case !known || s.name != x.Name || dist2(s.x, s.z, x.X, x.Z) > stillStep || math.Abs(wrap(x.Yaw-s.yaw)) > stillTurn:
 			s.x, s.z, s.yaw, s.still, s.gone = x.X, x.Z, x.Yaw, now, 0
 		case s.gone > 0 && now > s.gone:
 			s.still, s.gone = now, 0 // long enough for a new body to have come: look at it again
-		case s.gone == 0 && x.Slot == b.target && now-s.still > deadStill && b.struckAt > s.still+0.3:
-			s.gone = now + deadFor
+		case s.gone == 0 && !x.Alive && x.Slot == b.target && now-s.still > still && b.struckAt > s.still+0.3:
+			s.gone = now + rest
 		}
 		s.name = x.Name
 		b.seen[x.Slot] = s

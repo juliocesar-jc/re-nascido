@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"renascido/internal/brain"
@@ -67,7 +68,9 @@ type botState struct {
 	timerSeen     bool
 	syncAt        map[string]time.Time // last time each round step was confirmed to the host (roundSync)
 	syncSerial    int
-	gifts         int // capsules handed to the body it drives (capsules.go)
+	roundOn       atomic.Bool // the countdown is over: until then nobody moves, the bots included
+	heldTill      float64     // when the bot was let go (stream seconds, 0 = not yet)
+	gifts         int         // capsules handed to the body it drives (capsules.go)
 	hostSD        *wire.StreamDecoder
 	accepted      map[string]bool
 	rpcDone       map[string]bool
@@ -496,6 +499,7 @@ func (h *Handler) roundSync(c *Ctx, st *botState, plain []byte) {
 
 func (h *Handler) confirmStep(c *Ctx, st *botState, step, why string) {
 	st.syncAt[step] = time.Now()
+	st.roundOn.Store(true) // every step comes after the countdown
 	h.log("hostbot", "bot %d: %s, confirming it to the host%s", c.BotNumber, step, why)
 	for _, d := range roundSyncDelays {
 		st.syncSerial = (st.syncSerial + 1) & 0xff
@@ -734,6 +738,24 @@ func splitRule(s string) (byte, string) {
 		return 0x31, s[i+1:]
 	}
 	return 0x31, s
+}
+
+// ---- the countdown. The game holds the player still until it is over. The host takes the bots' commands from the moment
+// their bodies are there, seconds before, so they have to hold themselves back.
+
+const holdLimit = 90.0 // s a bot waits for the end of a countdown nobody told it about
+
+// held tells whether the bot still has to wait, t seconds into its stream. The moment it is let go its skills and its
+// reaction count from there, as in a body that has just been born.
+func (st *botState) held(t float64) bool {
+	if st.heldTill > 0 {
+		return false
+	}
+	if !st.roundOn.Load() && t < holdLimit {
+		return true
+	}
+	st.heldTill = math.Max(t, 1e-9)
+	return false
 }
 
 // ---- input stream
@@ -1173,6 +1195,17 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 				from = nav.Vec{hp.X, hp.Y, hp.Z}
 			}
 			foes := h.others(hp, c.PlayerNonce, c.Game, st.slot)
+			waiting := st.heldTill == 0
+			held := st.held(t)
+			if held {
+				foes = nil
+			} else if waiting {
+				h.log("hostbot", "bot %d is let go", c.BotNumber)
+				st.bornAt = t
+				st.skillReady = skillStartReady(st.variant, t)
+				st.skillNext = math.Max(st.skillNext, t+randBetween(0.9, 2.2))
+				st.brain.Reset()
+			}
 			nowS := nowAbs()
 			if st.socialTick == 0 || nowS-st.socialTick >= 0.25 {
 				st.socialTick = nowS
@@ -1239,7 +1272,7 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 			} else {
 				st.errand.dryAt = 0
 			}
-			if !creature && have && me.Name == name && !(me.HasHP && me.HP <= 0) {
+			if !held && !creature && have && me.Name == name && !(me.HasHP && me.HP <= 0) {
 				h.errands(c.PlayerNonce, c.BotNumber, st, t, from, hp, me,
 					pressed(st, t, foe, someone, distFoe), someone && st.brain.LOS && distFoe < 22, limitedAmmo, dry, aiLevel)
 				if dry && st.errand.reserve > 0 && cs.reloadT0 < 0 {
@@ -1300,7 +1333,7 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 			// animation; lock dodges while a survivor skill is running so a roll cannot cancel it.
 			skillBusy := !creature && st.skillSlot != 0 && t < st.skillUntil
 			st.brain.DodgeLock = skillBusy
-			st.brain.Rooted = (skillBusy && st.skillFullBody) || (holdActive && st.bowAtkRoot)
+			st.brain.Rooted = held || (skillBusy && st.skillFullBody) || (holdActive && st.bowAtkRoot)
 			// A survivor with a short-range move ready goes in for it instead of waiting for the enemy to walk into
 			// it; this is how Kick/HotDogger/ChargeFist get used. On every tier: the lower ones only take
 			// longer to notice the move is back (skillSlack). Never into a creature: that one is kept at a distance.

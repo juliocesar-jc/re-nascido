@@ -50,6 +50,7 @@ func simulateFight(t *testing.T, kind, variant, victimVariant string, aiLevel in
 	h.Nav = navs
 	h.kinds[bodyKindKey{host, game, 0}] = bodyKindSeen{name: targetName, kind: brain.Survivor, variant: victimVariant, n: 1, form: true}
 	st := newBotState(bot, game, 1)
+	st.roundOn.Store(true)
 	ch := netid.Char{Slot: 1, Life: 2, N: 1, Name: bodyName}
 	st.char = &ch
 	st.charID = []byte{1, 2, 3, 4}

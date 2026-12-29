@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"strconv"
 	"strings"
+	"time"
 
 	"renascido/internal/brain"
 )
@@ -25,6 +26,7 @@ type bodyKindSeen struct {
 	variant string
 	n       int
 	form    bool // true when parsed from a Character/.../Prefab record
+	at      time.Time
 }
 
 // bodyForm is one creation record found in a packet.
@@ -177,7 +179,12 @@ func (h *Handler) observeForms(host, game uint32, plain []byte) {
 		prev := h.kinds[key]
 		late := prev.form && f.n > 0 && f.n < prev.n // the record of an earlier body, repeated or out of order
 		if !late {
-			h.kinds[key] = bodyKindSeen{name: f.name, kind: f.kind, variant: f.variant, n: f.n, form: true}
+			h.kinds[key] = bodyKindSeen{name: f.name, kind: f.kind, variant: f.variant, n: f.n, form: true, at: prev.at}
+			if prev.name != f.name {
+				v := h.kinds[key]
+				v.at = time.Now()
+				h.kinds[key] = v
+			}
 		}
 		if !late && prev.form && prev.name != f.name {
 			if prev.kind != f.kind {
@@ -198,6 +205,8 @@ func (h *Handler) observeForms(host, game uint32, plain []byte) {
 		}
 	}
 }
+
+const newBodyWait = 2 * time.Second // the tracker looks for bodies more than twice a second
 
 // formFor returns the latest authoritative creation record for a slot.
 func (h *Handler) formFor(host, game uint32, slot int) (bodyKindSeen, bool) {
@@ -256,6 +265,9 @@ func (h *Handler) others(p *Positions, host, game uint32, me int) []brain.Body {
 			// claimed new form/name immediately so a transformation is seen at once instead of seconds later.
 			kind, variant, name = seen.kind, seen.variant, seen.name
 		}
+		// Until the new body is there, what stands at this place is the one that died: nobody goes for it. If the
+		// tracker never gets to it, the place it does know is better than none.
+		gone := name != s.Name && time.Since(seen.at) < newBodyWait
 		if k, ok := botKind[slot]; ok {
 			kind = k // the bot's own state is updated from its prefab records too
 		}
@@ -264,7 +276,8 @@ func (h *Handler) others(p *Positions, host, game uint32, me int) []brain.Body {
 		}
 		r = append(r, brain.Body{Host: brain.Host{X: s.X, Y: s.Y, Z: s.Z, Yaw: s.Yaw, HasYaw: s.HasYaw},
 			Slot: slot, Name: name, Bot: bots[slot], Kind: kind, Variant: variant,
-			Dead: s.HasHP && s.HP <= 0 && s.Name == name && kind == brain.Survivor})
+			Dead:  gone || s.HasHP && s.HP <= 0 && s.Name == name && kind == brain.Survivor,
+			Alive: s.HasHP && s.HP > 0 && s.Name == name})
 	}
 	return r
 }

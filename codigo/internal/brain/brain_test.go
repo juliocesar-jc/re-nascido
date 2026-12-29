@@ -568,3 +568,37 @@ func TestLeavesTheDeadAlone(t *testing.T) {
 		t.Fatalf("the body moved again, 3.5 m away, and the bot stays on slot %d", x.Slot)
 	}
 }
+
+// A dead creature is left alone sooner, and not looked at again while it still lies there; somebody whose health can be
+// read is never taken for dead only for standing still.
+func TestDeadCreatureAndStillPerson(t *testing.T) {
+	hit := func(victim Body, secs float64) (left float64, back bool) {
+		Reset()
+		b := New(Defaults(), nil)
+		b.Melee = true
+		defer b.Close()
+		other := at(2, 0, 20, true)
+		for k := 0; float64(k)*0.05 < secs; k++ {
+			now := float64(k) * 0.05
+			other.X += 0.05
+			x, _ := b.Choose(now, nav.Vec{0, 0, 0}, []Body{victim, other})
+			if x.Slot == victim.Slot {
+				b.Struck(now)
+				back = back || left > 0
+			} else if left == 0 {
+				left = now
+			}
+		}
+		return left, back
+	}
+	dead := at(1, 1, 0, true)
+	dead.Kind = Creature
+	if left, back := hit(dead, 11); left == 0 || left > 1.2 || back {
+		t.Errorf("dead creature: left after %.2f s, went back %v", left, back)
+	}
+	person := at(1, 1, 0, false)
+	person.Alive = true
+	if left, _ := hit(person, 11); left != 0 {
+		t.Errorf("somebody alive who stands still was left alone after %.2f s", left)
+	}
+}
