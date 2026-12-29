@@ -23,7 +23,8 @@ The first final version of RE:NASCIDO.
 - **Match clock with the wrong duration:** with another duration chosen, the game showed 5 minutes and ended early, or stopped the clock at the start. Now it counts from the chosen time, on everyone's screen.
 - **Match stuck with the clock stopped:** if a bot lost messages from the game at the start of the round, it never reported that it was ready, and time did not move for anyone. Now the bot asks again for what it lost, the others cover for its absence, and the server holds more messages when they all arrive at once.
 - **Shifted background behind the logo on the results screens:** a piece of the scenery appeared out of place around the logo. Now the logo is applied directly on top of your game's image.
-- **Creatures hitting the dead:** a bot playing as a creature now leaves a victim that has fallen much sooner, does not go back to it, and does not attack the spot where somebody is about to come back.
+- **Bots leave a dying body alone:** a bot that lost all its health kept walking while it turned into a creature. Now the body stays where it falls, and the creature only starts to play when its first animation is over, just like yours.
+- **Creatures hitting the dead:** a bot now knows at once when a creature has died and goes for somebody else. It also leaves a fallen victim much sooner, does not go back to it, and does not attack the spot where somebody is about to come back.
 
 ## 1.0.0 RC7 (2026-12-28)
 

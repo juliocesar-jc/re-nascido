@@ -215,13 +215,18 @@ func (t *Tracker) run() {
 		var hostName string
 		var lastItems, lastHealth time.Time
 		var items []bots.Item
-		var hasItems, itemsSaid, healthSaid bool
+		var hasItems, itemsSaid, healthSaid, actSaid bool
 		bodies := map[int]*body{}
 		type hp struct {
 			name     string
 			now, top int
 		}
 		healths := map[int]hp{}
+		type act struct {
+			name   string
+			fallen bool
+		}
+		acts := map[int]act{}
 		for p.Alive() {
 			now := time.Now()
 			if slots == nil || now.Sub(lastScan) > 400*time.Millisecond {
@@ -242,6 +247,7 @@ func (t *Tracker) run() {
 			if now.Sub(lastHealth) >= 90*time.Millisecond {
 				lastHealth = now
 				clear(healths)
+				clear(acts)
 				for n, o := range slots {
 					if bodies[n] == nil {
 						bodies[n] = &body{}
@@ -252,6 +258,12 @@ func (t *Tracker) run() {
 							healthSaid = true
 							logf("health can be read (%s: %d of %d)", o.name, v, top)
 						}
+					} else if dead, ok := m.fallen(o, bodies[n]); ok {
+						acts[n] = act{o.name, dead}
+						if !actSaid {
+							actSaid = true
+							logf("what a creature is doing can be read (%s)", o.name)
+						}
 					}
 				}
 			}
@@ -260,6 +272,10 @@ func (t *Tracker) run() {
 				for n, s := range rec.Slots {
 					if v, ok := healths[n]; ok && v.name == s.Name {
 						s.HP, s.MaxHP, s.HasHP = v.now, v.top, true
+						rec.Slots[n] = s
+					}
+					if v, ok := acts[n]; ok && v.name == s.Name {
+						s.Fallen, s.HasAct = v.fallen, true
 						rec.Slots[n] = s
 					}
 				}

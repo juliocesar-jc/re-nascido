@@ -267,8 +267,8 @@ func (h *Handler) others(p *Positions, host, game uint32, me int) []brain.Body {
 		}
 		r = append(r, brain.Body{Host: brain.Host{X: s.X, Y: s.Y, Z: s.Z, Yaw: s.Yaw, HasYaw: s.HasYaw},
 			Slot: slot, Name: name, Bot: bots[slot], Kind: kind, Variant: variant,
-			Dead:  gone || s.HasHP && s.HP <= 0 && s.Name == name && kind == brain.Survivor,
-			Alive: s.HasHP && s.HP > 0 && s.Name == name})
+			Dead:  gone || s.Name == name && s.gone(),
+			Alive: s.Name == name && (s.HasHP || s.HasAct) && !s.gone()})
 	}
 	return r
 }
