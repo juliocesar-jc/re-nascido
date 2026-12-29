@@ -1,16 +1,14 @@
 package setup
 
 import (
-	"bytes"
-	"compress/gzip"
 	_ "embed"
 	"encoding/binary"
 	"errors"
-	"io"
 	"math"
 	"path/filepath"
 	"sync"
 
+	"renascido/internal/gz"
 	"renascido/internal/pak"
 )
 
@@ -41,11 +39,7 @@ type brandParts struct {
 const titleW, titleH = 1024, 512
 
 var brand = sync.OnceValues(func() (*brandParts, error) {
-	z, err := gzip.NewReader(bytes.NewReader(brandGz))
-	if err != nil {
-		return nil, err
-	}
-	b, err := io.ReadAll(z)
+	b, err := gz.Open(brandGz)
 	if err != nil {
 		return nil, err
 	}

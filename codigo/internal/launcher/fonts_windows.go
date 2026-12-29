@@ -4,6 +4,7 @@ import (
 	"embed"
 	"unsafe"
 
+	"renascido/internal/gz"
 	"renascido/internal/win"
 )
 
@@ -11,7 +12,7 @@ import (
 // Typewriter, Saira for Kairos Sans, Hind for Neue Frutiger and Special Elite for the worn type of the logo. They are
 // inside the program (licences beside them) and are read from memory: nothing is installed in Windows.
 //
-//go:embed fonts/*.ttf
+//go:embed fonts/*.ttf.gz
 var fontFiles embed.FS
 
 const (
@@ -66,6 +67,9 @@ func (c *canvas) loadFonts() error {
 	for _, e := range files {
 		data, err := fontFiles.ReadFile("fonts/" + e.Name())
 		if err != nil {
+			return err
+		}
+		if data, err = gz.Open(data); err != nil {
 			return err
 		}
 		var file *win.Object
