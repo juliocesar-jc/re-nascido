@@ -1152,7 +1152,7 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 	if !b.Melee && b.targetKind == Creature && dist < 3.0 && !b.Rooted && !b.Reloading && !b.DodgeLock && b.rollT0 == nil &&
 		b.rollTokens >= 1 && now-b.lastDodge > dodgeCD*0.7 {
 		b.lastDodge = now
-		if rand.Float64() < 0.40+0.18*float64(b.c.AILevel) {
+		if rand.Float64() < [4]float64{0.2, 0.4, 0.6, 0.94}[b.tier()] {
 			away := wrap(look + math.Pi)
 			for _, off := range []float64{0, -.7, .7, -1.3, 1.3} {
 				if d := wrap(away + off); b.safeDir(d) {

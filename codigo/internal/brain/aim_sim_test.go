@@ -19,9 +19,9 @@ func levelConfig(level int) Config {
 		memory             float64
 	}
 	v := []p{
-		{.55, .85, 4.5, 5, 1.3, .85, 28, 8, .08, 1.2},
-		{.25, .42, 6.5, 9, .65, .50, 28, 18, .18, 2.5},
-		{.05, .22, 8.5, 11, .38, .28, 30, 28, .25, 4.0},
+		{.58, .90, 4.5, 5, 1.5, 1.0, 24, 8, .07, 1.0},
+		{.28, .46, 6.2, 8, .80, .65, 27, 16, .16, 2.2},
+		{.07, .24, 8.2, 10, .42, .33, 29, 25, .23, 3.4},
 		{.03, .16, 9.2, 11, .25, .22, 36, 34, .29, 4.8},
 	}[level]
 	c.MissChance, c.Spread, c.FireRate = v.miss, v.spread, v.fire
@@ -153,4 +153,24 @@ func itoa(n int) string {
 		n /= 10
 	}
 	return s
+}
+
+// Each difficulty hits a moving person clearly less often than the next one.
+func TestDifficultyStaircase(t *testing.T) {
+	var hits [4]int
+	for level := range hits {
+		for _, dist := range []float64{8, 16} {
+			for _, k := range []string{"de lado", "correndo"} {
+				for seed := uint64(1); seed <= 6; seed++ {
+					hits[level] += shootAt(levelConfig(level), movers(dist, rand.New(rand.NewPCG(seed, 7)))[k], 60).hits
+				}
+			}
+		}
+	}
+	for level, most := range []float64{0.35, 0.45, 0.6} { // share of the next level's hits
+		if r := float64(hits[level]) / float64(hits[level+1]); r > most {
+			t.Errorf("level %d lands %.0f%% of level %d's hits, want at most %.0f%% (%v)", level, 100*r, level+1, 100*most, hits)
+		}
+	}
+	t.Logf("hits on a moving target in the same time: %v", hits)
 }
