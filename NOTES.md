@@ -322,3 +322,10 @@ Project diary, in order. Some files and paths mentioned in the older parts no lo
 - Some dying bodies still move, and should: motion 801 is a victim carried by a finishing move (Jack 650, Nemesis 611). The killer's animation moves it.
 - What a creature is doing can be read: `PlayerBOWControllerThink` (type 0xcd18), the list at +0x60, the entry whose layer (+0x28) is the one at +0x120, its state (+0x10), the action (+0x10). 5000 on is dying. So the bots know at once that a creature is dead (0.1 to 0.2 s, before 1.3 s of guessing), and a live one that stands still is no longer taken for dead. The guess stays for when the action cannot be read.
 - Action 2010 looked like "being born" in the code and is not: a newborn creature is in action 0. Measure in the game before trusting a reading of the code.
+
+## 1.0.0: after the owner's own matches (2026-12-29)
+- Capsules: the count left out the handed ones. In the owner's log, a bot with one found and one handed stood 0.5 m from a third for 5 s.
+- Guns: `Equipment` is at `SurvivorStatus`+0x448; its four shortcuts are an int array at +0x110 (pistol, own gun, up, down; -1 = empty), the gun in hand at +0x90 and the one the commands ask for at +0xcc. `setWeaponSync` (0x140ab5570) only syncs the rounds when both are the same: with Claire's type sent for everybody they never were, except for her and Hunk.
+- Special weapons seen on the police station: 0x53007300 and 0x53007201, about 57 s into the match. Good for one round each: after it the game empties the shortcut by itself. Seen in the game, with the game's window hidden: picked up, in hand in 0.3 s, fired. The half second the bot keeps it after the round was added later and was not seen in the game.
+- Births: the seven places of the police station are used by everybody, but two of them are at the west end, where 18 of 37 bots were born in the owner's two matches. The host's game chooses; it was left alone, and the bots walk instead (`leftAlone`).
+- Bots with their real gun: one 3-minute match on Hard had 8 bot deaths, against 15 in the owner's with the old program (the person stood idle in the first). Not measured on Nightmare.

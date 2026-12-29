@@ -15,12 +15,13 @@ import (
 )
 
 const (
-	link      = 2.2 // m: trail points closer than this are connected (fallback graph)
-	nodeGap   = 1.2 // m: min spacing of recorded trail points
-	trailMax  = 900 // nodes before the fallback trail is trimmed
-	trailKeep = 600 // nodes kept after trimming
-	roamRetry = 0.5 // s between roam spot searches when none worked
-	kiteBack  = 10  // m: inside this a survivor walks backwards from a creature, firing
+	link        = 2.2 // m: trail points closer than this are connected (fallback graph)
+	nodeGap     = 1.2 // m: min spacing of recorded trail points
+	trailMax    = 900 // nodes before the fallback trail is trimmed
+	trailKeep   = 600 // nodes kept after trimming
+	roamRetry   = 0.5 // s between roam spot searches when none worked
+	kiteBack    = 10  // m: inside this a survivor walks backwards from a creature, firing
+	mediumPause = 1.1 // s: the longest a Medium bot waits between two bursts
 
 	banPruneEvery = 10 // s between prunes of expired trail bans
 )
@@ -174,7 +175,9 @@ type Brain struct {
 	// Push: walk straight at the goal even where the grid sees no way (a body that has been stuck for a while).
 	Push bool
 	// Errand is a spot to walk onto instead of going after somebody (a herb, a virus capsule, an ammo box).
-	Errand    *nav.Vec
+	Errand *nav.Vec
+	// KeepOff is the least distance the gun in hand is good for (an explosive one); 0 = no matter.
+	KeepOff   float64
 	WantClose bool // close in to melee/skill range before the target can escape (a close skill is ready)
 	CloseDist float64
 	// Stalk: sneak up on the target without firing (Hunk under Stealth, on the way to the blade). StalkBehind goes
@@ -267,6 +270,9 @@ func New(c Config, navs *nav.Nav) *Brain {
 	return b
 }
 
+// SetConfig changes how the bot behaves, its difficulty included, from the next tick on.
+func (b *Brain) SetConfig(c Config) { b.c = c }
+
 // Struck notes that the bot has just thrown a blow at its target (shots note themselves).
 func (b *Brain) Struck(now float64) { b.struckAt = now }
 
@@ -287,7 +293,7 @@ func (b *Brain) Close() {
 func (b *Brain) Reset() {
 	b.pos, b.y, b.path, b.Reloading = nil, nil, nil, false
 	b.Rooted, b.DodgeLock, b.chasing = false, false, false
-	b.WantClose, b.CloseDist, b.BurstCap = false, 0, 0
+	b.WantClose, b.CloseDist, b.BurstCap, b.KeepOff = false, 0, 0, 0
 	b.Stalk, b.StalkBehind, b.targetSince = false, false, 0
 	b.Settling, b.Push, b.Errand = false, false, nil
 	b.hitSlot, b.hitAt, b.hitTurn, b.slope = noTarget, 0, 0, 0
@@ -1117,6 +1123,7 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 	// A far-off bot pointing a gun at us is not a reason to roll every cooldown; react to real nearby pressure.
 	// Cautious/patient moods dodge a bit more deliberately, impulsive/cunning ones are quicker to roll.
 	dodgeCD := b.c.DodgeCooldown * (1 + 0.25*(0.5-persona.Cunning) + 0.15*(persona.Patience-0.5))
+	dodgeCD *= [4]float64{2.4, 1, 1, 1}[b.tier()] // a beginner does not answer every aim with a dodge
 	if dodgeCD < 0.35 {
 		dodgeCD = 0.35
 	}
@@ -1125,7 +1132,7 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 		if s, ok := b.sideDir(base); ok {
 			b.lastDodge = now
 			b.burstLeft, b.wasFiring = 0, false
-			roll := rand.Float64() < math.Min(1, b.c.RollChance*(0.8+0.4*persona.Cunning))
+			roll := rand.Float64() < math.Min(1, b.c.RollChance*(0.8+0.4*persona.Cunning))*[4]float64{0.5, 1, 1, 1}[b.tier()]
 			if roll && b.rollTokens >= 1 {
 				if b.Map != nil {
 					if c, ok := b.pickCover(hx, hz, hy); ok {
@@ -1152,7 +1159,7 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 	if !b.Melee && b.targetKind == Creature && dist < 3.0 && !b.Rooted && !b.Reloading && !b.DodgeLock && b.rollT0 == nil &&
 		b.rollTokens >= 1 && now-b.lastDodge > dodgeCD*0.7 {
 		b.lastDodge = now
-		if rand.Float64() < [4]float64{0.2, 0.4, 0.6, 0.94}[b.tier()] {
+		if rand.Float64() < [4]float64{0.1, 0.4, 0.6, 0.94}[b.tier()] {
 			away := wrap(look + math.Pi)
 			for _, off := range []float64{0, -.7, .7, -1.3, 1.3} {
 				if d := wrap(away + off); b.safeDir(d) {
@@ -1340,6 +1347,9 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 				push = math.Max(0.62, math.Min(1.22, push))
 				near *= push
 				far *= push
+				if b.KeepOff > 0 {
+					near, far = math.Max(near, b.KeepOff*1.7), math.Max(far, b.KeepOff*2.6)
+				}
 				if near < 2 {
 					near = 2
 				}
@@ -1569,7 +1579,7 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 				if b.burstLeft <= 0 {
 					pause := uniform(b.c.BurstPause[0], b.c.BurstPause[1])
 					pause *= 1 + 0.35*(persona.Patience-0.5) + 0.15*(0.5-persona.Impulse)
-					if dist > b.c.Far && b.c.AILevel < 2 {
+					if dist > b.c.Far && b.c.AILevel < 1 {
 						pause *= 1.3 // calm down and let the next burst count at range
 					}
 					if b.c.AILevel >= 3 {
@@ -1584,6 +1594,8 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 					if pause < 0.08 {
 						pause = 0.08
 					}
+					// Standing with the gun on somebody and not firing looks broken, not easy.
+					pause = math.Min(pause, [4]float64{2.2, mediumPause, 9, 9}[b.tier()])
 					if b.restless && pause < restlessMove {
 						pause = restlessMove // it has somewhere to go: a real stretch of running, not a twitch
 					}

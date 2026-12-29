@@ -16,6 +16,7 @@ import (
 type Item struct {
 	Hash    byte // which spot it lies on
 	Kind    ItemKind
+	Weapon  uint16 // the type of a special weapon (weapons.go)
 	X, Y, Z float64
 }
 
@@ -27,10 +28,11 @@ const (
 	ItemHerb
 	ItemCapsule
 	ItemAmmo
+	ItemWeapon
 )
 
 func (k ItemKind) String() string {
-	return [...]string{"item", "herb", "virus capsule", "ammo box"}[k]
+	return [...]string{"item", "herb", "virus capsule", "ammo box", "special weapon"}[k]
 }
 
 // ItemKindOf tells an item by its id in the game's item table.
@@ -42,6 +44,8 @@ func ItemKindOf(id uint32) ItemKind {
 		return ItemCapsule
 	case id >= 0x1000000 && id <= 0x100000b, id == 0x1000032:
 		return ItemAmmo
+	case specials[uint16(id)].name != "" && id>>16 == 0x5300:
+		return ItemWeapon
 	}
 	return ItemOther
 }
@@ -57,6 +61,8 @@ const (
 	hurtBelow    = 0.80 // part of its health under which a bot is no longer "fine"
 	badlyBelow   = 0.40
 	calmFor      = 0.4  // s without a fight before a bot turns to an errand
+	weaponNear   = 15.0 // m: this close it runs for a special weapon even with somebody in view
+	weaponFar    = 45.0 // m: the same for a special weapon
 	capsuleFar   = 80.0 // m: a capsule is worth crossing the map, it decides which creature the bot comes back as
 	errandFor    = 16.0 // s an errand may take
 	errandWait   = 1.5  // s standing on an item that is not handed over before giving up on it
@@ -77,8 +83,10 @@ type errandState struct {
 	skip      map[byte]float64
 	last      map[byte]Item // items of the previous look, to notice which one was taken
 	lookAt    float64
-	virus     int
+	virus     int // capsules it picked up,
+	handed    int // and those it was handed (capsules.go): the game counts both, and holds two at the most
 	reserve   int
+	armed     bool // no room for another special weapon, or no way to know
 	dryAt     float64
 	foughtAt  float64
 	foughtSet bool
@@ -111,12 +119,19 @@ func (e *errandState) wants(k ItemKind, health float64, hasHealth, limited bool,
 			return 4
 		}
 	case ItemCapsule:
-		if e.virus < maxCapsules {
+		if e.capsules() < maxCapsules {
 			return 2
+		}
+	case ItemWeapon:
+		if !e.armed {
+			return 3
 		}
 	}
 	return 0
 }
+
+// capsules is how many the bot holds.
+func (e *errandState) capsules() int { return min(maxCapsules, e.virus+e.handed) }
 
 // taken notes the items that disappeared from under the bot since the last look and returns what they were.
 func (e *errandState) taken(items []Item, me nav.Vec) []ItemKind {
@@ -160,6 +175,9 @@ func (e *errandState) pick(t float64, me nav.Vec, items []Item, health float64, 
 		if it.Kind == ItemCapsule {
 			far = capsuleFar
 		}
+		if it.Kind == ItemWeapon {
+			far = weaponFar
+		}
 		if rank == 0 || claimed[it.Hash] || t < e.skip[it.Hash] || d > far {
 			continue
 		}
@@ -201,13 +219,14 @@ func (h *Handler) errands(host uint32, botNumber int, st *botState, t float64, m
 	if t >= e.lookAt {
 		e.lookAt = t + 0.25
 		for _, k := range e.taken(hp.Items, me) {
-			h.log("hostbot", "bot %d picked up a %s (capsules %d, reserve %d)", botNumber, k, e.virus, e.reserve)
+			h.log("hostbot", "bot %d picked up a %s (capsules %d, reserve %d)", botNumber, k, e.capsules(), e.reserve)
 		}
 	}
 	health := 1.0
 	if self.HasHP {
 		health = float64(self.HP) / float64(self.MaxHP)
 	}
+	e.armed = !self.HasGear || self.Gear.free() == 0
 	if e.on {
 		d := math.Hypot(e.item.X-me[0], e.item.Z-me[2])
 		there := false
@@ -222,7 +241,7 @@ func (h *Handler) errands(host uint32, botNumber int, st *botState, t float64, m
 			e.onItAt = 0
 		}
 		switch {
-		case !there:
+		case !there || e.item.Kind == ItemCapsule && e.capsules() >= maxCapsules: // gone, or no longer of any use
 			h.dropErrand(st)
 			e.next = t + 0.3
 		case t-e.since > e.limit || e.onItAt > 0 && t-e.onItAt > errandWait:
@@ -251,7 +270,7 @@ func (h *Handler) errands(host uint32, botNumber int, st *botState, t float64, m
 			// nearly dead, or ammo when it has none.
 			items = nil
 			for _, it := range hp.Items {
-				if it.Kind == ItemCapsule || it.Kind == ItemHerb && self.HasHP && health < badlyBelow || it.Kind == ItemAmmo && dry {
+				if it.Kind == ItemCapsule || it.Kind == ItemWeapon && math.Hypot(it.X-me[0], it.Z-me[2]) < weaponNear || it.Kind == ItemHerb && self.HasHP && health < badlyBelow || it.Kind == ItemAmmo && dry {
 					items = append(items, it)
 				}
 			}
@@ -262,7 +281,7 @@ func (h *Handler) errands(host uint32, botNumber int, st *botState, t float64, m
 			e.limit = errandFor + math.Max(0, math.Hypot(it.X-me[0], it.Z-me[2])-25)/2.5
 			h.mu.Unlock()
 			h.log("hostbot", "bot %d goes for a %s %.1f m away (health %.0f%%, capsules %d, reserve %d)", botNumber, it.Kind,
-				math.Hypot(it.X-me[0], it.Z-me[2]), health*100, e.virus, e.reserve)
+				math.Hypot(it.X-me[0], it.Z-me[2]), health*100, e.capsules(), e.reserve)
 		}
 	}
 	if e.on {

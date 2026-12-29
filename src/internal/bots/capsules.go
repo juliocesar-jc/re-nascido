@@ -19,7 +19,7 @@ import (
 // giftChance is the chance of a first and, having got it, of a second capsule in one life, by difficulty. Bots also
 // find capsules themselves, so nothing is handed to one that has. Nightmare matches, creatures of none/one/two capsules:
 // 2/6/13 with {.60, .50} and without that rule (too many of two), 4/9/7 with {.55, .10} (too easy).
-var giftChance = [4][2]float64{{.10, 0}, {.25, .05}, {.45, .12}, {.75, .25}}
+var giftChance = [4][2]float64{{.10, 0}, {.40, .25}, {.45, .12}, {.75, .25}}
 
 // giftDelays: s after the body appears. A survivor bot lives for some 15 s.
 var giftDelays = [2]float64{4, 6}
@@ -51,6 +51,7 @@ func (h *Handler) giftCapsules(c *Ctx, st *botState, aiLevel int, syn map[string
 				return nil // it found one by itself
 			}
 			st.gifts++
+			st.errand.handed++
 			return send()
 		})
 	}

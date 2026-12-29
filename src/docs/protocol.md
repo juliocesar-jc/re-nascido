@@ -163,7 +163,7 @@ Encoding (`internal/usercmd`, from SimpleBitStream / SVUserCmd.serialize 0x14120
 | `st88` = `precedeBits` (one-off orders) | 0x0004 trigger held, 0x0008 reloading (~0.4 s), 0x0800 roll (~0.2 s), 0x0001 sprint |
 | `seq8a` = `precedeID` | action counter: +1 per shot, roll start/end, reload end |
 | aim (A, B) | A = point the camera ray hits; B = ray start at the gun (pos + 0.5 m forward, ~0.3 m to the side, +1.35 m up) |
-| `v90` | top byte = rounds in the magazine (50), low bytes 0x000223 |
+| `v90` | top byte = rounds in the magazine (50); second byte = place of the gun (1 pistol, 2 own gun, 3 and 4 special weapons); low byte = place of its type in the game's `WeaponType` list (0x23 Claire's, 0x25 Hunk's; see `weapons.go`) |
 | `v94` | `spread << 16 | low`. Spread 8000 idle, eases to 10000 while aiming, -150 per shot, floor 6500. Low: on a shot frame `shot# << 12 | 0x200 | r`, afterwards `r` (0x200 = a round was fired) |
 
 The game's names (type database, `app.village.network.UserCmd` / `SVUserCmd`), in wire order: timestamp, position,

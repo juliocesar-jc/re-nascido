@@ -215,11 +215,13 @@ func (t *Tracker) run() {
 		var hostName string
 		var lastItems, lastHealth time.Time
 		var items []bots.Item
-		var hasItems, itemsSaid, healthSaid, actSaid bool
+		var hasItems, itemsSaid, healthSaid, actSaid, gearSaid bool
 		bodies := map[int]*body{}
 		type hp struct {
 			name     string
 			now, top int
+			gear     bots.Gear
+			hasGear  bool
 		}
 		healths := map[int]hp{}
 		type act struct {
@@ -253,7 +255,12 @@ func (t *Tracker) run() {
 						bodies[n] = &body{}
 					}
 					if v, top, ok := m.health(o, bodies[n]); ok {
-						healths[n] = hp{o.name, v, top}
+						gear, hasGear := m.gear(bodies[n].status)
+						healths[n] = hp{o.name, v, top, gear, hasGear}
+						if hasGear && !gearSaid {
+							gearSaid = true
+							logf("guns can be read (%s: %#x in hand)", o.name, gear.Hand)
+						}
 						if !healthSaid {
 							healthSaid = true
 							logf("health can be read (%s: %d of %d)", o.name, v, top)
@@ -272,6 +279,7 @@ func (t *Tracker) run() {
 				for n, s := range rec.Slots {
 					if v, ok := healths[n]; ok && v.name == s.Name {
 						s.HP, s.MaxHP, s.HasHP = v.now, v.top, true
+						s.Gear, s.HasGear = v.gear, v.hasGear
 						rec.Slots[n] = s
 					}
 					if v, ok := acts[n]; ok && v.name == s.Name {

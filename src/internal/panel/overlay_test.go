@@ -2,6 +2,7 @@ package panel
 
 import (
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -34,6 +35,37 @@ func TestOverlaySettings(t *testing.T) {
 	}
 	if other.Bots++; !needsRestart(s, other) {
 		t.Error("the bots do not")
+	}
+}
+
+func TestLevel(t *testing.T) {
+	p := &Panel{Root: t.TempDir()}
+	os.MkdirAll(p.path("config/templates"), 0o755)
+	os.WriteFile(p.r().Template("host"), []byte(`{"usercmd_synth":{"mode":"roam"},"stage":0}`), 0o644)
+	if s := p.load(); s.level() != 2 {
+		t.Error("the default is Hard:", s.level())
+	}
+	for _, want := range []int{0, 3, 1} {
+		before := p.load()
+		if m := p.overlayDo("level "+strconv.Itoa(want), overlay.Match{}); !strings.Contains(m, "valendo") {
+			t.Error(m)
+		}
+		if now := p.load(); now.level() != want || needsRestart(before, now) {
+			t.Errorf("level %d, want %d, or it asks for a restart", now.level(), want)
+		}
+		if b, _ := os.ReadFile(p.r().BotScript()); !strings.Contains(string(b), `"ai_level":`+strconv.Itoa(want)) {
+			t.Errorf("the bots were not told: %s", b)
+		}
+	}
+	s := p.load()
+	s.Bot["miss_chance"] = .33
+	if s.level() != overlay.OwnLevel {
+		t.Error("the player's own numbers are shown as ours")
+	}
+	for _, bad := range []string{"level 9", "level x", "level -1"} {
+		if p.overlayDo(bad, overlay.Match{}); p.load().level() != 1 {
+			t.Error(bad)
+		}
 	}
 }
 

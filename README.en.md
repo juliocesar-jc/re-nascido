@@ -286,8 +286,8 @@ The fine settings appear right below the difficulty when it is on **Custom**. Sw
 
 F8 opens RE:NASCIDO on top of the match, without Alt+Tab. Use the arrows and Enter, or the mouse. On the controller, hold **View + Menu** for half a second, move with the D-pad, confirm with A and close with B. The game does not pause and keeps reading the controller, so open the panel in a safe place.
 
-- **With bots:** changes the number, the map and the duration of the next match, and stops the server.
-- **Whoever hosts:** accepts or refuses requests, sees who is already searching for a match, turns the bots that fill the Standard Match on or off and closes the server.
+- **With bots:** switches the difficulty at once, even in the middle of a match, changes the number, the map and the duration of the next match, and stops the server.
+- **Whoever hosts:** accepts or refuses requests, sees who is already searching for a match, turns the bots that fill the Standard Match on or off, switches their difficulty and closes the server.
 - **Whoever joined someone's game:** sees what to choose in the game and, if there is a room, its password.
 
 The key only works with the game in front. Outside it, the key stays free for other programs.

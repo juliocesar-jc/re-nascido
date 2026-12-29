@@ -5,6 +5,7 @@ import (
 	"image"
 	"image/png"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -821,7 +822,15 @@ func (o *Overlay) keyDown(k uintptr) {
 }
 
 func (o *Overlay) side(step int) {
-	if r := o.rows[o.sel]; r.value != "" {
+	switch r := o.rows[o.sel]; {
+	case r.id == "level":
+		o.mu.Lock()
+		busy, level := o.busy, turnLevel(o.last.Level, step)
+		o.mu.Unlock()
+		if !busy {
+			o.ask("level " + strconv.Itoa(level))
+		}
+	case r.value != "":
 		o.pick = o.pick.turn(r.id, step)
 	}
 	o.redraw()
@@ -863,21 +872,26 @@ func (o *Overlay) press() {
 	case r.id == "panel":
 		o.hide(false)
 	}
+	o.ask(r.id)
+	if o.shown {
+		o.redraw()
+	}
+}
+
+// ask asks the panel for something and shows what comes out of it.
+func (o *Overlay) ask(action string) {
 	o.mu.Lock()
 	o.busy, o.msg = true, tr(o.last.Lang, "Um momento…")
 	o.mu.Unlock()
 	pick := o.pick
 	go func() {
-		m := o.src.Do(r.id, pick)
+		m := o.src.Do(action, pick)
 		now := o.src.State()
 		o.mu.Lock()
 		o.last, o.busy, o.msg = now, false, m // replacing last here: what the player just did needs no notice
 		o.mu.Unlock()
 		pPostMessage.Call(o.main, wmState, 0, 0)
 	}()
-	if o.shown {
-		o.redraw()
-	}
 }
 
 const unicodeText = 13

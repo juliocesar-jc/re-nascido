@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"math"
 	"net"
 	"net/http"
 	"os"
@@ -405,19 +404,7 @@ func migrateBotSettings(bot map[string]any, own bool) {
 		return
 	}
 	num := func(v any) (float64, bool) { f, ok := v.(float64); return f, ok }
-	eq := func(v float64, ok bool, want float64) bool { return ok && math.Abs(v-want) < .001 }
-	array := func(k string, i int) (float64, bool) {
-		a, ok := bot[k].([]any)
-		if !ok || len(a) <= i {
-			return 0, false
-		}
-		return num(a[i])
-	}
-	type preset struct {
-		miss, spread, fire, burst, pause, react, roll, shootRange, speed, aimSpeed, near, far float64
-		aimTrack, lead, memory, skill                                                         float64
-		ai                                                                                    int
-	}
+
 	old12 := []preset{
 		{.55, .9, 4, 4, 1.5, .9, .3, 28, 3.9, 1.8, 7, 14, 0, 0, 0, 0, 0},
 		{.3, .5, 6, 7, .8, .5, .5, 28, 3.9, 1.8, 7, 14, 0, 0, 0, 0, 0},
@@ -436,55 +423,8 @@ func migrateBotSettings(bot map[string]any, own bool) {
 		{.25, .42, 6.5, 9, .65, .50, .55, 28, 3.9, 1.8, 7, 14, 18, .18, 2.5, .65, 1},
 		{.05, .22, 8.5, 11, .38, .28, .82, 30, 3.9, 1.8, 7, 14, 28, .25, 4.0, .95, 2},
 	}
-	// Current presets, matching internal/launcher/host.go after panel.clean.
-	fresh := []preset{
-		{.58, .90, 4.5, 5, 1.5, 1.0, .18, 24, 3.9, 1.8, 7, 14, 8, .07, 1.0, .15, 0},
-		{.28, .46, 6.2, 8, .80, .65, .40, 27, 3.9, 1.8, 7, 14, 16, .16, 2.2, .45, 1},
-		{.07, .24, 8.2, 10, .42, .33, .65, 29, 3.9, 1.8, 7, 14, 25, .23, 3.4, .75, 2},
-		{.03, .16, 9.2, 11, .25, .22, .90, 36, 3.9, 1.8, 7, 14, 34, .29, 4.8, 1.0, 3},
-	}
-	matches := func(p preset, checkAim bool) bool {
-		ok := true
-		check := func(k string, want float64) {
-			v, exists := num(bot[k])
-			ok = ok && eq(v, exists, want)
-		}
-		check("miss_chance", p.miss)
-		check("spread", p.spread)
-		check("fire_rate", p.fire)
-		check("roll_chance", p.roll)
-		check("shoot_range", p.shootRange)
-		check("speed", p.speed)
-		check("aim_speed", p.aimSpeed)
-		check("near", p.near)
-		check("far", p.far)
-		for _, q := range []struct {
-			k string
-			i int
-			w float64
-		}{{"burst", 1, p.burst}, {"burst_pause", 0, p.pause}, {"reaction", 0, p.react}} {
-			v, exists := array(q.k, q.i)
-			ok = ok && eq(v, exists, q.w)
-		}
-		if checkAim {
-			check("aim_track", p.aimTrack)
-			check("lead", p.lead)
-			check("memory", p.memory)
-			check("skill_chance", p.skill)
-		}
-		return ok
-	}
-	setPreset := func(p preset) {
-		for k, v := range map[string]float64{"miss_chance": p.miss, "spread": p.spread, "fire_rate": p.fire,
-			"shoot_range": p.shootRange, "speed": p.speed, "aim_speed": p.aimSpeed, "near": p.near, "far": p.far,
-			"roll_chance": p.roll, "aim_track": p.aimTrack, "lead": p.lead, "memory": p.memory, "skill_chance": p.skill} {
-			bot[k] = v
-		}
-		bot["burst"] = []any{float64(max(1, p.burst/2)), p.burst}
-		bot["burst_pause"] = []any{p.pause, float64(int(p.pause*25+0.5)) / 10}
-		bot["reaction"] = []any{p.react, p.react + .4}
-		bot["ai_level"] = float64(p.ai)
-	}
+	matches := func(p preset, checkAim bool) bool { return p.matches(bot, checkAim) }
+	setPreset := func(p preset) { p.set(bot) }
 	base := true
 	for _, k := range []string{"miss_chance", "spread", "fire_rate", "burst", "burst_pause", "reaction", "roll_chance"} {
 		if _, ok := bot[k]; !ok {
@@ -516,7 +456,7 @@ func migrateBotSettings(bot map[string]any, own bool) {
 	// the current tactical Nightmare (keeps custom tweaks untouched).
 	oldPreviewNightmare := preset{.02, .15, 9.5, 12, .22, .20, .92, 38, 3.9, 1.8, 7, 14, 36, .30, 5.0, 1.0, 3}
 	if matches(oldPreviewNightmare, true) {
-		setPreset(fresh[3])
+		setPreset(presets[3])
 		return
 	}
 	// RC7 saved preset -> the easier one of the same level, unless the player keeps those numbers as their own.
@@ -524,7 +464,7 @@ func migrateBotSettings(bot map[string]any, own bool) {
 		level, has := num(bot["ai_level"])
 		if (!has || level == float64(i)) && matches(p, true) {
 			if !own {
-				setPreset(fresh[i])
+				setPreset(presets[i])
 			} else {
 				bot["ai_level"] = float64(i)
 			}
@@ -537,12 +477,12 @@ func migrateBotSettings(bot map[string]any, own bool) {
 	// RC4 saved preset -> current preset (all fields upgraded, including the new AI level).
 	for i, p := range oldRC4 {
 		if matches(p, true) {
-			setPreset(fresh[i])
+			setPreset(presets[i])
 			return
 		}
 	}
 	// Already current values without ai_level (e.g. a fresh template): keep the numbers and set the level.
-	for i, p := range fresh {
+	for i, p := range presets {
 		if matches(p, true) {
 			bot["ai_level"] = float64(i)
 			return
