@@ -175,8 +175,11 @@ func (h *Handler) observeForms(host, game uint32, plain []byte) {
 	for _, f := range forms {
 		key := bodyKindKey{host, game, f.slot}
 		prev := h.kinds[key]
-		h.kinds[key] = bodyKindSeen{name: f.name, kind: f.kind, variant: f.variant, n: f.n, form: true}
-		if prev.form && prev.name != f.name {
+		late := prev.form && f.n > 0 && f.n < prev.n // the record of an earlier body, repeated or out of order
+		if !late {
+			h.kinds[key] = bodyKindSeen{name: f.name, kind: f.kind, variant: f.variant, n: f.n, form: true}
+		}
+		if !late && prev.form && prev.name != f.name {
 			if prev.kind != f.kind {
 				h.log("hostbot", "slot %d body %s changed form %s -> %s (%s)", f.slot, f.name, kindName(prev.kind), kindName(f.kind), f.variant)
 			}
@@ -189,7 +192,7 @@ func (h *Handler) observeForms(host, game uint32, plain []byte) {
 				st.kind = kindName(f.kind)
 				st.variant = f.variant
 			}
-			if f.slot == 0 {
+			if f.slot == 0 && !late {
 				st.hostKind, st.hostVariant = f.kind, f.variant
 			}
 		}
@@ -260,7 +263,8 @@ func (h *Handler) others(p *Positions, host, game uint32, me int) []brain.Body {
 			variant = v
 		}
 		r = append(r, brain.Body{Host: brain.Host{X: s.X, Y: s.Y, Z: s.Z, Yaw: s.Yaw, HasYaw: s.HasYaw},
-			Slot: slot, Name: name, Bot: bots[slot], Kind: kind, Variant: variant})
+			Slot: slot, Name: name, Bot: bots[slot], Kind: kind, Variant: variant,
+			Dead: s.HasHP && s.HP <= 0 && s.Name == name && kind == brain.Survivor})
 	}
 	return r
 }

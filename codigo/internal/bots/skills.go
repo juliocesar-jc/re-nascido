@@ -1,6 +1,7 @@
 package bots
 
 import (
+	"math"
 	"strings"
 
 	"renascido/internal/brain"
@@ -23,6 +24,16 @@ type skillDef struct {
 	// character's skill user data). A bot never presses a skill sooner than a person could.
 	cooldown float64
 	active   float64 // s the effect lasts before the recharge starts counting (0: instant)
+	// ctl is when, in seconds after the press, the slot's Ctl bit goes up (0: the skill has none). It is how a real
+	// client tells the host that the effect itself is happening: the grenade leaves the hand, the syringe goes in,
+	// the drone takes off (getRemoteBits/updateRemote of each skill). Without it the host only plays the pose.
+	ctl float64
+	// keep: the effect lives on the host only while the Active bit is up, so it stays up for the whole of active.
+	keep bool
+	// quiet: the client never reports a Trigger edge for this skill.
+	quiet bool
+	// off: never used by a bot (see HookShot, Stealth and HiddenBlade).
+	off bool
 }
 
 // skillStartCharge: a new body arrives with its skills half charged (ActionSkillSetting.InitCooldownPercentage).
@@ -50,58 +61,62 @@ func survivorSkillPair(variant string) [2]skillDef {
 	switch variantKey(variant) {
 	case "leon":
 		return [2]skillDef{
-			{slot: 2, name: "WingShooter", motion: "none", toggle: true, rangeM: 25, hold: .7, cooldown: 12},
-			{slot: 1, name: "Kick", motion: "full", rangeM: 3.0, hold: .6, melee: true, cooldown: 7},
+			{slot: 2, name: "WingShooter", motion: "none", toggle: true, rangeM: 25, hold: .7, cooldown: 12, active: 6, keep: true},
+			{slot: 1, name: "Kick", motion: "full", rangeM: 2.4, hold: 1.0, melee: true, cooldown: 7},
 		}
 	case "claire":
 		return [2]skillDef{
-			{slot: 2, name: "FirstAid", motion: "upper", rangeM: 0, hold: .65, cooldown: 10},
-			{slot: 1, name: "ETrap", motion: "upper", rangeM: 8, hold: .6, cooldown: 12},
+			{slot: 2, name: "FirstAid", motion: "upper", rangeM: 0, hold: 1.5, cooldown: 10, ctl: .8, quiet: true},
+			{slot: 1, name: "ETrap", motion: "upper", rangeM: 10, hold: 1.0, cooldown: 12, ctl: .45, quiet: true},
 		}
 	case "hunk":
+		// Both stay out of the bots' hands: under Stealth Hunk's body showed without an animation however short it was
+		// kept, and with Stealth gone he still did for a moment, as long as the blade lasts. He fights with the gun.
 		return [2]skillDef{
-			{slot: 2, name: "Stealth", motion: "none", toggle: true, rangeM: 0, hold: .75, cooldown: 14, active: 10},
-			{slot: 1, name: "HiddenBlade", motion: "full", rangeM: 3.0, hold: .6, melee: true, cooldown: 7},
+			{slot: 2, name: "Stealth", motion: "none", toggle: true, rangeM: 0, hold: .75, cooldown: 14, active: 10, keep: true, off: true},
+			{slot: 1, name: "HiddenBlade", motion: "full", rangeM: 2.3, hold: 1.0, melee: true, cooldown: 7, off: true},
 		}
 	case "jill":
 		return [2]skillDef{
-			{slot: 1, name: "HotDogger", motion: "full", rangeM: 3.2, hold: .6, melee: true, cooldown: 7},
-			{slot: 2, name: "LandMine", motion: "full", rangeM: 8, hold: .6, cooldown: 5},
+			{slot: 1, name: "HotDogger", motion: "full", rangeM: 2.6, hold: 1.0, melee: true, cooldown: 7},
+			{slot: 2, name: "LandMine", motion: "full", rangeM: 10, hold: 1.1, cooldown: 5, ctl: .5, quiet: true},
 		}
 	case "chris":
 		return [2]skillDef{
-			{slot: 2, name: "Tough", motion: "full", toggle: true, rangeM: 0, hold: .65, cooldown: 10},
-			{slot: 1, name: "ChargeFist", motion: "full", rangeM: 4.0, hold: .65, melee: true, cooldown: 7},
+			{slot: 2, name: "Tough", motion: "full", toggle: true, rangeM: 0, hold: .9, cooldown: 10, active: 6, ctl: .5, keep: true, quiet: true},
+			{slot: 1, name: "ChargeFist", motion: "full", rangeM: 4.0, hold: 1.1, melee: true, cooldown: 7},
 		}
 	case "ada":
+		// HookShot stays out of the bots' hands: on a body driven from here it slides and jumps about without an
+		// animation, whether its order lasts half a second or the whole move (seen in two matches).
 		return [2]skillDef{
-			{slot: 2, name: "HookShot", motion: "full", rangeM: 12, hold: .55, cooldown: 12},
-			{slot: 1, name: "BackFlip", motion: "full", rangeM: 4.0, hold: .55, melee: true, cooldown: 7},
+			{slot: 2, name: "HookShot", motion: "full", rangeM: 11, hold: 1.2, cooldown: 12, off: true},
+			{slot: 1, name: "BackFlip", motion: "full", rangeM: 2.3, hold: 1.0, melee: true, cooldown: 7},
 		}
 	case "umbereyes":
 		return [2]skillDef{
-			{slot: 2, name: "NVD", motion: "upper", toggle: true, rangeM: 0, hold: .7, cooldown: 5},
-			{slot: 1, name: "FlashGrenade", motion: "upper", rangeM: 10, hold: .55, cooldown: 10},
+			{slot: 2, name: "NVD", motion: "upper", toggle: true, rangeM: 0, hold: .9, cooldown: 5, active: 8, ctl: .5, keep: true, quiet: true},
+			{slot: 1, name: "FlashGrenade", motion: "upper", rangeM: 10, hold: 1.0, cooldown: 10, ctl: .45, quiet: true},
 		}
 	case "canine":
 		return [2]skillDef{
-			{slot: 2, name: "SmellSearch", motion: "upper", toggle: true, rangeM: 0, hold: .7, cooldown: 12},
-			{slot: 1, name: "Turret", motion: "full", rangeM: 12, hold: .6, cooldown: 10},
+			{slot: 2, name: "SmellSearch", motion: "upper", toggle: true, rangeM: 0, hold: .9, cooldown: 12, active: 6, ctl: .5, keep: true, quiet: true},
+			{slot: 1, name: "Turret", motion: "full", rangeM: 12, hold: 1.1, cooldown: 10, ctl: .5, quiet: true},
 		}
 	case "lobo":
 		return [2]skillDef{
-			{slot: 1, name: "AttackStance", motion: "none", toggle: true, rangeM: 0, hold: .65, cooldown: 15},
-			{slot: 2, name: "Charge", motion: "full", rangeM: 6.0, hold: .65, melee: true, cooldown: 7},
+			{slot: 1, name: "AttackStance", motion: "none", toggle: true, rangeM: 0, hold: .65, cooldown: 15, active: 6, keep: true},
+			{slot: 2, name: "Charge", motion: "full", rangeM: 6.0, hold: 1.1, melee: true, cooldown: 7, ctl: .25, quiet: true},
 		}
 	case "nighthowl":
 		return [2]skillDef{
-			{slot: 2, name: "Drone", motion: "upper", rangeM: 14, hold: .6, cooldown: 12},
-			{slot: 1, name: "SonicJam", motion: "full", rangeM: 12, hold: .55, cooldown: 10},
+			{slot: 2, name: "Drone", motion: "upper", rangeM: 14, hold: 1.1, cooldown: 12, ctl: .5, quiet: true},
+			{slot: 1, name: "SonicJam", motion: "full", rangeM: 12, hold: .9, cooldown: 10, quiet: true},
 		}
 	case "tundra":
 		return [2]skillDef{
-			{slot: 1, name: "KillerBeeShot", motion: "upper", rangeM: 22, hold: .6, cooldown: 7},
-			{slot: 2, name: "FakeVirus", motion: "upper", rangeM: 8, hold: .55, cooldown: 5},
+			{slot: 1, name: "KillerBeeShot", motion: "upper", rangeM: 22, hold: 1.2, cooldown: 7, ctl: .4, quiet: true},
+			{slot: 2, name: "FakeVirus", motion: "upper", rangeM: 8, hold: .9, cooldown: 5},
 		}
 	default:
 		// Unknown/new character: try one full-body slot and one upper-body slot so both skill slots are exercised.
@@ -141,6 +156,14 @@ func skillBitMask(slot int, _ bool) uint16 {
 	return active | trigger
 }
 
+// pressBits is what a press of a skill puts on the wire at once.
+func pressBits(d skillDef) uint16 {
+	if d.quiet {
+		return skillActiveBit(d.slot)
+	}
+	return skillBitMask(d.slot, d.toggle)
+}
+
 // skillTriggerBit is the one-shot edge bit for the slot, cleared after the press edge is sent for a few ticks.
 // skillActiveBit is the "this skill is running" bit of a slot in the skill bits (St8c).
 func skillActiveBit(slot int) uint16 {
@@ -148,6 +171,14 @@ func skillActiveBit(slot int) uint16 {
 		return 0x0010
 	}
 	return 0x0001
+}
+
+// skillCtlBit is the "the effect is happening" bit of a slot (see skillDef.ctl).
+func skillCtlBit(slot int) uint16 {
+	if slot == 2 {
+		return 0x0020
+	}
+	return 0x0002
 }
 
 func skillTriggerBit(slot int) uint16 {
@@ -161,7 +192,7 @@ func skillTriggerBit(slot int) uint16 {
 // (rangeM 0) are allowed while retreating and under fire; melee skills need the target close; all skills stop while
 // reloading, rolling or already holding another skill.
 func skillAllowed(d skillDef, dist float64, hasTarget, aimUp bool, state string, reloading, rolling bool) bool {
-	if reloading || rolling || !hasTarget {
+	if reloading || rolling || !hasTarget || d.off {
 		return false
 	}
 	if d.rangeM > 0 && dist > d.rangeM {
@@ -249,7 +280,7 @@ type skillSelection struct {
 // pickSurvivorSkill decides whether a survivor can start a skill now. It alternates prefered slots, checks range
 // and readiness, and returns the updated cadence/cooldown fields. It never returns a skill while reloading/rolling.
 func pickSurvivorSkill(variant string, t, distFoe float64, hasTarget, aimUp bool, state string, reloading, rolling bool,
-	ready [2]float64, nextAt float64, turn, aiLevel int, mood brain.Personality, rage, skillChance float64) (skillSelection, float64, [2]float64, int, bool) {
+	ready [2]float64, nextAt float64, turn, aiLevel int, mood brain.Personality, rage, skillChance float64, fits ...func(skillDef) bool) (skillSelection, float64, [2]float64, int, bool) {
 	if !hasTarget || t < nextAt || reloading || rolling || state == "catchup" || state == "reload" {
 		return skillSelection{}, nextAt, ready, turn, false
 	}
@@ -268,12 +299,48 @@ func pickSurvivorSkill(variant string, t, distFoe float64, hasTarget, aimUp bool
 		if t < ready[idx] || !skillAllowed(def, distFoe, hasTarget, aimUp, state, reloading, rolling) {
 			continue
 		}
+		if len(fits) > 0 && !fits[0](def) {
+			continue // charged, but this is not the moment for it
+		}
 		// The skill comes back when the game recharges it (after its effect ends), plus the time this bot takes to
 		// notice; the other skill can follow after a short chain pause.
 		ready[idx] = t + def.hold + def.active + def.cooldown*randBetween(lo, hi)
 		clo, chi := skillChain(aiLevel)
 		next := t + def.hold + randBetween(clo, chi)
-		return skillSelection{def: def, order: skillPrecede(def.slot, def.motion), bits: skillBitMask(def.slot, def.toggle), fullBody: def.motion == "full"}, next, ready, turn + 1, true
+		return skillSelection{def: def, order: skillPrecede(def.slot, def.motion), bits: pressBits(def), fullBody: def.motion == "full"}, next, ready, turn + 1, true
 	}
 	return skillSelection{}, t + 0.35, ready, turn, false
+}
+
+// skillMoment is what a person looks at before pressing a skill.
+type skillMoment struct {
+	foe       brain.Kind
+	dist, dy  float64
+	los       bool    // the target is in plain view
+	unseen    bool    // the target is not looking this way
+	sinceShot float64 // s since this bot last fired
+	sinceHit  float64 // s since it was last hit
+	health    float64 // 0..1, or -1 when it cannot be read
+	bladeSoon bool    // its close move will be ready by the time it gets there
+}
+
+// fits says whether this is the moment for a skill, beyond range and recharge (skillAllowed).
+func (m skillMoment) fits(d skillDef) bool {
+	switch d.name {
+	case "Stealth":
+		// The cloak is for walking up to somebody near who has not seen him, with the blade ready. In the middle of a
+		// shoot-out his own next shot takes it off.
+		return m.foe == brain.Survivor && m.bladeSoon && m.dist >= 4 && m.dist <= cloakFar && (!m.los || m.unseen) &&
+			m.sinceShot > 0.6 && m.sinceHit > 1.0
+	case "FirstAid":
+		return m.health < 0 || m.health < 0.75
+	case "Tough":
+		return m.sinceHit < 2 || m.los && m.dist < 10
+	case "NVD", "SmellSearch":
+		return !m.los // to find somebody, not to look at them
+	}
+	if d.melee {
+		return math.Abs(m.dy) < 1.2 && m.los
+	}
+	return true
 }
