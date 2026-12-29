@@ -56,72 +56,129 @@ func TestSpecialWeaponsOnTheMap(t *testing.T) {
 	}
 }
 
-// A whole use of a special weapon, with a game that puts it in the bot's hand a while after it is asked and takes it away
-// when it is spent.
+// specialRun is a bot with a launcher in its bag, on the real map, with a game that puts guns in its hand a while after it
+// is asked for them. refuses: the round never leaves. deaf: orders for its own gun the game does not hear. dry: the bot
+// has no round left for its own gun. near: the other one stands on top of it.
+type specialRun struct {
+	refuses, dry, near bool
+	deaf, level        int
+}
+
+type specialResult struct {
+	shots, orders int     // rounds let go, and orders to change guns
+	own           float64 // when it last got its own gun back (-1: it does not have it)
+	ownShots      int     // rounds from its own gun after that
+}
+
+func (r specialRun) play(t *testing.T) (res specialResult) {
+	const host, bot, game, hz = uint32(41), uint32(51), uint32(61), 40.0
+	navs, a, b := openPair(t)
+	if r.near {
+		b = nav.Vec{a[0] + 0.8, a[1], a[2]}
+	}
+	me, him := "obj_RemoteSlot_0102_1", "obj_RemoteSlot_0002_1"
+	p := &Positions{HasItems: true, Slots: map[int]SlotPos{
+		0: {Name: him, X: b[0], Y: b[1], Z: b[2]},
+		1: {Name: me, X: a[0], Y: a[1], Z: a[2], HP: 1000, MaxHP: 1000, HasHP: true, HasGear: true, Gear: Gear{Hand: 0x8100, Slots: [4]uint16{0x500, 0x8100, 0, 0x7300}}},
+	}}
+	h := NewHandler(t.TempDir(), func(a string) string { return a }, func() *Positions { return p })
+	h.Nav = navs
+	h.kinds[bodyKindKey{host, game, 0}] = bodyKindSeen{name: him, kind: brain.Survivor, variant: "Jill", n: 1, form: true}
+	st := newBotState(bot, game, 1)
+	st.roundOn.Store(true)
+	ch := netid.Char{Slot: 1, Life: 2, N: 1, Name: me}
+	st.char, st.charID, st.kind, st.variant = &ch, []byte{1, 2, 3, 4}, "survivor", "Jill"
+	h.states[[2]uint32{host, bot}] = st
+	c := &Ctx{BotContext: &signaling.BotContext{PlayerNonce: host, BotNonce: bot, BotNumber: 1}, Game: game}
+	syn := map[string]any{"hz": hz, "seconds": 90.0, "ai_level": float64(r.level), "speed": 3.9, "near": 7.0, "far": 14.0, "shoot": true, "survivor_skills": false}
+	tick, last, lastSeq, asked, want, heard := 0, -1, -1, 0.0, uint32(62), 0
+	res.own = -1
+	runStream(t, st, h, c, syn, int(80*hz), func() {
+		tick++
+		now := float64(tick) / hz
+		if len(st.win) == 0 {
+			return
+		}
+		if r.dry && tick < 4 {
+			st.combat.ammo, st.errand.reserve = 0, 0
+		}
+		cmd := st.win[len(st.win)-1]
+		s := p.Slots[1]
+		s.X, s.Y, s.Z = cmd.Pos[0], cmd.Pos[1], cmd.Pos[2]
+		if r.near { // it follows the bot around
+			o := p.Slots[0]
+			o.X, o.Z = s.X+0.8, s.Z
+			p.Slots[0] = o
+		}
+		gun, place := cmd.V90&0xff, cmd.V90>>8&0xf
+		if !(gun == 62 && place == 2) && !(gun == 50 && place == 4) {
+			t.Fatalf("%+v: gun %d in place %d", r, gun, place)
+		}
+		if order := cmd.St88&usercmd.PrecedeChangeWeapon != 0; order && int(cmd.Seq8a) != lastSeq {
+			res.orders++
+			if gun == 62 && r.deaf > 0 {
+				r.deaf-- // a roll was in the way
+			} else {
+				asked, heard = now, int(gun)
+			}
+		} else if gun != want && !order {
+			t.Errorf("%+v: the gun changed without the order", r)
+		}
+		want = gun
+		if asked > 0 && now-asked > 0.7 {
+			if asked = 0; heard == 62 {
+				s.Gear.Hand, res.own = 0x8100, now
+			} else {
+				s.Gear.Hand, res.own = 0x7300, -1
+			}
+		}
+		if n := int(cmd.V94 >> 12 & 0xf); cmd.V94&0x200 != 0 && n != last {
+			last = n
+			if gun == 62 {
+				if res.own > 0 {
+					res.ownShots++
+				}
+			} else {
+				res.shots++
+				if s.Gear.Hand != 0x7300 {
+					t.Errorf("%+v: fires a gun that is not in its hand", r)
+				}
+				if o := p.Slots[0]; cmd.Aim == nil || cmd.St88&usercmd.PrecedeAttack == 0 {
+					t.Errorf("%+v: a round without aim or trigger: %+v", r, cmd)
+				} else if math.Hypot(cmd.Aim.A[0]-o.X, cmd.Aim.A[2]-o.Z) > 4 || cmd.Aim.A[1] > o.Y+0.8 {
+					t.Errorf("%+v: aims at %v, not at the ground by the target", r, cmd.Aim.A)
+				}
+				if !r.refuses {
+					s.Gear.Slots[3] = 0 // the game takes it away
+				}
+			}
+		}
+		lastSeq = int(cmd.Seq8a)
+		p.Slots[1] = s
+	})
+	return res
+}
+
 func TestUsesSpecialWeapon(t *testing.T) {
 	for level := 0; level < 4; level++ {
-		const host, bot, game, hz = uint32(41), uint32(51), uint32(61), 40.0
-		navs, a, b := openPair(t)
-		me, him := "obj_RemoteSlot_0102_1", "obj_RemoteSlot_0002_1"
-		p := &Positions{HasItems: true, Slots: map[int]SlotPos{
-			0: {Name: him, X: b[0], Y: b[1], Z: b[2]},
-			1: {Name: me, X: a[0], Y: a[1], Z: a[2], HP: 1000, MaxHP: 1000, HasHP: true, HasGear: true, Gear: Gear{Hand: 0x8100, Slots: [4]uint16{0x500, 0x8100, 0, 0x7300}}},
-		}}
-		h := NewHandler(t.TempDir(), func(a string) string { return a }, func() *Positions { return p })
-		h.Nav = navs
-		h.kinds[bodyKindKey{host, game, 0}] = bodyKindSeen{name: him, kind: brain.Survivor, variant: "Jill", n: 1, form: true}
-		st := newBotState(bot, game, 1)
-		st.roundOn.Store(true)
-		ch := netid.Char{Slot: 1, Life: 2, N: 1, Name: me}
-		st.char, st.charID, st.kind, st.variant = &ch, []byte{1, 2, 3, 4}, "survivor", "Jill"
-		h.states[[2]uint32{host, bot}] = st
-		c := &Ctx{BotContext: &signaling.BotContext{PlayerNonce: host, BotNonce: bot, BotNumber: 1}, Game: game}
-		syn := map[string]any{"hz": hz, "seconds": 90.0, "ai_level": float64(level), "speed": 3.9, "near": 7.0, "far": 14.0, "shoot": true, "survivor_skills": false}
-		shots, last, asked, back := 0, 0, 0.0, false
-		tick, lastSeq := 0, -1
-		runStream(t, st, h, c, syn, int(80*hz), func() {
-			tick++
-			now := float64(tick) / hz
-			if len(st.win) == 0 {
-				return
-			}
-			cmd := st.win[len(st.win)-1]
-			s := p.Slots[1]
-			s.X, s.Y, s.Z = cmd.Pos[0], cmd.Pos[1], cmd.Pos[2]
-			gun, place := cmd.V90&0xff, cmd.V90>>8&0xf
-			switch {
-			case gun == 62 && place == 2: // its own
-				back = shots == 1
-				if asked = 0; s.Gear.Hand != 0x8100 {
-					s.Gear.Hand = 0x8100
-				}
-			case gun == 50 && place == 4:
-				if asked == 0 {
-					if asked = now; cmd.St88&usercmd.PrecedeChangeWeapon == 0 || int(cmd.Seq8a) == lastSeq {
-						t.Errorf("level %d: the gun changed without the order", level)
-					}
-				}
-				if now-asked > 0.7 {
-					s.Gear.Hand = 0x7300
-				}
-			default:
-				t.Fatalf("level %d: gun %d in place %d", level, gun, place)
-			}
-			if n := int(cmd.V94 >> 12 & 0xf); s.Gear.Hand == 0x7300 && cmd.V94&0x200 != 0 && n != last {
-				last = n
-				shots++
-				if cmd.Aim == nil || cmd.St88&usercmd.PrecedeAttack == 0 {
-					t.Errorf("level %d: a round without aim or trigger: %+v", level, cmd)
-				} else if math.Hypot(cmd.Aim.A[0]-b[0], cmd.Aim.A[2]-b[2]) > 4 || cmd.Aim.A[1] > b[1]+0.8 {
-					t.Errorf("level %d: aims at %v, not at the ground by the target", level, cmd.Aim.A)
-				}
-				s.Gear.Slots[3] = 0 // the game takes it away
-			}
-			lastSeq = int(cmd.Seq8a)
-			p.Slots[1] = s
-		})
-		if shots != 1 || !back {
-			t.Errorf("level %d: %d rounds of 1, back to its own gun %v", level, shots, back)
+		if r := (specialRun{level: level}).play(t); r.shots != 1 || r.own < 0 || r.ownShots == 0 {
+			t.Errorf("level %d: %+v", level, r)
 		}
+	}
+}
+
+// Whatever the game does with the order or with the round, the bot ends up with its own gun, firing.
+func TestSpecialWeaponGoneWrong(t *testing.T) {
+	if r := (specialRun{level: 3, refuses: true}).play(t); r.shots < 1 || r.shots > 4*mostRounds || r.ownShots == 0 {
+		t.Errorf("the round never leaves: %+v", r)
+	}
+	if r := (specialRun{level: 3, deaf: 2}).play(t); r.shots != 1 || r.own < 0 || r.ownShots == 0 || r.orders != 4 {
+		t.Errorf("two orders lost: %+v", r)
+	}
+	if r := (specialRun{level: 3, dry: true}).play(t); r.shots != 1 {
+		t.Errorf("no rounds of its own, and it keeps the launcher in the bag: %+v", r)
+	}
+	if r := (specialRun{level: 3, near: true}).play(t); r.shots != 0 {
+		t.Errorf("fires at its own feet: %+v", r)
 	}
 }
