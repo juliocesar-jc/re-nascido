@@ -61,9 +61,12 @@ func (l *Lobby) updatePresence(t time.Time) bool {
 func writePresence(file string, all map[string]Presence) {
 	b, _ := json.Marshal(all)
 	if err := os.WriteFile(file+".tmp", b, 0o644); err == nil {
-		err = os.Rename(file+".tmp", file)
-		if err == nil {
-			return
+		// Windows refuses the swap while the panel has the file open to read it, which takes it no time at all.
+		for i := 0; i < 20; i++ {
+			if os.Rename(file+".tmp", file) == nil {
+				return
+			}
+			time.Sleep(2 * time.Millisecond)
 		}
 	}
 	logx.Log("lobby", "could not save who is connected")
