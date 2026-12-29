@@ -251,6 +251,16 @@ Other script keys: `organic_join` (generated join), `rpc_replies` / `survivor_re
 event gates: recorded host packets after `PlayerReady`, `SurvivorReady` and each `RPCGameModeSysn` are held
 until your game sends the same message. You get a full match with timer, but the hosting bot is a recording.
 
+## Before the round and after a death
+- **Countdown**: the host takes a bot's commands as soon as its body exists, seconds before the player can move. Until the
+  bot is told that the countdown is over (`roundSteps`), it stands still with no target, no skill and no errand
+  (`botState.held`). If nobody ever tells it, it starts after 90 s.
+- **The dead**: a survivor's health can be read, so it is dropped at zero. A creature's cannot (the game keeps it
+  encrypted, and we leave it so): a creature that lies still for 0.7 s under attack is taken for dead and left alone for
+  12 s, unless it moves or comes back in another body. Somebody whose health is above zero is never taken for dead.
+- **Coming back**: from the moment the host announces a new body until the tracker sees it, what is at that place is the
+  old one, and nobody goes for it (2 s at most).
+
 ## Status lines
 Every 2 s per bot in `logs/server_stdout.log`:
 ```

@@ -34,7 +34,9 @@ RE-Nascido serve      the server:
 | `internal/launcher` | the window (Windows only): menus drawn with Direct2D, calls `internal/panel` |
 | `internal/art`, `pak` | launcher backgrounds, read from the installed game's archive when it opens |
 | `internal/panel` | the launcher's actions, writes `config/players.json` / `config/bot_script.json`, supervises `serve` |
-| `internal/setup` | one-click setup on Windows: find the game, optional achievement blocker, shortcuts, launch the game |
+| `internal/setup` | installation on Windows: find the game, the look and the packs, shortcuts, launch the game |
+| `internal/keeper` | small changes in the open game's memory, undone when it closes: packs, opening logos, round clock, map scripts |
+| `internal/navmake` | makes the walkability grids out of the player's own game |
 | `internal/logx` | log lines to stdout and `logs/requests.log` |
 | `internal/paths` | the folder layout (config/, data/, logs/) |
 | `internal/devtools` | developer tools (`RE-Nascido tools ...`): archive reader, collision paths, grid builder, type database |
@@ -75,28 +77,16 @@ goroutine. The tracker polls at 10 Hz on its own goroutine and publishes snapsho
 | `logs/host_pos.json`, `data/recordings/trail.jsonl` | tracker output (trail = positions at 2 Hz, used to validate grids) |
 | `logs/panel.log` | panel output |
 
-## Game-folder files (optional: only when the player chooses to block achievements)
-| File | From | Purpose |
-|---|---|---|
-| `steam_api64.dll` (+ original as `steam_api64_o.dll`) | `RE-Nascido setup` (Windows) | achievement blocker |
-| `rebe_mock.ini`, `rebe_achievements.log`, `.rebe-mock-steamblock` | same | blocker toggle, log, marker |
-
-These keep their historic `rebe-mock` names: the DLL reads `rebe_mock.ini` and the uninstallers look for the markers.
-
 ## One-click setup (Windows, `internal/setup`)
 | Command | What it does |
 |---|---|
-| `RE-Nascido setup [--achievements block\|allow] [--game DIR]` | finds the game (Steam path from the registry, `libraryfolders.vdf`, `appmanifest_1236300.acf`); asks block/allow unless the flag is given; installs, updates or removes the blocker accordingly; creates the `Re-Verse Offline` shortcuts (desktop, Start menu) |
+| `RE-Nascido setup [--game DIR]` | finds the game (Steam path from the registry, `libraryfolders.vdf`, `appmanifest_1236300.acf`), keeps a copy of the program and creates the shortcuts |
 | `RE-Nascido play` (the shortcut, the panel's Play button) | panel + server, then `steam.exe -applaunch 1236300 /Rebe/HjmUriStr:http://127.0.0.1:<port>`; if a panel is already open it is asked to do it (`POST /api/play`) |
-| `RE-Nascido uninstall [--game DIR]` | removes the shortcuts and the blocker |
+| `RE-Nascido uninstall [--game DIR]` | removes the shortcuts, and the achievement blocker of early versions if it is there |
 
 A release is the executable alone. `assets.go` (module root) embeds the run-time files: `config/templates`,
-`config/bot_script.json`, the navigation grids, `static_hello_ids.json`, `loadouts.json` and the bot-hosts recording.
+`static_hello_ids.json`, `loadouts.json` and the bot-hosts recording (packed with gzip).
 The root folder is the executable's folder or the working directory when it holds `config/templates`; otherwise the
 per-user folder (`%LOCALAPPDATA%\RE-Nascido`, `~/.local/share/RE-Nascido`). Missing embedded files are
 written there at start and existing files are never overwritten. In the per-user case setup also copies the
 executable there and points the shortcuts at the copy.
-
-The blocker DLL is embedded in the program (`scripts/steamblock/embed.go`). Setup tells the blocker from the game's own
-DLL by its reference to `steam_api64_o`, so it copes with Steam restoring the original ("verify game files") and
-refuses to touch a `steam_api64_o.dll` it did not create. It never changes the game folder while the game is running.
