@@ -14,6 +14,7 @@ A primeira versão final do RE:NASCIDO.
 - **O visual dentro do jogo agora é montado no seu PC.** Antes o programa trazia as telas de carregamento, as de resultado e alguns textos do jogo já modificados. Agora ele traz só a logo e as frases do RE:NASCIDO, e monta o resto a partir do seu jogo, na hora de preparar, em menos de um segundo. O que você vê no jogo é o mesmo. Quem já tinha o visual recebe o novo sozinho, na primeira vez que abrir o jogo.
 - **Os mapas dos bots também são montados no seu PC**, a partir do seu jogo, na primeira vez que o servidor liga. Leva menos de um segundo, e o resultado é igual ao que vinha pronto.
 - **Menos coisa do jogo aqui:** saíram do repositório as imagens de fundo, os mapas prontos e a cópia da resposta do servidor oficial. Continuam no programa uma partida gravada da rede, os números que o jogo usa para reconhecer objetos e o equipamento de cada personagem, que os bots precisam para entrar na partida.
+- **Biblioteca que lê o arquivo do jogo atualizada** (klauspost/compress 1.21.0), com a correção de duas falhas de segurança conhecidas.
 
 ### Corrigido
 - **Relógio da partida com a duração errada:** com outra duração escolhida, o jogo mostrava 5 minutos e acabava antes, ou parava o relógio no começo. Agora ele conta a partir do tempo escolhido, na tela de todos.

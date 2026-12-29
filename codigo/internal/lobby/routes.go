@@ -307,7 +307,7 @@ func (l *Lobby) updateMember(r *request) (map[string]any, error) {
 		if raw, ok := r.body[k]; ok {
 			v, isStr := raw.(string)
 			if !isStr {
-				return nil, apiErr(400, k+" must be text.")
+				return nil, apiErr(400, "%s must be text.", k)
 			}
 			vals[k] = v
 		}

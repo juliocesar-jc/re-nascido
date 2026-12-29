@@ -16,6 +16,17 @@ Também dá para usar **Actions > Juntar PR > Run workflow**, com o número do P
 
 Editar arquivos pelo site do GitHub também grava o nome da conta. O robô junta um PR assim como um commit só, sem o nome, mas os commits originais continuam visíveis na página do PR.
 
+## Avisos de atualização e de falhas (Dependabot)
+
+O GitHub confere sozinho as bibliotecas e as ações que o projeto usa (`.github/dependabot.yml`):
+
+- **Falha de segurança (CVE):** aparece na aba **Security**, chega por e-mail, conforme os seus avisos do GitHub, e o Dependabot abre um PR com a correção.
+- **Versão nova:** toda segunda-feira ele abre um PR para o que mudou.
+
+Nos dois casos, espere o teste **montar** ficar verde e comente `/juntar`. A correção só chega aos jogadores na próxima versão publicada.
+
+O Dependabot não troca a versão do Go. Ela está escrita em `montar.yml`, `assinar.yml`, `montar-tudo.ps1` e `README.md`.
+
 ## 1. Montar o arquivo
 
 O `RE-NASCIDO.exe` é montado pelo `montar-tudo.ps1`, que roda os testes, compila, grava o número da versão no arquivo e, se o antivírus do Windows estiver ligado, passa o arquivo por ele. No GitHub:
