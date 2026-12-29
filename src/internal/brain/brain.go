@@ -250,6 +250,7 @@ type Brain struct {
 	threats    []Body
 	hitSlot    int     // who hit this bot from somewhere it was not looking (noTarget: nobody)
 	hitAt      float64 // when, and
+	hurtAt     float64 // when it last lost health, whoever did it
 	hitTurn    float64 // from when it turns to them
 	slope      float64 // how steep the ground under the bot is (rise over run, eased)
 	pinAt      nav.Vec // where the body was last seen to move to
@@ -307,7 +308,7 @@ func (b *Brain) Reset() {
 	b.WantClose, b.CloseDist, b.BurstCap, b.KeepOff = false, 0, 0, 0
 	b.Stalk, b.StalkBehind, b.targetSince = false, false, 0
 	b.Settling, b.Push, b.Errand = false, false, nil
-	b.hitSlot, b.hitAt, b.hitTurn, b.slope = noTarget, 0, 0, 0
+	b.hitSlot, b.hitAt, b.hitTurn, b.hurtAt, b.slope = noTarget, 0, 0, 0, 0
 	b.pinned, b.slipLeft, b.slips = 0, 0, 0
 	b.visit = visitState{slot: noTarget}
 

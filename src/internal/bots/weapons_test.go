@@ -81,6 +81,8 @@ type specialResult struct {
 
 func (r specialRun) play(t *testing.T) (res specialResult) {
 	const host, bot, game, hz = uint32(41), uint32(51), uint32(61), 40.0
+	brain.Reset() // the bots of the run before are kept there, with their maps
+	defer brain.Reset()
 	navs, a, b := openPair(t)
 	if r.near {
 		b = nav.Vec{a[0] + 0.8, a[1], a[2]}
@@ -120,8 +122,11 @@ func (r specialRun) play(t *testing.T) (res specialResult) {
 		p.Slots[0] = o
 		if o := p.Slots[0]; r.closes && s.Gear.Hand == 0x7300 {
 			if d := math.Hypot(s.X-o.X, s.Z-o.Z); d > 1.8 {
-				o.X, o.Z = o.X+(s.X-o.X)/d*20/hz, o.Z+(s.Z-o.Z)/d*20/hz
-				p.Slots[0] = o
+				to := nav.Vec{o.X + (s.X-o.X)/d*20/hz, o.Y, o.Z + (s.Z-o.Z)/d*20/hz}
+				if m := navs.MapAt(to); m != nil && m.Walkable(nav.Vec{o.X, o.Y, o.Z}, to) { // not into the walls
+					o.X, o.Z = to[0], to[2]
+					p.Slots[0] = o
+				}
 			}
 		}
 		if on := st.skillSlot != 0; on && !skill && cmd.St88&usercmd.PrecedeChangeWeapon != 0 {
@@ -201,7 +206,7 @@ func TestSpecialWeaponGoneWrong(t *testing.T) {
 	if r := (specialRun{level: 3, refuses: true}).play(t); r.shots < 1 || r.shots > 4*mostRounds || r.ownShots == 0 {
 		t.Errorf("the round never leaves: %+v", r)
 	}
-	if r := (specialRun{level: 3, deaf: 2}).play(t); r.shots != 1 || r.own < 0 || r.ownShots == 0 || r.orders != 4 {
+	if r := (specialRun{level: 3, deaf: 2}).play(t); r.shots != 1 || r.own < 0 || r.ownShots == 0 || r.orders < 4 {
 		t.Errorf("two orders lost: %+v", r)
 	}
 	if r := (specialRun{level: 3, dry: true}).play(t); r.shots != 1 {

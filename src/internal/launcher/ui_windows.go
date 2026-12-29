@@ -178,6 +178,9 @@ func (u *ui) take(st status) {
 	was, launching := u.st.Joined, u.st.Launching
 	u.st = st
 	if u.saveAt == 0 && !u.saving {
+		if st.Settings.OwnBot != nil {
+			u.ownLevel = nil // the panel keeps it, and it may have changed there
+		}
 		if u.edit == "" {
 			u.set = st.Settings
 		} else { // a name is being written: the rest may have been changed over the game meanwhile

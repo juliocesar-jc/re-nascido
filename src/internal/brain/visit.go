@@ -19,6 +19,8 @@ const (
 	visitRest     = 12.0 // s a bot that had to give up does not try again
 	visitLook     = 0.25 // s between two looks at whether somebody is alone
 	fightRange    = 25.0 // m: an enemy in view this near is a fight
+	underFire     = 2.0  // s after losing health during which a bot does not leave where it is
+	mostHits      = 3    // times it is hit on the way, from any distance, before it turns to face it
 	chased        = 10.0 // m: somebody this near who hits the bot stops it
 	callFresh     = 1.0  // s what a bot said about itself is good for
 )
@@ -45,6 +47,8 @@ type visitState struct {
 	since float64
 	rest  float64 // until when it does not go
 	look  float64
+	hurt  float64 // the last hit it counted on the way,
+	hits  int     // and how many
 }
 
 // Visiting tells whether the bot is on its way to a person who is alone.
@@ -81,11 +85,11 @@ func (b *Brain) visiting(now float64, me nav.Vec, bodies []Body, at int) int {
 		return -1
 	}
 	x := bodies[lone]
-	hurt := now-b.hitAt < 2 && b.hitAt > 0
+	hurt := now-b.hurtAt < underFire && b.hurtAt > 0
 	busy := hurt
 	for i, o := range bodies {
-		if d := dist2(me[0], me[2], o.X, o.Z); i != lone && !busy && d < fightRange && math.Abs(o.Y-me[1]) <= otherFloorDY {
-			busy = d < interruptRange || b.sees(me, o)
+		if d := dist2(me[0], me[2], o.X, o.Z); i != lone && !busy && d < fightRange {
+			busy = d < interruptRange && math.Abs(o.Y-me[1]) <= otherFloorDY || b.sees(me, o)
 		}
 	}
 	bound := hurt || now < b.visit.rest || b.Melee && at >= 0
@@ -93,7 +97,7 @@ func (b *Brain) visiting(now float64, me nav.Vec, bodies []Body, at int) int {
 	if !b.myTurn(now, me, x, busy, bound) {
 		return -1
 	}
-	b.visit.slot, b.visit.name, b.visit.since = x.Slot, x.Name, now
+	b.visit.slot, b.visit.name, b.visit.since, b.visit.hurt, b.visit.hits = x.Slot, x.Name, now, b.hurtAt, 0
 	b.tell(now, me, busy, bound)
 	return lone
 }
@@ -125,7 +129,11 @@ func (b *Brain) stillVisiting(now float64, me nav.Vec, bodies []Body) int {
 		b.endVisit(0) // there
 		return -1
 	}
-	if now-b.visit.since > visitFor {
+	if b.hurtAt > b.visit.hurt {
+		b.visit.hurt = b.hurtAt
+		b.visit.hits++
+	}
+	if now-b.visit.since > visitFor || b.visit.hits >= mostHits {
 		b.endVisit(now + visitRest)
 		return -1
 	}
@@ -171,8 +179,8 @@ func (b *Brain) myTurn(now float64, me nav.Vec, x Body, busy, bound bool) bool {
 	teamMu.Lock()
 	defer teamMu.Unlock()
 	l := lonely[x.Slot]
-	if now-l.seen > callFresh || now < l.seen-callFresh {
-		l.since = now
+	if math.Abs(now-l.seen) > callFresh { // not lately, or in an earlier match: every match starts its clock again
+		l = loneliness{now, now}
 	}
 	l.seen = math.Max(now, l.seen)
 	lonely[x.Slot] = l
@@ -182,6 +190,9 @@ func (b *Brain) myTurn(now float64, me nav.Vec, x Body, busy, bound bool) bool {
 	mine := dist2(me[0], me[2], x.X, x.Z)
 	going, free, nearer, nearerFree := 0, 0, 0, 0
 	for k, c := range calls {
+		if c.t > now+callFresh {
+			delete(calls, k) // from an earlier match
+		}
 		if k == b || math.Abs(now-c.t) > callFresh {
 			continue
 		}

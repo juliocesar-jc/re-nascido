@@ -126,7 +126,7 @@ func (st *botState) armed(t float64, me SlotPos, foe brain.Body, inSight bool, d
 		} else if a.badAt == 0 {
 			a.badAt = t
 		}
-		bad := a.ready > 0 && a.fired == 0 && a.badAt > 0 && t-a.badAt > badFor
+		bad := a.ready > 0 && t > a.pull+putAway && a.badAt > 0 && t-a.badAt > badFor
 		switch {
 		case gone, bad,
 			a.ready == 0 && t-a.since > drawPatient,

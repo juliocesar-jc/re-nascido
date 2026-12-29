@@ -209,6 +209,9 @@ func (p *Panel) clean(in map[string]any) Settings {
 	var own map[string]any // the player's own difficulty, if that is the one in use
 	if s.level() == overlay.OwnLevel {
 		own = maps.Clone(s.Bot)
+		for _, k := range []string{"shoot", "move_shoot", "creature", "infinite_ammo"} { // switches of their own
+			delete(own, k)
+		}
 	}
 	if m, _ := in["mode"].(string); m == "joiner" {
 		s.Mode = "joiner"
