@@ -1,7 +1,8 @@
-// Package assets carries the files the program needs at run time (bot script templates, navigation grids,
-// hello ids, the bot-hosts recording), so a release is the executable alone: started outside a project folder it
+// Package assets carries the files the program needs at run time (bot script templates, hello ids, the bot-hosts
+// recording), so a release is the executable alone: started outside a project folder it
 // unpacks them into its data folder. Per-user files (players.json, panel_settings.json) and developer-only data
-// (mcol_paths.json, data/mcol) are deliberately not listed.
+// (data/mcol) are deliberately not listed, nor are the navigation grids, which are made out of the player's own game
+// (internal/navmake).
 package assets
 
 import (
@@ -13,7 +14,6 @@ import (
 )
 
 //go:embed config/templates
-//go:embed data/nav/index.json data/nav/map_*.json
 //go:embed data/game/static_hello_ids.json data/game/loadouts.json
 //go:embed data/recordings/host_timer7_f2722fd2.log
 var files embed.FS

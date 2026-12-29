@@ -1,18 +1,19 @@
-//go:build devtools
-
-package devtools
+// Package navmake makes the walkability grids the bots use (internal/nav), on the player's PC and out of the player's
+// own game. We carry none of the game's maps: only the list of which files of the game have the ground of each one.
+package navmake
 
 import (
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"io"
 	"math"
 	"os"
 	"path/filepath"
 	"sort"
 	"strconv"
-	"strings"
+
+	"renascido/internal/pak"
 )
 
 // Walkability grids from the game's terrain collision (see docs/navigation.md).
@@ -28,13 +29,9 @@ type Mesh struct {
 	T [][3]int
 }
 
-// LoadMCOL reads an MCOL/BVHM file: vertices start 32 bytes after the vertex offset (2 header rows);
+// ReadMCOL reads an MCOL/BVHM file: vertices start 32 bytes after the vertex offset (2 header rows);
 // triangle record 0 is a dummy.
-func LoadMCOL(path string) (*Mesh, error) {
-	d, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
-	}
+func ReadMCOL(d []byte) (*Mesh, error) {
 	if len(d) < 0x78 || string(d[0x20:0x24]) != "BVHM" {
 		return nil, fmt.Errorf("not BVHM")
 	}
@@ -42,7 +39,8 @@ func LoadMCOL(path string) (*Mesh, error) {
 	nt := int(binary.LittleEndian.Uint32(d[0x28:]))
 	vo := binary.LittleEndian.Uint64(d[0x48+8:])
 	to := binary.LittleEndian.Uint64(d[0x48+16:])
-	if vo+32+uint64(nv)*16 > uint64(len(d)) || to+uint64(nt)*64 > uint64(len(d)) {
+	size := uint64(len(d))
+	if vo > size || to > size || vo+32+uint64(nv)*16 > size || to+uint64(nt)*64 > size {
 		return nil, fmt.Errorf("truncated")
 	}
 	m := &Mesh{}
@@ -187,72 +185,140 @@ func round2(h float64) float64 {
 	return v
 }
 
-// BuildMaps builds one grid per map from mcol_paths.json (terrain collision *_00ct.mcol).
-func BuildMaps(mcolDir, navDir string, w io.Writer) error {
-	b, err := os.ReadFile(filepath.Join(navDir, "mcol_paths.json"))
+// Ground is a map and the files of the game with its terrain collision, by the hashes of their names (pak.ID).
+type Ground struct {
+	Name  string
+	Files []uint64
+}
+
+// Grounds are the game's maps. "RE-Nascido tools mcolpaths" (a developer build) finds the files again.
+var Grounds = []Ground{
+	{"RE2_st4_Police", []uint64{
+		0x8ee1cf59889ccaf2, 0x002d0a414144c644, 0x2c14afe9cacde305, 0x632b1cc8ddc1ac17, 0x630f01a75891692f,
+		0xb914c7b361d86623, 0xec3efbce965ad5fe, 0xb28004adf02790d2, 0x944b9c5a985e133b, 0x6688477ecc03c3b1,
+		0x1585be0c25b476d6,
+	}},
+	{"RE3_st01_Playground", []uint64{
+		0x9e459c8f4de196ea, 0xc1dd8a28d2bf62cf,
+	}},
+	{"RE3_st01_UpTown", []uint64{
+		0xac47b017c11ebb7b, 0xd64a5607f168704a, 0xe65c41b42224ea7d, 0x25bc9703730f9ac5, 0xd07a6d8efd7b4939,
+		0x6b8be79266d02c66, 0x8551206d5dc40989, 0x3d5ed04a4a51d91a, 0xf89e8fbc1e4dfa4d, 0x55fbb91a0710e79b,
+		0x5190688ad8b3db9c, 0x0cb3927da906caab,
+	}},
+	{"RE7_Chapter3", []uint64{
+		0x58e2aff94e9c3ec6, 0x5cf0b63fc34c26ef, 0x760d2b62fa98323f, 0x12bce5419a3e4a6d, 0xceb50859d5d52ef1,
+		0x2d5f33b21a403544, 0x89729433cf30c425, 0x9003989aeb23078c, 0x4ce5a37e482e83f1,
+	}},
+	{"RE8_VL", []uint64{
+		0x25dd8c08728779ab, 0x40510ab918692b3b, 0x9adc2616cd497b62, 0x7d3f0580c4e7567e,
+	}},
+}
+
+// ErrGame: the game's files are not the ones we know.
+var ErrGame = errors.New("os mapas dos bots não puderam ser montados, porque os arquivos deste jogo não são os que o programa conhece")
+
+const index = "index.json"
+
+// Ready says whether every grid is in dir. The index is written last, so a job cut short does not count.
+func Ready(dir string) bool {
+	for _, g := range Grounds {
+		if _, err := os.Stat(filepath.Join(dir, file(g.Name))); err != nil {
+			return false
+		}
+	}
+	_, err := os.Stat(filepath.Join(dir, index))
+	return err == nil
+}
+
+func file(name string) string { return "map_" + name + ".json" }
+
+// Make writes the grids that bots need into dir, out of the game's archive. It takes a moment, and only the first time.
+func Make(archive, dir string) error {
+	if Ready(dir) {
+		return nil
+	}
+	p, err := pak.Open(archive)
 	if err != nil {
-		return err
+		return fmt.Errorf("os mapas dos bots não puderam ser montados: %w", err)
 	}
-	var table map[string]*string
-	if err := json.Unmarshal(b, &table); err != nil {
-		return err
+	defer p.Close()
+	where := make(map[uint64]pak.Entry, len(p.Entries))
+	for _, e := range p.Entries {
+		where[uint64(e.HashUpper)<<32|uint64(e.HashLower)] = e
 	}
-	groups := map[string][]string{}
-	var gpaths []string
-	for p := range table {
-		gpaths = append(gpaths, p)
-	}
-	sort.Strings(gpaths)
-	for _, p := range gpaths {
-		f := table[p]
-		q := strings.Split(p, "/")
-		if f == nil || len(q) <= 4 || q[0] != "Environment" || q[1] != "Location" || !strings.HasSuffix(strings.ToLower(p), "ct.mcol") {
-			continue
-		}
-		name := q[2] + "_" + q[3]
-		if q[2] == "RE8" {
-			name = "RE8_VL"
-		}
-		groups[name] = append(groups[name], *f)
-	}
-	var names []string
-	for n := range groups {
-		names = append(names, n)
-	}
-	sort.Strings(names)
-	var index []map[string]any
-	for _, name := range names {
+	made := map[string][]byte{}
+	var list []map[string]any
+	for _, g := range Grounds {
 		var meshes []*Mesh
-		mn := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
-		mx := [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
-		tris := 0
-		for _, f := range groups[name] {
-			m, err := LoadMCOL(filepath.Join(mcolDir, f))
-			if err != nil || len(m.T) == 0 {
-				continue
+		var names []string
+		for _, id := range g.Files {
+			e, ok := where[id]
+			if !ok {
+				return ErrGame
+			}
+			b, err := p.Read(e, 0)
+			if err != nil {
+				return ErrGame
+			}
+			m, err := ReadMCOL(b)
+			if err != nil {
+				return ErrGame
 			}
 			meshes = append(meshes, m)
-			tris += len(m.T)
-			for _, v := range m.V {
-				for k := 0; k < 3; k++ {
-					mn[k], mx[k] = math.Min(mn[k], v[k]), math.Max(mx[k], v[k])
-				}
-			}
+			names = append(names, fmt.Sprintf("%08x_%08x.mcol", uint32(id), uint32(id>>32)))
 		}
-		floors := Rasterize(meshes)
-		fm := make(map[string][]float64, len(floors))
-		for k, v := range floors {
-			fm[fmt.Sprintf("%d,%d", k.x, k.z)] = v
+		grid, about, err := build(g.Name, names, meshes)
+		if err != nil {
+			return ErrGame
 		}
-		file := "map_" + name + ".json"
-		bbox := [][3]float64{mn, mx}
-		out, _ := json.Marshal(map[string]any{"name": name, "cell": cell, "bbox": bbox, "files": groups[name], "floors": fm})
-		if err := os.WriteFile(filepath.Join(navDir, file), out, 0o644); err != nil {
+		made[file(g.Name)] = grid
+		list = append(list, about)
+	}
+	if made[index], err = json.MarshalIndent(list, "", " "); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	for _, g := range Grounds {
+		if err := write(filepath.Join(dir, file(g.Name)), made[file(g.Name)]); err != nil {
 			return err
 		}
-		index = append(index, map[string]any{"name": name, "file": file, "bbox": bbox, "cells": len(fm)})
-		fmt.Fprintf(w, "%s: %d files, %d tris, %d standable cells\n", file, len(meshes), tris, len(fm))
 	}
-	out, _ := json.MarshalIndent(index, "", " ")
-	return os.WriteFile(filepath.Join(navDir, "index.json"), out, 0o644)
+	return write(filepath.Join(dir, index), made[index])
+}
+
+func write(path string, b []byte) error {
+	if err := os.WriteFile(path+".novo", b, 0o644); err != nil {
+		return err
+	}
+	return os.Rename(path+".novo", path)
+}
+
+// build makes one grid file and its line in the index.
+func build(name string, files []string, meshes []*Mesh) ([]byte, map[string]any, error) {
+	mn := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
+	mx := [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
+	for _, m := range meshes {
+		if len(m.T) == 0 {
+			continue
+		}
+		for _, v := range m.V {
+			for k := 0; k < 3; k++ {
+				mn[k], mx[k] = math.Min(mn[k], v[k]), math.Max(mx[k], v[k])
+			}
+		}
+	}
+	floors := Rasterize(meshes)
+	if len(floors) == 0 {
+		return nil, nil, errors.New("no floor")
+	}
+	fm := make(map[string][]float64, len(floors))
+	for k, v := range floors {
+		fm[fmt.Sprintf("%d,%d", k.x, k.z)] = v
+	}
+	bbox := [][3]float64{mn, mx}
+	b, err := json.Marshal(map[string]any{"name": name, "cell": cell, "bbox": bbox, "files": files, "floors": fm})
+	return b, map[string]any{"name": name, "file": file(name), "bbox": bbox, "cells": len(fm)}, err
 }

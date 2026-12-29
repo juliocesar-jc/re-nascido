@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"renascido/internal/setup"
 	"strings"
 	"testing"
 	"time"
@@ -49,17 +50,34 @@ func TestReady(t *testing.T) {
 	old := refresh
 	t.Cleanup(func() { refresh = old; p.useSource(Settings{}) })
 	asked, fail := "", error(nil)
-	refresh = func(dir string, packs bool) error {
-		if packs {
-			asked = dir
-		}
+	var which setup.Packs
+	refresh = func(dir string, packs setup.Packs) error {
+		asked, which = dir, packs
 		return fail
 	}
-	if note := p.ready(); note != "" || asked != game {
+	if note := p.ready(); note != "" || asked != game || which != setup.AllPacks {
 		t.Errorf("%q, %q", note, asked)
 	}
 	fail = errors.New("Feche o jogo.")
 	if note := p.ready(); !strings.Contains(note, "não foram liberados agora: Feche o jogo.") {
 		t.Error(note)
+	}
+	if err := os.CopyFS(p.r().Path("config/templates"), os.DirFS("../../config/templates")); err != nil {
+		t.Fatal(err)
+	}
+	s := p.load() // one by one; with nothing chosen there is nothing to tell
+	s.NoPacks = true
+	if err := p.apply(s); err != nil {
+		t.Fatal(err)
+	}
+	if p.ready(); which != (setup.Packs{Pass: true}) {
+		t.Error(which)
+	}
+	s.NoPass = true
+	if err := p.apply(s); err != nil {
+		t.Fatal(err)
+	}
+	if note := p.ready(); note != "" || which != (setup.Packs{}) {
+		t.Error(note, which)
 	}
 }

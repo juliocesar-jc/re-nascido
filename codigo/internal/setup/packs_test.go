@@ -85,25 +85,25 @@ func TestVisualAndPacks(t *testing.T) {
 	game := t.TempDir()
 	path := filepath.Join(game, visualPak)
 	fakeGame(t, game, file{packsScene, packScene(2)})
-	check := func(step string, err error, visual, packs bool) {
+	check := func(step string, err error, visual bool, packs Packs) {
 		t.Helper()
 		v, p, other := inside(game)
-		if err != nil || v != visual || p != packs || other || exists(path) != (visual || packs) {
+		if err != nil || v != visual || p != packs || other || exists(path) != (visual || packs.any()) {
 			t.Error(step, err, v, p, other)
 		}
-		if !visual && !packs {
+		if !visual && !packs.any() {
 			return
 		}
 		note := filepath.Join(game, visualMarker) // the same answer in a folder copied without the note
 		b, _ := os.ReadFile(note)
 		os.Remove(note)
-		if v, p, other := inside(game); v != visual || p != packs || other {
+		if v, p, other := inside(game); v != visual || p.any() != packs.any() || other {
 			t.Error(step, "without the note:", v, p, other)
 		}
 		os.WriteFile(note, b, 0o644)
 	}
-	check("packs", Refresh(game, true), false, true)
-	check("and the look", AddVisual(game), true, true)
+	check("packs", Refresh(game, AllPacks), false, AllPacks)
+	check("and the look", AddVisual(game), true, AllPacks)
 	a, err := pak.Open(path)
 	if err != nil {
 		t.Fatal(err)
@@ -114,10 +114,45 @@ func TestVisualAndPacks(t *testing.T) {
 	if want, _ := addPacks(packScene(2), packNames); !ok || err != nil || !bytes.Equal(got, want) {
 		t.Error("the packs are not in the file", err)
 	}
-	check("look out", RemoveVisual(game), false, true)
-	check("look back", AddVisual(game), true, true)
-	check("packs out", Refresh(game, false), true, false)
-	check("all out", RemoveAdded(game), false, false)
+	check("look out", RemoveVisual(game), false, AllPacks)
+	check("look back", AddVisual(game), true, AllPacks)
+	for _, k := range []Packs{{Pass: true}, {Skins: true}, AllPacks, {Skins: true}} { // one by one, with the look coming and going
+		check("choice", Refresh(game, k), true, k)
+		if want, _ := addPacks(packScene(2), k.names()); !bytes.Equal(sceneIn(t, path), want) {
+			t.Error("not what was chosen:", k)
+		}
+		check("choice, look out", RemoveVisual(game), false, k)
+		check("choice, look back", AddVisual(game), true, k)
+	}
+	check("packs out", Refresh(game, Packs{}), true, Packs{})
+	check("all out", RemoveAdded(game), false, Packs{})
+}
+
+func TestPackNames(t *testing.T) {
+	if n := (Packs{Pass: true}).names(); len(n) != 1 || n[0] != "DLC_00_Pass" {
+		t.Error(n)
+	}
+	if n := (Packs{Skins: true}).names(); len(n) != 8 || n[0] != "DLC_01_Skin" {
+		t.Error(n)
+	}
+	if len(AllPacks.names()) != 9 || (Packs{}).names() != nil {
+		t.Error("all, none")
+	}
+}
+
+func sceneIn(t *testing.T, path string) []byte {
+	t.Helper()
+	a, err := pak.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.Close()
+	e, _ := a.ByID(packsScene)
+	b, err := a.Read(e, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
 }
 
 // With RENASCIDO_JOGO=<game folder>, reads the real scene. Nothing is written there.
@@ -126,7 +161,7 @@ func TestRealPacks(t *testing.T) {
 	if game == "" {
 		t.Skip("RENASCIDO_JOGO not set")
 	}
-	b, err := packsFile(game)
+	b, err := packsFile(game, AllPacks)
 	if err != nil {
 		t.Fatal(err)
 	}

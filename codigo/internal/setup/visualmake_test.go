@@ -280,10 +280,10 @@ func TestNoLook(t *testing.T) {
 	// The game changes under a look that needs making again: the look goes, the packs come.
 	os.WriteFile(filepath.Join(game, visualMarker), []byte(visualNote+"0.\r\n"), 0o644)
 	writePak(filepath.Join(game, mainPak), []file{{packsScene, packScene(2)}})
-	if err := Refresh(game, true); err != nil {
+	if err := Refresh(game, AllPacks); err != nil {
 		t.Fatal(err)
 	}
-	if v, packs, other := inside(game); v || !packs || other {
+	if v, packs, other := inside(game); v || packs != AllPacks || other {
 		t.Error("after the game changed:", v, packs, other)
 	}
 }
