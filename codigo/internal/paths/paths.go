@@ -32,7 +32,6 @@ func (r Root) PanelSettings() string { return r.j("config", "panel_settings.json
 func (r Root) Friends() string { return r.j("config", "amigos.json") }
 func (r Root) Key() string     { return r.j("config", "chave.txt") }
 
-func (r Root) Templates() string { return r.j("config", "templates") }
 func (r Root) Responses() string { return r.j("config", "responses") }
 func (r Root) Certs() string     { return r.j("config", "certs") }
 func (r Root) Nav() string       { return r.j("data", "nav") }

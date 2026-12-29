@@ -152,12 +152,6 @@ func (u *ui) test() {
 	})
 }
 
-// explain queues a test for when the game did not open or closed at once, and shows only what is wrong.
-func (u *ui) explain() {
-	u.explainPending = true
-	u.tryExplain()
-}
-
 func (u *ui) tryExplain() {
 	if !u.explainPending || u.box != nil || u.busy || u.edit != "" || u.leave > 0 {
 		return

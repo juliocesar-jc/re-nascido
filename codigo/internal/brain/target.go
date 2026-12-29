@@ -475,17 +475,3 @@ func (b *Brain) scanThreats(now float64, target Host) (bool, float64) {
 	}
 	return aimed, closestAim
 }
-
-// aimedAt tells whether the target, or any person/creature, points a gun this way. The aim cone is full up to 15 m
-// and tapers linearly to 3 degrees at 40 m, so a distant glance does not cancel a burst or trigger a roll.
-func (b *Brain) aimedAt(target Host) bool {
-	if b.aimingAt(target) {
-		return true
-	}
-	for _, x := range b.threats {
-		if b.aimingAt(x.Host) {
-			return true
-		}
-	}
-	return false
-}

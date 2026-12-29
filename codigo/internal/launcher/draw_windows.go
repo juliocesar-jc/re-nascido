@@ -86,8 +86,6 @@ type face struct {
 	space   float64 // between letters
 }
 
-func (f face) sized(n float64) face { f.size = n; return f }
-
 type layoutKey struct {
 	face
 	text  string
@@ -452,5 +450,3 @@ func (c *canvas) para(f face, s string, x, y, width float64, k colour, align int
 }
 
 func ease(t float64) float64 { t = max(0, min(1, t)); return 1 - math.Pow(1-t, 3) }
-
-func mixf(a, b, t float64) float64 { return a + (b-a)*t }

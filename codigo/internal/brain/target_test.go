@@ -1,7 +1,6 @@
 package brain
 
 import (
-	"math"
 	"testing"
 
 	"renascido/internal/nav"
@@ -235,32 +234,6 @@ func TestSurvivorPrioritizesCreatureInFace(t *testing.T) {
 	farCreature := creatureAt(2, 30, 0)
 	if x, ok := b.Choose(6, nav.Vec{}, []Body{at(0, 8, 0, false), farCreature}); !ok || x.Slot != 0 {
 		t.Fatalf("distant creature got the close-creature bonus: %+v %v", x, ok)
-	}
-}
-
-// aimedAt keeps the full cone up to 15 m and tapers to 3 degrees at 40 m.
-func TestAimedAtTaper(t *testing.T) {
-	Reset()
-	b := New(Defaults(), nil)
-	b.pos = &nav.Vec{0, 0, 0}
-	point := func(d, deg float64) Host {
-		return Host{X: d, Z: 0, Yaw: -math.Pi/2 + deg*math.Pi/180, HasYaw: true}
-	}
-	if !b.aimedAt(point(10, 11)) {
-		t.Fatal("close target inside the full cone is not aimed at")
-	}
-	if b.aimedAt(point(35, 8)) {
-		t.Fatal("far glancing target counted as aimed at")
-	}
-	if !b.aimedAt(point(35, 4)) {
-		t.Fatal("far target inside the tapered cone is not aimed at")
-	}
-	if b.aimedAt(point(41, 0)) {
-		t.Fatal("target beyond threatRange counted as aimed at")
-	}
-	b.threats = []Body{{Host: point(35, 8), Slot: 1}}
-	if b.aimedAt(Host{}) {
-		t.Fatal("distant glancing person counted as aimed at")
 	}
 }
 

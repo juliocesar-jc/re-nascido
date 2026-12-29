@@ -95,7 +95,4 @@ func TestOthersUsesAuthoritativeForms(t *testing.T) {
 	if got[2] != brain.Survivor {
 		t.Fatalf("fallback kind: %v", got)
 	}
-	if n := spawnNumber("obj_RemoteSlot_0302_42"); n != 42 {
-		t.Fatalf("spawn number: %d", n)
-	}
 }

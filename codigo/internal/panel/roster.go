@@ -36,14 +36,6 @@ type Friend struct {
 	Seen   int64  `json:"seen,omitempty"` // unix time they were last here, or this player there
 }
 
-// shown is how the launcher calls them.
-func (f Friend) shown() string {
-	if f.Nick != "" {
-		return f.Nick
-	}
-	return f.Name
-}
-
 // roster is who may come in, and the servers that let this player in. It has its own file and lock, because it changes
 // while the settings are being edited.
 type roster struct {
