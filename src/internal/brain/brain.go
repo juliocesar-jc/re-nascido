@@ -284,6 +284,15 @@ func (b *Brain) SetConfig(c Config) { b.c = c }
 // Level is the difficulty the bot plays at.
 func (b *Brain) Level() int { return b.c.AILevel }
 
+// Interrupt stops whatever the body was doing (it has been staggered or thrown). The bot goes on afterwards from where
+// the game leaves it, after the same one.
+func (b *Brain) Interrupt() {
+	b.pos, b.y, b.path, b.nextPlan = nil, nil, nil, 0
+	b.rollT0, b.rollOff, b.strafeTill, b.relocUntil = nil, false, 0, 0
+	b.burstLeft, b.wasFiring, b.gunUp, b.aimPt, b.Reloading = 0, false, false, nil, false
+	b.blocked, b.pinned, b.slipLeft, b.chasing = 0, 0, 0, false
+}
+
 // Struck notes that the bot has just thrown a blow at its target (shots note themselves).
 func (b *Brain) Struck(now float64) { b.struckAt = now }
 

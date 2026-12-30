@@ -37,3 +37,36 @@ func TestGear(t *testing.T) {
 		t.Error("a list of seven")
 	}
 }
+
+// Down is the tag of damage among those of the animation that is playing.
+func TestDown(t *testing.T) {
+	const status, tags, list = 0x1000, 0x20000, 0x30000
+	g := fakeGame{}
+	d := func(a uint64, v uint32) {
+		for i, x := range binary.LittleEndian.AppendUint32(nil, v) {
+			g[a+uint64(i)] = x
+		}
+	}
+	g.q(status+0x328, tags)
+	d(status+0x350, 0x1000)
+	g[tags+0x10] = 1
+	g.q(tags+0x18, list)
+	d(list+0x1c, 1)
+	m := &mem{p: g, base: g.Base()}
+	for now, want := range map[uint32]bool{0x41: false, 0: false, 0x1000: true, 0x1041: true, 0x2000: false} {
+		d(list+0x20, now)
+		if got := m.down(status); got != want {
+			t.Errorf("tags %#x: %v", now, got)
+		}
+	}
+	d(list+0x20, 0x1000)
+	g[tags+0x10] = 0 // no animation has its say
+	if m.down(status) || m.down(0) {
+		t.Error("down with nothing to tell it")
+	}
+	g[tags+0x10] = 1
+	d(status+0x350, 0x7ff6e7c0) // memory that is something else by now
+	if m.down(status) {
+		t.Error("believed it")
+	}
+}

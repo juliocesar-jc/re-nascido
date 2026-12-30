@@ -10,6 +10,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math"
 	"os"
 	"renascido/internal/paths"
@@ -280,6 +281,7 @@ func (t *Tracker) run() {
 					if v, ok := healths[n]; ok && v.name == s.Name {
 						s.HP, s.MaxHP, s.HasHP = v.now, v.top, true
 						s.Gear, s.HasGear = v.gear, v.hasGear
+						s.Down = m.down(bodies[n].status)
 						rec.Slots[n] = s
 					}
 					if v, ok := acts[n]; ok && v.name == s.Name {
@@ -295,7 +297,12 @@ func (t *Tracker) run() {
 					t.trail(rec, now)
 				}
 			}
-			if !t.wait(100 * time.Millisecond) {
+			if !t.wait(50 * time.Millisecond) {
+				p.Close()
+				return
+			}
+			t.downs(m, bodies) // twice as often as the rest: a body slides on until the bot hears of it
+			if !t.wait(50 * time.Millisecond) {
 				p.Close()
 				return
 			}
@@ -305,6 +312,32 @@ func (t *Tracker) run() {
 		if !t.wait(2 * time.Second) { // Windows may still be putting the old one away
 			return
 		}
+	}
+}
+
+// downs looks again only at who is down.
+func (t *Tracker) downs(m *mem, bodies map[int]*body) {
+	old := t.Latest()
+	if old == nil {
+		return
+	}
+	var r *bots.Positions
+	for n, s := range old.Slots {
+		b := bodies[n]
+		if !s.HasHP || b == nil || b.name != s.Name || b.status == 0 {
+			continue
+		}
+		if now := m.down(b.status); now != s.Down {
+			if r == nil {
+				c := *old
+				r, c.Slots = &c, maps.Clone(old.Slots) // the bots may be reading the old one
+			}
+			s.Down = now
+			r.Slots[n] = s
+		}
+	}
+	if r != nil {
+		t.latest.Store(r)
 	}
 }
 

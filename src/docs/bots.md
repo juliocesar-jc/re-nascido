@@ -178,6 +178,10 @@ and, for creatures, **chase**.
   whoever walks onto it, for one round, in the shortcuts "up" or "down" (`Gear.Slots`, read from the host's game). The bot asks
   for it with CHANGE_WEAPON and, from then on, its type and place in `weaponSync`; the game puts it in hand in some 0.3 s. It is put away when somebody gets too
   near for it, and nothing else that needs the hands (a reload, an ability) starts until the bot has its own gun back.
+  Bots are also handed some (`armory.go`): one or two when a person picks one up, and now and then one in a life, once they
+  have begun to turn up in the match.
+- **Down**: while the game has a survivor staggered, thrown or on the floor (`SlotPos.Down`), its bot sends the body's own place
+  and nothing else.
 - **A person alone** (`brain/visit.go`): with nobody within 24 m of a person for half a second, the nearest one or two bots with no
   fight in view go all the way to them; if every bot has a fight, the nearest one goes after 6 s, unless it is under fire.
 - **Waking up** (`wakeUp` in `hostbot.go`): a creature body that has not moved since the transformation has its walk

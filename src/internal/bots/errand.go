@@ -258,7 +258,7 @@ func (h *Handler) errands(host uint32, botNumber int, st *botState, t float64, m
 			h.dropErrand(st)
 		}
 	}
-	if !e.on && t >= e.next && (dry || t-e.calmAt >= calmFor) {
+	if !e.on && t >= e.next && (dry || t-e.calmAt >= calmFor) && st.arms.use == 0 { // not with a launcher in hand
 		e.next = t + 0.6
 		claimed := map[byte]bool{}
 		h.mu.Lock()

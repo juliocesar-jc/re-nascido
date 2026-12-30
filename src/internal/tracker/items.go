@@ -226,6 +226,26 @@ func (m *mem) gear(status uint64) (g bots.Gear, ok bool) {
 	return g, true
 }
 
+// down tells whether a survivor is staggered, thrown, shocked or on the floor: the game's own question for it
+// (SurvivorStatus.IsReaction), which is whether the animation playing carries the tag of damage. A person has no say over
+// the body meanwhile.
+func (m *mem) down(status uint64) bool {
+	tags := m.q(status + 0x328)
+	bit, ok := m.u32(status + 0x350)
+	if status == 0 || tags == 0 || !ok || bit == 0 || bit&(bit-1) != 0 {
+		return false
+	}
+	if on := m.rd(tags+0x10, 1); len(on) != 1 || on[0] != 1 {
+		return false
+	}
+	list := m.q(tags + 0x18)
+	if n, ok := m.u32(list + 0x1c); list == 0 || !ok || n == 0 || n > 64 {
+		return false
+	}
+	now, ok := m.u32(list + 0x20)
+	return ok && now&bit != 0
+}
+
 // health reads a survivor's hit points. The component is looked for a few times on a new body (it may still be
 // coming up) and checked again on every read, since a body that is gone leaves its memory to something else.
 func (m *mem) health(o obj, b *body) (int, int, bool) {

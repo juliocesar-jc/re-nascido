@@ -89,7 +89,7 @@ const (
 	tooNear     = 0.6  // of the nearest and
 	tooFar      = 1.2  // of the farthest distance it is taken out for: beyond these it is not fired
 	blindFor    = 25.0 // s it goes on with one while the game does not say what it carries
-	useFor      = 12.0 // s a bot goes on with one without getting a shot
+	useFor      = 18.0 // s a bot goes on with one without getting a shot
 	putAway     = 0.5  // s after the round before the bot's own gun comes back
 	settleGun   = 0.35 // s from having it in hand to the first round
 	badFor      = 0.5  // s of somebody too near (or too far) for it before the bot's own gun comes out
@@ -99,7 +99,7 @@ const (
 )
 
 // weaponThink is how long somebody has to be in range before the bot thinks of its special weapon, by difficulty.
-var weaponThink = [4][2]float64{{4, 8}, {1.5, 4}, {0.8, 2}, {0.3, 1}}
+var weaponThink = [4][2]float64{{2, 4.5}, {0.8, 2.2}, {0.6, 1.5}, {0.3, 1}}
 
 // armed decides whether the special weapon comes out or goes away. free: the bot has nothing better to do than taking
 // one out. hands: it can change guns at all, it is not in the middle of a roll or of an ability.
