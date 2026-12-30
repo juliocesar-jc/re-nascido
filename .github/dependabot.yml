@@ -3,7 +3,7 @@
 # To take one of its PRs: wait for the tests to be green and comment /merge (docs/releasing.md).
 version: 2
 updates:
-  - package-ecosystem: gomod # bibliotecas do programa; a cópia em src/vendor é atualizada junto
+  - package-ecosystem: gomod # the program's libraries; the copy in src/vendor is updated with them
     directory: /src
     schedule:
       interval: weekly
@@ -12,7 +12,7 @@ updates:
       timezone: America/Sao_Paulo
     open-pull-requests-limit: 5
     commit-message:
-      prefix: "Library"
+      prefix: "build(deps)"
   - package-ecosystem: github-actions # the actions used in .github/workflows
     directory: /
     schedule:
@@ -22,7 +22,7 @@ updates:
       timezone: America/Sao_Paulo
     open-pull-requests-limit: 5
     commit-message:
-      prefix: "GitHub Actions"
+      prefix: "ci(deps)"
     groups:
       actions:
         patterns: ["*"]
