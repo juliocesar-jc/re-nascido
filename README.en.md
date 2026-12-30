@@ -151,7 +151,7 @@ You can switch between the controller, the keyboard and the mouse at any time.
 |---|---|
 | **Bots** | From 1 to 5 |
 | **Difficulty** | Easy, Medium, Hard, **Nightmare** or Custom. With Custom, the settings appear right below, on two tabs: **Human** and **BOW**; the bots use abilities, dodges, rage and personalities that change during the match. They only start moving when the countdown ends, like you |
-| **Map** | Random, Raccoon City Police Dept., Baker House, Village, Tutorial or Training area. Map selection is experimental. In the Tutorial and the Training area, only the map is used: the messages, missions and dummies are left out of the match. As the game puts no special weapons there, each person may be born with 0, 1 or 2 virus capsules and, sometimes, a special weapon, and so may the bots. This only applies to matches with bots |
+| **Map** | Random, Raccoon City Police Dept., Baker House, Village, Tutorial or Training area. Map selection is experimental. In the Tutorial and the Training area, only the map is used: the messages, missions and dummies are left out of the match. As the game puts no special weapons there, everybody starts the match with a special weapon and 1 or 2 virus capsules, and in the lives after that may be born with some too, bots included. This only applies to matches with bots |
 | **Duration** | From 1 to 30 minutes; the game's default is 5. The game clock counts from the chosen time. It applies against bots and with friends |
 | **Names and characters** | Opens the Bots tab, in Options |
 

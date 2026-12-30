@@ -78,6 +78,9 @@ func TestPeopleAreBornWithSomething(t *testing.T) {
 			}
 			continue
 		}
+		if capsules[0] == 0 || weapons[0] == 0 {
+			t.Errorf("map %d: the match starts with %d capsules and %d weapons", stage, capsules[0], weapons[0])
+		}
 		for n, c := range count {
 			if math.Abs(float64(c)/lives-1.0/3) > .08 {
 				t.Errorf("map %d: %d lives with %d capsules of %d", stage, c, n, lives)
@@ -96,7 +99,7 @@ func TestPeopleAreBornWithSomething(t *testing.T) {
 func TestNothingForADeadBody(t *testing.T) {
 	p := &Positions{Slots: map[int]SlotPos{0: {Name: "obj_RemoteSlot_0002_1", HasGear: true, HasHP: true, HP: 600}, 2: {Name: "obj_RemoteSlot_0203_1"}}}
 	h, _, c := rig(t, "survivor", "Leon", &Positions{Slots: map[int]SlotPos{0: {Name: "x"}, 1: {Name: "obj_RemoteSlot_0102_1"}}})
-	a := &armory{bags: map[int]string{}, born: map[int]string{}, bare: map[int]bool{}}
+	a := &armory{bags: map[int]string{}, born: map[int]string{0: "the life before"}, bare: map[int]bool{}}
 	if due := h.births(c.PlayerNonce, a, p, at(0)); len(due) != 0 || len(a.gifts) != 1 {
 		t.Fatalf("%v, planned %v", due, a.gifts)
 	}
@@ -222,6 +225,61 @@ func TestNoneWantedNoneShared(t *testing.T) {
 		}
 		if (n > 0) != (arms > 0) {
 			t.Errorf("chance %.0f: %d handed out", arms, n)
+		}
+	}
+}
+
+// On the maps with nothing lying about, a bot has a special weapon and one or two capsules within two seconds of the start
+// of the match, once, and never more than two capsules with those it was to be handed anyway. Not on the others, and not
+// if the player wants none.
+func TestBotsStartTheMatchWithSomething(t *testing.T) {
+	for _, tc := range []struct {
+		stage int
+		tuned brain.Tuned
+		some  bool
+	}{{4, brain.Tuned{}, true}, {5, brain.Tuned{}, true}, {1, brain.Tuned{}, false}, {4, brain.Tuned{Set: true}, false}, {5, brain.Tuned{Set: true, Arms: 1, Capsules: 1}, true}} {
+		for range 60 {
+			p := &Positions{HasItems: true, Slots: map[int]SlotPos{1: {Name: "obj_RemoteSlot_0102_1", HP: 600, MaxHP: 600, HasHP: true, HasGear: true}}}
+			h, st, c := rig(t, "survivor", "Leon", p)
+			h.slots[[2]uint32{c.PlayerNonce, c.BotNonce}] = 1
+			st.slot = 1
+			h.onMap(c.PlayerNonce, c.Game, tc.stage)
+			now, capsules, weapons := 0.0, 0, 0
+			type due struct {
+				at   float64
+				make func() []byte
+			}
+			var wait []due
+			c.Schedule = func(d float64, make func() []byte) { wait = append(wait, due{now + d, make}) }
+			cfg := brain.Config{AILevel: 1, Tuned: tc.tuned}
+			h.giftCapsules(c, st, cfg, nil)
+			for ; now < 9; now += 0.05 {
+				if now >= 1 {
+					h.armUp(c, st, now, p, p.Slots[1], cfg, true, true)
+				}
+				for i := 0; i < len(wait); i++ {
+					if wait[i].at > now {
+						continue
+					}
+					if m := wait[i].make(); m == nil {
+					} else if bytes.Contains(m, []byte{0x08, 0xcd, 0x01, 0x5d}) {
+						capsules++
+					} else {
+						weapons++
+						s := p.Slots[1]
+						s.Gear.Slots[2] = st.share.what
+						p.Slots[1] = s
+					}
+					wait = append(wait[:i], wait[i+1:]...)
+					i--
+				}
+				if now > 3 && now < 3.05 && tc.some && (capsules == 0 || weapons != 1) {
+					t.Fatalf("%+v: %d capsules and %d weapons at the start", tc, capsules, weapons)
+				}
+			}
+			if capsules > 2 || weapons > 1 || !tc.some && (weapons > 0 || tc.tuned.Set && capsules > 0) {
+				t.Fatalf("%+v: %d capsules and %d weapons in one life", tc, capsules, weapons)
+			}
 		}
 	}
 }

@@ -80,6 +80,7 @@ type botState struct {
 	roundOn       atomic.Bool // the countdown is over: until then nobody moves, the bots included
 	heldTill      float64     // when the bot was let go (stream seconds, 0 = not yet)
 	gifts         int         // capsules handed to the body it drives (capsules.go)
+	noGifts       bool        // it is to be handed none
 	hostSD        *wire.StreamDecoder
 	accepted      map[string]bool
 	rpcDone       map[string]bool

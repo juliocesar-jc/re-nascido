@@ -153,7 +153,7 @@ Pode trocar entre o controle, o teclado e o mouse a qualquer momento.
 |---|---|
 | **Bots** | De 1 a 5 |
 | **Dificuldade** | Fácil, Médio, Difícil, **Pesadelo** ou Personalizada. Na Personalizada, os ajustes aparecem logo abaixo, em duas abas: **Humano** e **BOW**; os bots usam habilidades, esquivas, fúria e personalidades que mudam durante a partida. Eles só começam a se mexer quando a contagem termina, como você |
-| **Mapa** | Aleatório, Delegacia de Raccoon City, Casa dos Baker, Vilarejo, Tutorial ou Área de treino. Escolher o mapa é experimental. No Tutorial e na Área de treino, só o mapa é usado: as mensagens, as missões e os bonecos ficam de fora da partida. Como o jogo não coloca armas especiais neles, cada pessoa pode nascer com 0, 1 ou 2 cápsulas de vírus e, às vezes, com uma arma especial, e os bots também. Isso só vale em partidas com bots |
+| **Mapa** | Aleatório, Delegacia de Raccoon City, Casa dos Baker, Vilarejo, Tutorial ou Área de treino. Escolher o mapa é experimental. No Tutorial e na Área de treino, só o mapa é usado: as mensagens, as missões e os bonecos ficam de fora da partida. Como o jogo não coloca armas especiais neles, todo mundo começa a partida com uma arma especial e 1 ou 2 cápsulas de vírus e, nas vidas seguintes, também pode nascer com elas, inclusive os bots. Isso só vale em partidas com bots |
 | **Duração** | De 1 a 30 minutos; o padrão do jogo é 5. O relógio do jogo conta a partir do tempo escolhido. Vale contra bots e com amigos |
 | **Nomes e personagens** | Abre a aba Bots, em Opções |
 

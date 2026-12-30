@@ -34,7 +34,8 @@ func capsuleMsg(to byte, slot, serial int) []byte {
 // giftCapsules plans the capsules of a new survivor body.
 func (h *Handler) giftCapsules(c *Ctx, st *botState, cfg brain.Config, syn map[string]any) {
 	st.gifts = 0
-	if on, set := syn["bot_capsules"].(bool); set && !on || st.char == nil {
+	on, set := syn["bot_capsules"].(bool)
+	if st.noGifts = set && !on; st.noGifts || st.char == nil {
 		return
 	}
 	name := st.char.Name
@@ -52,8 +53,8 @@ func (h *Handler) giftCapsules(c *Ctx, st *botState, cfg brain.Config, syn map[s
 			if st.char == nil || st.char.Name != name || st.kind != "survivor" {
 				return nil // it died first
 			}
-			if st.errand.virus > 0 {
-				return nil // it found one by itself
+			if st.errand.virus > 0 || st.share.started {
+				return nil // it found one by itself, or began the match with some
 			}
 			st.gifts++
 			st.errand.handed++

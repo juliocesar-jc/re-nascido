@@ -3,6 +3,8 @@ package bots
 import (
 	"math/rand/v2"
 	"time"
+
+	"renascido/internal/brain"
 )
 
 // The Tutorial and the Training area are not maps for a match: the game puts no special weapon on them, and only a few
@@ -10,6 +12,9 @@ import (
 // whoever plays, person or bot, may be born with some. The bots have their own way of getting capsules (capsules.go) and weapons
 // (armory.go); this is what the people get. A bot sends the message, the same the host sends for an item on the map, to
 // the body of the person.
+//
+// Everybody starts the match with a special weapon and one or two capsules, there when the clock starts. In the lives
+// after that one it is drawn.
 
 // bareMaps are the maps with no special weapons lying about.
 var bareMaps = map[int]bool{4: true, 5: true}
@@ -57,8 +62,17 @@ func (h *Handler) births(host uint32, a *armory, hp *Positions, now time.Time) (
 		if bots[slot] || !s.HasGear || s.HasHP && s.HP <= 0 || a.born[slot] == s.Name {
 			continue // a creature carries no gun: those get nothing
 		}
+		first := a.born[slot] == ""
 		a.born[slot] = s.Name
 		g := gift{slot: slot, body: s.Name, at: now.Add(bornAfter)}
+		if first { // the body has been standing there for the whole countdown
+			g.at, g.capsules = now, startCapsules()
+			if s.Gear.free() == 2 {
+				g.weapon = bornKinds[rand.IntN(len(bornKinds))]
+			}
+			a.gifts = append(a.gifts, g)
+			continue
+		}
 		for again := true; again; again = a.bare[slot] && g.empty() { // never nothing twice running
 			g.capsules = rand.IntN(3)
 			if rand.Float64() < bornArmed && s.Gear.free() == 2 {
@@ -79,6 +93,31 @@ func (h *Handler) births(host uint32, a *armory, hp *Positions, now time.Time) (
 	}
 	a.gifts = later
 	return due
+}
+
+// startCapsules is how many capsules one starts the match with.
+func startCapsules() int { return 1 + rand.IntN(2) }
+
+// headStart is what a bot starts the match with: the same as the people, or, in the custom difficulty, as likely as the
+// player wants it.
+func (h *Handler) headStart(c *Ctx, st *botState, t float64, cfg brain.Config) {
+	arms, capsules := 1.0, 1.0
+	if cfg.Tuned.Set {
+		arms, capsules = cfg.Tuned.Arms, cfg.Tuned.Capsules
+	}
+	st.share.decided, st.share.started = true, true
+	if rand.Float64() < arms {
+		st.share.at = t // armUp hands it over now
+	}
+	if st.noGifts || rand.Float64() >= capsules {
+		return
+	}
+	for i := range startCapsules() - st.errand.capsules() {
+		st.syncSerial = (st.syncSerial + 1) & 0xff
+		c.Schedule(float64(i+1)*bornGap, h.sendReliable(c, st, capsuleMsg(1, st.slot, 0x500+st.syncSerial), 0x31, "capsule"))
+		st.gifts++
+		st.errand.handed++
+	}
 }
 
 // give hands a person what it was born with.

@@ -31,7 +31,7 @@ type armory struct {
 	kinds []uint16       // those that have turned up
 	bags  map[int]string // what each person carried at the last look
 	owed  []owed         // what the bots still get for those that people have picked up, one each
-	born  map[int]string // the body in which each person was last given what one is born with (births.go)
+	born  map[int]string // the body in which each one was last given what one is born with; a bot, only its first (births.go)
 	bare  map[int]bool   // the people whose last life began with nothing
 	gifts []gift
 }
@@ -45,6 +45,7 @@ type owed struct {
 type share struct {
 	look    float64
 	decided bool
+	started bool    // it is the life it began the match with, on a map with nothing lying about (births.go)
 	at      float64 // when the one of this life comes (0: none)
 	turn    float64 // when it takes the one a person's pickup gave the bots (0: not thought about it yet)
 	given   float64 // when it was last handed one (0: never)
@@ -192,6 +193,17 @@ func (h *Handler) armUp(c *Ctx, st *botState, t float64, hp *Positions, me SlotP
 	}
 	if !up || !me.HasGear {
 		return
+	}
+	if bare && on {
+		h.mu.Lock()
+		first := a.born[st.slot] == ""
+		if first {
+			a.born[st.slot] = me.Name
+		}
+		h.mu.Unlock()
+		if first {
+			h.headStart(c, st, t, cfg)
+		}
 	}
 	if s.given > 0 && s.what != 0 {
 		if i := slices.Index(me.Gear.Slots[2:], s.what); i >= 0 {
