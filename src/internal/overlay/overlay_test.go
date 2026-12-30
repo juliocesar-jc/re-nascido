@@ -53,7 +53,7 @@ func TestTurn(t *testing.T) {
 	if m = m.turn("bots", -1); m.Bots != 5 {
 		t.Error(m)
 	}
-	if m = m.turn("stage", -1); m.Stage != 3 || m.text("stage", "pt") != "Vilarejo" {
+	if m = m.turn("stage", -1); m.Stage != 5 || m.text("stage", "pt") != "Área de treino" {
 		t.Error(m)
 	}
 	if m = m.turn("minutes", 1); m.Minutes != 1 || m.text("minutes", "pt") != "1 min" {
@@ -62,7 +62,7 @@ func TestTurn(t *testing.T) {
 	if m = m.turn("minutes", -1); m.Minutes != 0 || m.text("minutes", "pt") != "5 min" {
 		t.Error(m)
 	}
-	if m = (Match{Bots: 0, Stage: 5, Minutes: 99}).turn("stage", 1).turn("minutes", -1).turn("bots", 1); m != (Match{1, 1, 30}) {
+	if m = (Match{Bots: 0, Stage: 9, Minutes: 99}).turn("stage", 1).turn("minutes", -1).turn("bots", 1); m != (Match{1, 1, 30}) {
 		t.Error("values from outside the lists:", m)
 	}
 }

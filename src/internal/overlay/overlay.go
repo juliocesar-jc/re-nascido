@@ -88,7 +88,8 @@ type Source struct {
 	Logo []byte // PNG
 }
 
-var stageNames = []string{"Aleatório", "Delegacia", "Casa dos Baker", "Vilarejo"}
+// stageNames are the maps of the launcher, in its order: the number of a map is its place here.
+var stageNames = []string{"Aleatório", "Delegacia", "Casa dos Baker", "Vilarejo", "Tutorial", "Área de treino"}
 var minutes = []int{0, 1, 2, 3, 4, 7, 10, 15, 20, 30} // the panel's list; 0 = the game's 5
 
 func (m Match) text(id, lang string) string {

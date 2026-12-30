@@ -18,6 +18,8 @@ var texts = map[string][2]string{
 	"Delegacia":          {"Police station", "Comisaría"},
 	"Casa dos Baker":     {"Baker House", "Casa Baker"},
 	"Vilarejo":           {"Village", "Aldea"},
+	"Tutorial":           {"Tutorial", "Tutorial"},
+	"Área de treino":     {"Training area", "Área de entrenamiento"},
 	"Outro":              {"Other", "Otro"},
 	"Bots":               {"Bots", "Bots"},
 	"Dificuldade":        {"Difficulty", "Dificultad"},
