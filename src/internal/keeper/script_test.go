@@ -17,11 +17,15 @@ func scriptGame(base uint64, mode uint32) fakeMemory {
 
 func TestScripts(t *testing.T) {
 	const base = 0x7ff600000000
-	jumps := func(g fakeMemory) (r [2]byte) {
+	jumps := func(g fakeMemory) (r [3]byte) {
 		for i, s := range scriptSpots {
-			r[i] = g[base+uint64(s.rva)][len(s.code)-2]
+			r[i] = g[base+uint64(s.rva)][s.at]
 		}
 		return r
+	}
+	match, menu := [3]byte{jump, jump, ret}, [3]byte{jumpIf, jumpIf, 0x40}
+	if jumps(scriptGame(base, 0)) != menu {
+		t.Fatal("the byte that changes is not the one meant")
 	}
 	for mode, want := range map[uint32]bool{0: true, 1: false, 2: false, 3: true, 4: false, 0xffffffff: false} {
 		if match, known := inMatch(scriptGame(base, mode), base); match != want || !known {
@@ -32,16 +36,16 @@ func TestScripts(t *testing.T) {
 		t.Error("a game still loading says it knows")
 	}
 	g := scriptGame(base, 0)
-	if !setScripts(g, base, true) || jumps(g) != [2]byte{jump, jump} || setScripts(g, base, true) {
+	if !setScripts(g, base, true) || jumps(g) != match || setScripts(g, base, true) {
 		t.Errorf("off: %x", jumps(g))
 	}
-	if !setScripts(g, base, false) || jumps(g) != [2]byte{jumpIf, jumpIf} || setScripts(g, base, false) {
+	if !setScripts(g, base, false) || jumps(g) != menu || setScripts(g, base, false) {
 		t.Errorf("back: %x", jumps(g))
 	}
-	for i, s := range scriptSpots { // another version of the game: neither place is touched
+	for i, s := range scriptSpots { // another version of the game: no place is touched
 		g := scriptGame(base, 0)
 		g[base+uint64(s.rva)][1] ^= 0xff
-		if setScripts(g, base, true) || jumps(g) != [2]byte{jumpIf, jumpIf} {
+		if setScripts(g, base, true) || jumps(g) != menu {
 			t.Errorf("touched a game we do not know (place %d)", i)
 		}
 	}
