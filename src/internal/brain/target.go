@@ -300,23 +300,21 @@ const (
 // Hit tells the brain that its body has just lost health. It works out who did it the way a person does, by where
 // the shot came from: the nearest one facing this way in plain view. The bot turns to them after a moment, shorter
 // the better it is, wherever they are: until now only an aim that stayed on it was noticed, and a bot busy with
-// somebody else took a whole magazine in the back.
-func (b *Brain) Hit(now float64) {
+// somebody else took a whole magazine in the back. at is where the body is: while it is down the brain itself has no
+// place, and the blow that throws it is the one to remember.
+func (b *Brain) Hit(now float64, at nav.Vec) {
 	b.hurtAt = now
-	if b.pos == nil {
-		return
-	}
 	best, score := noTarget, math.Inf(1)
 	for _, x := range b.threats {
 		if x.Dead {
 			continue
 		}
-		dx, dz := b.pos[0]-x.X, b.pos[2]-x.Z
+		dx, dz := at[0]-x.X, at[2]-x.Z
 		d := math.Hypot(dx, dz)
 		if d > threatRange || x.Kind == Creature && d > 9 {
 			continue
 		}
-		if b.Map != nil && !b.Map.LOS(nav.Vec{x.X, x.Y + eyeHeight, x.Z}, nav.Vec{b.pos[0], b.pos[1] + eyeHeight, b.pos[2]}) {
+		if b.Map != nil && !b.Map.LOS(nav.Vec{x.X, x.Y + eyeHeight, x.Z}, nav.Vec{at[0], at[1] + eyeHeight, at[2]}) {
 			continue
 		}
 		off := 0.0

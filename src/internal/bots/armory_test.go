@@ -6,11 +6,12 @@ import (
 	"math"
 	"testing"
 
+	"renascido/internal/brain"
 	"renascido/internal/usercmd"
 )
 
 func TestWeaponMessage(t *testing.T) {
-	up, down := weaponMsg(2, 0x501, 0x7300, false), weaponMsg(2, 0x501, 0x7300, true)
+	up, down := weaponMsg(1, 2, 0x501, 0x7300, false), weaponMsg(1, 2, 0x501, 0x7300, true)
 	if !bytes.HasSuffix(up, unhexed(t, "cea2149808ce53007300ca424800000100c2")) || !bytes.HasSuffix(down, unhexed(t, "cea2149808ce53007300ca424800000101c2")) {
 		t.Errorf("%x\n%x", up, down)
 	}
@@ -27,7 +28,7 @@ func unhexed(t *testing.T, s string) []byte {
 	return b
 }
 
-// play runs secs of one bot with armUp alone and returns how many weapons it was handed. each may change the match.
+// handedOut runs secs of one bot with armUp alone and returns how many weapons it was handed. each may change the match.
 func handedOut(t *testing.T, level int, secs float64, each func(now float64, p *Positions)) int {
 	p := &Positions{HasItems: true, Slots: map[int]SlotPos{
 		0: {Name: "obj_RemoteSlot_0002_1", HP: 600, MaxHP: 600, HasHP: true, HasGear: true, Gear: Gear{Hand: 0x6000, Slots: [4]uint16{0x200, 0x6000, 0, 0}}},
@@ -36,6 +37,9 @@ func handedOut(t *testing.T, level int, secs float64, each func(now float64, p *
 	h.slots[[2]uint32{c.PlayerNonce, c.BotNonce}] = 1
 	n := 0
 	c.Schedule = func(_ float64, make func() []byte) {
+		if make() == nil {
+			t.Error("nothing sent")
+		}
 		n++
 		s := p.Slots[1]
 		s.Gear.Slots[2] = st.share.what // the game puts it there
@@ -43,7 +47,7 @@ func handedOut(t *testing.T, level int, secs float64, each func(now float64, p *
 	}
 	for now := 1.0; now < secs; now += 0.05 {
 		each(now, p)
-		h.armUp(c, st, now, p, p.Slots[1], level)
+		h.armUp(c, st, now, p, p.Slots[1], level, true)
 	}
 	return n
 }
@@ -151,6 +155,128 @@ func TestNothingToDoWhileDown(t *testing.T) {
 		}
 		if after < 200 {
 			t.Errorf("%s: it hardly got going again (%d)", variant, after)
+		}
+	}
+}
+
+// Two people who pick one up at the same moment both give the bots theirs, and a pickup counts while no bot is up to
+// see it.
+func TestEveryPickupIsOwed(t *testing.T) {
+	old := armChance
+	armChance = [4]float64{}
+	defer func() { armChance = old }()
+	for level, each := range armShare {
+		p := &Positions{HasItems: true, Slots: map[int]SlotPos{
+			0: {Name: "obj_RemoteSlot_0002_1", HasGear: true},
+			1: {Name: "obj_RemoteSlot_0102_1", HasGear: true},
+			3: {Name: "obj_RemoteSlot_0302_1", HasGear: true}}}
+		h, st, c := rig(t, "creature", "Tyrant", p)
+		h.slots[[2]uint32{c.PlayerNonce, c.BotNonce}] = 1
+		sent := 0
+		c.Schedule = func(float64, func() []byte) { sent++ }
+		now := 1.0
+		for ; now < 6; now += 0.05 {
+			if now > 2 {
+				for slot, w := range map[int]uint16{0: 0x7201, 3: 0x7400} {
+					s := p.Slots[slot]
+					s.Gear.Slots[2] = w
+					p.Slots[slot] = s
+				}
+			}
+			h.armUp(c, st, now, p, SlotPos{Name: "obj_RemoteSlot_0102_1"}, level, false)
+		}
+		a := h.armories[[2]uint32{c.PlayerNonce, c.Game}]
+		if sent != 0 || a == nil || len(a.owed) != 2*each {
+			t.Fatalf("level %d: %d sent to a creature, owed %+v", level, sent, a)
+		}
+		for ; now < 20; now += 0.05 { // it is a survivor again
+			h.armUp(c, st, now, p, p.Slots[1], level, true)
+		}
+		if sent == 0 {
+			t.Errorf("level %d: nothing came of it", level)
+		}
+	}
+}
+
+// The friends' games are told too: those the bot has been introduced to, one message each.
+func TestFriendsAreToldOfAHandedWeapon(t *testing.T) {
+	p := &Positions{Slots: map[int]SlotPos{1: {Name: "obj_RemoteSlot_0102_1", HasGear: true}}}
+	h, st, c := rig(t, "survivor", "Leon", p)
+	st.met[2], st.met[4] = "abcd", "efgh"
+	st.share.at = 0.5
+	st.share.decided = true
+	h.armories = map[[2]uint32]*armory{{c.PlayerNonce, c.Game}: {bags: map[int]string{}, kinds: []uint16{0x7300}}}
+	var to []byte
+	c.Schedule = func(_ float64, make func() []byte) { make(); to = append(to, 0) }
+	h.armUp(c, st, 1, p, p.Slots[1], 3, true)
+	if len(to) != 3 {
+		t.Errorf("%d messages, want the host's and two friends'", len(to))
+	}
+	if m := weaponMsg(1<<4, 1, 0x501, 0x7300, false); !bytes.Contains(m, []byte{0xc4, 1, 0x10, 4}) {
+		t.Errorf("not for slot 4: %x", m)
+	}
+}
+
+// The host gives a handed weapon back once, with the next thing the body picks up: the bot has fired its round already.
+func TestAWeaponGivenBackIsLeftAlone(t *testing.T) {
+	me := SlotPos{HasGear: true, Gear: Gear{Hand: 0x6000, Slots: [4]uint16{0x200, 0x6000, 0x7300, 0}}}
+	for _, beside := range []bool{false, true} { // beside: it is a new one, from the map
+		s := share{kind: 0x7300, place: 2}
+		now := 1.0
+		run := func(w uint16, items []Item) {
+			me.Gear.Slots[2] = w
+			for i := 0; i < 20; i++ {
+				now += 0.025
+				s.track(now, me, items)
+			}
+		}
+		run(0x7300, nil)
+		if s.echo != 0 || s.spent {
+			t.Fatal("it has not been fired yet")
+		}
+		run(0, nil)
+		if beside {
+			run(0, []Item{{Kind: ItemWeapon, Weapon: 0x7300, X: 1}})
+		}
+		run(0x7300, nil)
+		if (s.echo == 2) == beside {
+			t.Errorf("beside a weapon %v: echo %d", beside, s.echo)
+		}
+		run(0, nil)
+		if s.echo != 0 {
+			t.Error("the place is empty again")
+		}
+		run(0x7300, nil)
+		if s.echo != 0 {
+			t.Error("it is given back only once")
+		}
+	}
+}
+
+// A weapon that reached the hand while the bot was on the floor is fired, not put away.
+func TestWeaponInHandAfterAFall(t *testing.T) {
+	st := &botState{arms: arms{use: 0x7300, slot: 2, since: 1}}
+	me := SlotPos{HasGear: true, Gear: Gear{Hand: 0x7300, Slots: [4]uint16{0x200, 0x6000, 0x7300, 0}}}
+	if st.armed(5.5, me, brain.Body{}, true, 8, true, true, 1) || st.arms.use == 0 || st.arms.ready == 0 {
+		t.Errorf("put away: %+v", st.arms)
+	}
+}
+
+// A skill cut before its effect began leaves none.
+func TestInterruptEndsASkillThatHadNotBegun(t *testing.T) {
+	p := &Positions{Slots: map[int]SlotPos{1: {Name: "obj_RemoteSlot_0102_1"}}}
+	for _, begun := range []bool{false, true} {
+		_, st, _ := rig(t, "survivor", "Chris", p)
+		st.brain = brain.New(brain.Defaults(), nil)
+		defer st.brain.Close()
+		st.skillSlot, st.skillUntil, st.skillCtl, st.keepUntil[1] = 1, 3, 2.5, 9
+		now := 2.2
+		if begun {
+			now = 2.7
+		}
+		st.interrupt(now)
+		if on := st.keepUntil[1] > now; on != begun {
+			t.Errorf("begun %v: the effect goes on: %v", begun, on)
 		}
 	}
 }

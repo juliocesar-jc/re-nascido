@@ -67,7 +67,7 @@ func TestSomebodyGoesToTheLonely(t *testing.T) {
 	if n := goers(t, 3, []nav.Vec{{-10, 0, -3}, {-14, 0, -2}}, east, 8, func(_ int, b *Brain, now float64) {
 		p := set0
 		b.pos = &p
-		b.Hit(now)
+		b.Hit(now, p)
 	}); n != 0 {
 		t.Errorf("%d bots left while being shot", n)
 	}
@@ -106,7 +106,7 @@ func TestStaysInADuel(t *testing.T) {
 			b.Choose(now, p, bodies)
 			if now > hit {
 				hit = now + 0.5
-				b.Hit(now)
+				b.Hit(now, p)
 			}
 			if b.Visiting() {
 				t.Errorf("height %.0f: left the duel after %.1f s", height, now-3)

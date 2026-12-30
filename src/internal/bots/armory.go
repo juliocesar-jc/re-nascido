@@ -2,6 +2,7 @@ package bots
 
 import (
 	"fmt"
+	"math"
 	"math/rand/v2"
 	"slices"
 	"time"
@@ -28,8 +29,11 @@ const shareFor = 25 * time.Second // how long a bot may take to be there for the
 type armory struct {
 	kinds []uint16       // those that have turned up
 	bags  map[int]string // what each person carried at the last look
-	what  uint16         // the one a person has picked up,
-	left  int            // how many bots still get one for it
+	owed  []owed         // what the bots still get for those that people have picked up, one each
+}
+
+type owed struct {
+	what  uint16
 	until time.Time
 }
 
@@ -41,10 +45,48 @@ type share struct {
 	turn    float64 // when it takes the one a person's pickup gave the bots (0: not thought about it yet)
 	given   float64 // when it was last handed one (0: never)
 	what    uint16
+
+	// The host gives a handed one back, once: it notes it down for the body's owner and only sends such notes, which put
+	// the weapon in its place again, with the next thing the body picks up (ItemReceiver.receiveItemFromHost calls
+	// consumePendingSyncHeavyWeapons, the message alone does not). A weapon is good for one round, so the bot leaves
+	// that one alone.
+	kind   uint16  // the one it was handed, once it is in the bag,
+	place  int     // and where
+	spent  bool    // it is gone from there
+	nearAt float64 // when a weapon lay beside the bot: one that turns up in the bag then is a new one
+	echo   int     // place of the one given back (0: none)
 }
 
-func weaponMsg(slot, serial int, weapon uint16, down bool) []byte {
-	m := append([]byte{0xdd, 0, 0, 0, 8}, msgpack.Marshal([]any{0, msgpack.Bin{1}, 4, serial, 0})...)
+// track follows a weapon the bot was handed until the host has given it back. It tells whether one lies in the bag so.
+func (s *share) track(t float64, me SlotPos, items []Item) bool {
+	if !me.HasGear {
+		return s.echo != 0
+	}
+	if s.echo != 0 && me.Gear.Slots[s.echo] == 0 {
+		s.echo = 0
+	}
+	if s.kind == 0 {
+		return s.echo != 0
+	}
+	for _, it := range items {
+		if it.Kind == ItemWeapon && math.Abs(it.Y-me.Y) < 3 && math.Hypot(it.X-me.X, it.Z-me.Z) < 4 {
+			s.nearAt = t
+		}
+	}
+	switch in := me.Gear.Slots[s.place] == s.kind; {
+	case !in:
+		s.spent = true
+	case s.spent:
+		if s.nearAt == 0 || t-s.nearAt > 2 {
+			s.echo = s.place
+		}
+		s.kind = 0
+	}
+	return s.echo != 0
+}
+
+func weaponMsg(to byte, slot, serial int, weapon uint16, down bool) []byte {
+	m := append([]byte{0xdd, 0, 0, 0, 8}, msgpack.Marshal([]any{0, msgpack.Bin{to}, 4, serial, 0})...)
 	m = append(append(m, 0xce), be32(netid.ID("RPC", fmt.Sprintf("RemoteSlot_%02d", slot)))...)
 	m = append(append(m, 0xce, 0xa2, 0x14, 0x98, 0x08, 0xce), be32(0x53000000|uint32(weapon))...)
 	place := byte(0) // up
@@ -102,37 +144,50 @@ func (h *Handler) survey(host, game uint32, hp *Positions, aiLevel int, now time
 		for i, w := range s.Gear.Slots[2:] {
 			if w != 0 && name == s.Name && w != before[i] && specials[w].name != "" {
 				add(w)
-				a.what, a.left, a.until = w, armShare[max(0, min(3, aiLevel))], now.Add(shareFor)
-				h.log("hostbot", "slot %d has a %s: %d of the bots get one too", slot, specials[w].name, a.left)
+				n := armShare[max(0, min(3, aiLevel))]
+				for range n {
+					a.owed = append(a.owed, owed{w, now.Add(shareFor)})
+				}
+				h.log("hostbot", "slot %d has a %s: %d of the bots get one too", slot, specials[w].name, n)
 			}
 		}
 	}
+	a.owed = slices.DeleteFunc(a.owed, func(o owed) bool { return now.After(o.until) })
 	return a
 }
 
-// armUp hands the bot a special weapon when its time has come. Its body is up and in the round.
-func (h *Handler) armUp(c *Ctx, st *botState, t float64, hp *Positions, me SlotPos, aiLevel int) {
+// armUp hands the bot a special weapon when its time has come. up: its body is a survivor on its feet and in the round.
+// What the people pick up is looked at in any case: it may be the only bot there is.
+func (h *Handler) armUp(c *Ctx, st *botState, t float64, hp *Positions, me SlotPos, aiLevel int, up bool) {
+	if hp == nil {
+		return
+	}
 	s := &st.share
-	if t < s.look || !me.HasGear {
+	if up {
+		if had := s.echo; s.track(t, me, hp.Items) && had == 0 {
+			h.log("hostbot", "bot %d leaves alone the weapon the game gave back", c.BotNumber)
+		}
+	}
+	if t < s.look {
 		return
 	}
 	s.look = t + 0.2
+	h.mu.Lock()
+	a := h.survey(c.PlayerNonce, c.Game, hp, aiLevel, time.Now())
+	kinds, left := slices.Clone(a.kinds), len(a.owed)
+	h.mu.Unlock()
+	if !up || !me.HasGear {
+		return
+	}
 	if s.given > 0 && s.what != 0 {
-		if slices.Contains(me.Gear.Slots[2:], s.what) {
+		if i := slices.Index(me.Gear.Slots[2:], s.what); i >= 0 {
 			h.log("hostbot", "bot %d has been handed a %s", c.BotNumber, specials[s.what].name)
-			s.what = 0
+			s.kind, s.place, s.spent, s.nearAt, s.what = s.what, 2+i, false, 0, 0
 		} else if t-s.given > 3 {
 			h.log("hostbot", "bot %d was not given the %s", c.BotNumber, specials[s.what].name)
 			s.what = 0
 		}
 	}
-	h.mu.Lock()
-	a := h.survey(c.PlayerNonce, c.Game, hp, aiLevel, time.Now())
-	kinds, left := slices.Clone(a.kinds), a.left
-	if time.Now().After(a.until) {
-		left, a.left = 0, 0
-	}
-	h.mu.Unlock()
 	if !s.decided && len(kinds) > 0 {
 		s.decided = true
 		if rand.Float64() < armChance[max(0, min(3, aiLevel))] {
@@ -151,9 +206,8 @@ func (h *Handler) armUp(c *Ctx, st *botState, t float64, hp *Positions, me SlotP
 	switch {
 	case s.turn > 0 && t >= s.turn:
 		h.mu.Lock()
-		if a.left > 0 {
-			a.left--
-			w = a.what
+		if len(a.owed) > 0 {
+			w, a.owed = a.owed[0].what, a.owed[1:]
 		}
 		h.mu.Unlock()
 		s.turn = 0
@@ -165,6 +219,17 @@ func (h *Handler) armUp(c *Ctx, st *botState, t float64, hp *Positions, me SlotP
 		return
 	}
 	s.given, s.what = t, w
-	st.syncSerial = (st.syncSerial + 1) & 0xff
-	c.Schedule(0, h.sendReliable(c, st, weaponMsg(st.slot, 0x500+st.syncSerial, w, me.Gear.Slots[2] != 0), 0x31, "special weapon"))
+	down := me.Gear.Slots[2] != 0
+	send := func(to int) func() []byte {
+		st.syncSerial = (st.syncSerial + 1) & 0xff
+		return h.sendReliable(c, st, weaponMsg(1<<to, st.slot, 0x500+st.syncSerial, w, down), 0x31, "special weapon")
+	}
+	c.Schedule(0, send(0))
+	// The host tells every game about a weapon that a body picks up, but not about this one: the friends' games are told
+	// by the bot itself. The host only passes a message on to those the bot has been introduced to (guest.go).
+	for to := 1; to < len(st.met); to++ {
+		if to != st.slot && st.met[to] != "" {
+			c.Schedule(0.02*float64(to), send(to))
+		}
+	}
 }
