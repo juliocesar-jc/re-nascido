@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.1 (2026-12-30)
+
+Small fixes. Nothing changes in the matches.
+
+### Fixed
+- **Error messages only in Portuguese:** three messages now also come in English and Spanish: no saved progress found on this PC, Steam not found when opening the game, and an installation folder that already has other things in it.
+- **Old server address in Steam:** "Run tests" said to close Steam and open RE:NASCIDO again, but that did not clear the address an old version had left. Now it does: the launcher clears it when it opens with Steam closed, and keeps a copy of Steam's file first. The advice also says to close RE:NASCIDO.
+- **README:** it now says every kind of change the program makes in the memory of the open game. The program itself does the same as before.
+
 ## 1.0.0 (2026-12-29)
 
 The first final version of RE:NASCIDO.

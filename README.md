@@ -70,7 +70,7 @@ Resident Evil e Re:Verse são marcas da Capcom. Este é um projeto de fã não o
 
 ### Baixar
 
-**[RE-NASCIDO.exe](https://github.com/juliocesar-jc/re-nascido/releases/download/v1.0.0/RE-NASCIDO.exe)** (versão 1.0.0) · [Notas da versão](https://github.com/juliocesar-jc/re-nascido/releases/tag/v1.0.0) · [Changelog](CHANGELOG.md)
+**[RE-NASCIDO.exe](https://github.com/juliocesar-jc/re-nascido/releases/download/v1.0.1/RE-NASCIDO.exe)** (versão 1.0.1) · [Notas da versão](https://github.com/juliocesar-jc/re-nascido/releases/tag/v1.0.1) · [Changelog](CHANGELOG.md)
 
 É um arquivo só, para quem hospeda e para quem entra. Abra, e ele se instala na sua conta do Windows, sem pedir administrador, e cria o atalho **RE-NASCIDO**. Depois disso, o arquivo baixado pode ser apagado.
 
