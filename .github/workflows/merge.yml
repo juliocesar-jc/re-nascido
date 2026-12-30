@@ -1,6 +1,6 @@
 name: Merge PR
-# Merges a PR into main signed by the project (RE:NASCIDO). GitHub's "Merge" button would record the account's name and
-# e-mail. How to use: comment /merge on the PR. Or Actions > Merge PR > Run workflow, with the PR's number.
+# Merges a PR into main signed by the owner's account, with the address GitHub gives it to keep the real e-mail out.
+# GitHub's "Merge" button would record the name in the account's profile. How to use: comment /merge on the PR. Or Actions > Merge PR > Run workflow, with the PR's number.
 # Only the owner of the repository can use it, and only with the PR's tests green. Nothing of the PR runs here.
 on:
   issue_comment:
@@ -30,8 +30,8 @@ jobs:
       GH_REPO: ${{ github.repository }}
       OWNER: ${{ github.repository_owner }}
       PR: ${{ inputs.pr || github.event.issue.number }}
-      NAME: 'RE:NASCIDO'
-      EMAIL: contato@re-nascido.invalid
+      NAME: juliocesar-jc
+      EMAIL: 20247527+juliocesar-jc@users.noreply.github.com
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -69,7 +69,7 @@ jobs:
           others=$(git log --format='%ae%n%ce' "origin/main..$sha" | grep -vxF "$EMAIL" || true)
           squashed=no
           if [ "$author" = "$OWNER" ] && [ -n "$others" ]; then
-            # Some commit of the owner carries the account's name (edited on the site, for instance): it becomes one commit, by the project.
+            # Some commit of the owner is signed in another way (edited on the site, for instance): it becomes one commit, signed as the others.
             git merge -q --squash "$sha" || stop 'it conflicts with main. Fix it in the PR and comment /merge again.'
             git diff --cached --quiet && stop 'the PR changes nothing in main.'
             git commit -q -m "$title (#$PR)"; squashed=yes
