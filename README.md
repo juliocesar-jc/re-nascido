@@ -376,7 +376,7 @@ Não libere nem crie exceção. Avise quem te mandou ou abra uma issue.
 - **Firewall.** O Windows pede permissão uma vez, e a regra vale só para este programa, em quatro portas (TCP 5080 e 5071, UDP 5070 e 5071), e só para redes locais e VPNs. Ela sai quando você remove o RE:NASCIDO.
 - **Atualizações conferidas.** O launcher consulta as versões na página do projeto no GitHub, sem mandar nada sobre você, e só abre um arquivo baixado se ele for idêntico ao publicado.
 - **Sem segredos nos registros.** Tíquetes da Steam e tokens não são anotados.
-- **Os arquivos do jogo ficam intactos.** Nenhum arquivo original muda. Com o jogo aberto, o programa lê a posição dos jogadores, para os bots saberem onde você está, e troca duas instruções na memória do jogo, para ele não apagar o Passe Premium e os pacotes quando volta à tela de título. Isso não fica gravado em lugar nenhum: fechar o jogo desfaz.
+- **Os arquivos do jogo ficam intactos.** Nenhum arquivo original muda. Com o jogo aberto, o programa lê a posição dos jogadores, para os bots saberem onde você está, e faz até quatro tipos de mudança pequena na memória do jogo: não deixa ele apagar o Passe Premium e os pacotes quando volta à tela de título, pula as logos de abertura (só se você ligar essa opção), usa a duração de partida que você escolheu e, durante as partidas, desliga os roteiros próprios dos mapas Tutorial e Área de treino. Isso não fica gravado em lugar nenhum: fechar o jogo desfaz.
 
 <details>
 <summary><b>O que o programa muda no seu PC</b></summary>

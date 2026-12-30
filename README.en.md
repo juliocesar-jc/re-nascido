@@ -374,7 +374,7 @@ Do not allow it or create an exception. Tell whoever sent it to you or open an i
 - **Firewall.** Windows asks for permission once, and the rule applies only to this program, on four ports (TCP 5080 and 5071, UDP 5070 and 5071), and only for local networks and VPNs. It goes away when you remove RE:NASCIDO.
 - **Verified updates.** The launcher checks the versions on the project's GitHub page, without sending anything about you, and only opens a downloaded file if it is identical to the published one.
 - **No secrets in the logs.** Steam tickets and tokens are not recorded.
-- **The game files stay intact.** No original file changes. With the game open, the program reads the players' positions, so the bots know where you are, and swaps two instructions in the game's memory, so it does not erase the Premium Pass and the packs when it goes back to the title screen. This is not saved anywhere: closing the game undoes it.
+- **The game files stay intact.** No original file changes. With the game open, the program reads the players' positions, so the bots know where you are, and makes up to four kinds of small change in the game's memory: it keeps the game from erasing the Premium Pass and the packs when it goes back to the title screen, skips the opening logos (only if you turn that option on), uses the match duration you chose and, during matches, turns off the Tutorial and Training area maps' own scripts. This is not saved anywhere: closing the game undoes it.
 
 <details>
 <summary><b>What the program changes on your PC</b></summary>
