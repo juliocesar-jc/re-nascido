@@ -95,6 +95,7 @@ func (b *Brain) Choose(now float64, me nav.Vec, bodies []Body) (Body, bool) {
 		s, known := b.seen[x.Slot]
 		changed := known && (s.name != x.Name || dist2(s.x, s.z, x.X, x.Z) > respawnJump)
 		if changed {
+			s.noWay = 0 // it is somewhere else now
 			if x.Kind == Survivor {
 				s.safe = now + graceTime // a respawned survivor has a short invulnerability
 			} else {
@@ -115,9 +116,12 @@ func (b *Brain) Choose(now float64, me nav.Vec, bodies []Body) (Body, bool) {
 		case s.gone == 0 && !s.idle && !x.Alive && x.Slot == b.target && now-s.still > still && b.struckAt > s.still+0.3:
 			s.gone = now + rest
 		}
+		if now < s.noWay && (b.sees(me, x) || b.social.lastAttacker == x.Slot && now-b.social.lastAttackerAt < 1) {
+			s.noWay = 0 // no way to it, but it can be shot from here
+		}
 		s.name = x.Name
 		b.seen[x.Slot] = s
-		if s.gone == 0 && !x.Dead && (now >= s.noWay || dist2(me[0], me[2], x.X, x.Z) < 4 && b.sees(me, x)) {
+		if s.gone == 0 && !x.Dead && now >= s.noWay {
 			live = append(live, x)
 		}
 	}
@@ -199,7 +203,7 @@ func (b *Brain) Choose(now float64, me nav.Vec, bodies []Body) (Body, bool) {
 		}
 		patience := stickLost
 		if b.c.Tuned.Set {
-			patience = b.c.Tuned.Memory
+			patience = math.Max(0.5, b.c.Tuned.Memory) // out of sight, not between two looks
 		}
 		gaveUp = now-seen > patience || now < b.seen[b.target].noWay
 		if !gaveUp {

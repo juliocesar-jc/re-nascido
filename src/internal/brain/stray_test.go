@@ -146,8 +146,8 @@ func TestCreaturesOwnMemoryAndReaction(t *testing.T) {
 		}
 		return 30
 	}
-	usual, short, long := keeps(false, 1), keeps(true, 1), keeps(true, 12)
-	if math.Abs(usual-stickLost) > .2 || math.Abs(short-1) > .2 || math.Abs(long-12) > .2 {
+	usual, none, short, long := keeps(false, 1), keeps(true, 0), keeps(true, 1), keeps(true, 12)
+	if math.Abs(usual-stickLost) > .2 || math.Abs(none-.5) > .2 || math.Abs(short-1) > .2 || math.Abs(long-12) > .2 {
 		t.Errorf("it kept a lost victim for %.1f s, %.1f s with 1 and %.1f s with 12", usual, short, long)
 	}
 	navs := station(t)
@@ -173,5 +173,72 @@ func TestCreaturesOwnMemoryAndReaction(t *testing.T) {
 		if at < react*0.4 || at > react*2.2+0.3 {
 			t.Errorf("reaction %.0f s: it noticed after %.2f s", react, at)
 		}
+	}
+}
+
+// The ground of a match may be a small part of the grid: on the platform in the middle of the Tutorial's street a bot
+// fights as anywhere, it is not walked off it.
+func TestFightOnASmallPartOfTheGrid(t *testing.T) {
+	navs := station(t)
+	from := nav.Vec{3.7, -2.2, 229.2}
+	m := navs.MapAt(from)
+	if m == nil || m.Area(from).Size > 200 {
+		t.Skip("another map")
+	}
+	b := New(Defaults(), navs)
+	defer b.Close()
+	b.Shooting = true
+	foe, at, shots, back := Body{Slot: 0, Name: "a", Alive: true, Host: Host{X: 0.9, Y: -2.1, Z: 230.5, HasYaw: true}}, from, 0, 0
+	for now := 1.0; now < 21; now += 0.0125 {
+		foe.Yaw = math.Sin(now)
+		b.Choose(now, at, []Body{foe})
+		a := b.Step(now, 0.0125, foe.Host, &at)
+		if a.Shot {
+			shots++
+		}
+		if b.State == "back" {
+			back++
+		}
+		if a.Pos != nil {
+			at[0], at[2] = a.Pos[0], a.Pos[2]
+		}
+	}
+	if shots < 50 || back > 0 {
+		t.Errorf("%d shots in 20 s, on its way back for %d ticks", shots, back)
+	}
+}
+
+// Somebody left alone for want of a way counts again as soon as they can be seen, hurt the bot, or are somebody else.
+func TestNoWayEnds(t *testing.T) {
+	navs := station(t)
+	m := navs.MapAt(lobby)
+	var near nav.Vec
+	for _, p := range m.Spots(lobby, 7, 12, &lobby, 40) {
+		if m.LOS(nav.Vec{lobby[0], lobby[1] + 1.4, lobby[2]}, nav.Vec{p[0], p[1] + 1.4, p[2]}) {
+			near = p
+		}
+	}
+	hidden := nav.Vec{9.9, 5.2, -18.4}
+	for name, c := range map[string]struct {
+		at   nav.Vec
+		body string
+		hit  bool
+		want bool
+	}{"still hidden": {hidden, "a", false, false}, "in sight": {near, "a", false, true}, "it shoots": {hidden, "a", true, true}, "a new body": {hidden, "b", false, true}} {
+		b := New(Defaults(), navs)
+		b.Map = m
+		x := Body{Slot: 0, Name: "a", Host: Host{X: hidden[0], Y: hidden[1], Z: hidden[2]}}
+		b.Choose(1, lobby, []Body{x})
+		s := b.seen[0]
+		s.noWay = 20
+		b.seen[0] = s
+		if c.hit {
+			b.social.lastAttacker, b.social.lastAttackerAt = 0, 1.9
+		}
+		x.Name, x.X, x.Y, x.Z = c.body, c.at[0], c.at[1], c.at[2]
+		if _, ok := b.Choose(2, lobby, []Body{x}); ok != c.want {
+			t.Errorf("%s: gone after %v", name, ok)
+		}
+		b.Close()
 	}
 }
