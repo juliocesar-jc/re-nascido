@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"renascido/internal/paths"
 	"runtime/debug"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -354,6 +355,9 @@ func (p *Panel) clean(in map[string]any) Settings {
 	}
 	if own != nil && s.level() != overlay.OwnLevel {
 		s.OwnBot = own
+		if slices.ContainsFunc(presets, func(q preset) bool { return q.matches(own, true) }) {
+			s.OwnBot = nil // only passed over in the F8 panel: nobody has made one yet
+		}
 	}
 	return s
 }

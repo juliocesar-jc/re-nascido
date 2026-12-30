@@ -107,8 +107,9 @@ func (u *ui) levelRows() []row {
 	r := []row{{kind: kChoice, id: "level", label: u.tr("h_diff"), desc: u.tr("ds_level"), pic: pics[at],
 		values: []string{u.tr("diff_easy"), u.tr("diff_med"), u.tr("diff_hard"), u.tr("diff_nightmare"), u.tr("diff_custom")}, at: at, set: func(i int) {
 			if at == own { // to find it as it was when coming back
-				l := b.level()
-				u.ownLevel = &l
+				if l := b.level(); !slices.ContainsFunc(levels, l.near) { // one only passed over is none
+					u.ownLevel = &l
+				}
 			}
 			if u.set.OwnLevel = i == own; !u.set.OwnLevel {
 				b.setLevel(levels[i])
