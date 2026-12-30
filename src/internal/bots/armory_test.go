@@ -280,3 +280,47 @@ func TestInterruptEndsASkillThatHadNotBegun(t *testing.T) {
 		}
 	}
 }
+
+// A bot alone on Nightmare gets both weapons that a person's pickup gives, and can fire each, whether or not the game
+// has given the first one back meanwhile.
+func TestTwoWeaponsInOneLife(t *testing.T) {
+	old := armChance
+	armChance = [4]float64{}
+	defer func() { armChance = old }()
+	for _, back := range []bool{false, true} {
+		p := &Positions{HasItems: true, Slots: map[int]SlotPos{
+			0: {Name: "obj_RemoteSlot_0002_1", HasGear: true},
+			1: {Name: "obj_RemoteSlot_0102_1", HasGear: true}}}
+		h, st, c := rig(t, "survivor", "Leon", p)
+		h.slots[[2]uint32{c.PlayerNonce, c.BotNonce}] = 1
+		bag := func(slot int, w uint16) {
+			s := p.Slots[slot]
+			s.Gear.Slots[2] = w
+			p.Slots[slot] = s
+		}
+		c.Schedule = func(float64, func() []byte) { bag(1, st.share.what) }
+		fired, held := 0, 0.0
+		for now := 1.0; now < 26; now += 0.05 {
+			if now > 2 {
+				bag(0, 0x7300)
+			}
+			h.armUp(c, st, now, p, p.Slots[1], 3, true)
+			if p.Slots[1].Gear.Slots[2] == 0 || st.share.echo != 0 { // nothing it can fire
+				held = 0
+				continue
+			}
+			if held += 0.05; held > 2 {
+				fired++
+				held = 0
+				bag(1, 0)
+				h.armUp(c, st, now, p, p.Slots[1], 3, true)
+				if back && fired == 1 {
+					bag(1, 0x7300) // a herb
+				}
+			}
+		}
+		if fired != 2 {
+			t.Errorf("given back %v: %d fired, want 2", back, fired)
+		}
+	}
+}

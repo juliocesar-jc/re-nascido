@@ -199,7 +199,11 @@ func (h *Handler) armUp(c *Ctx, st *botState, t float64, hp *Positions, me SlotP
 	} else if s.turn == 0 {
 		s.turn = t + randBetween(1, 4) // whoever of them is first
 	}
-	if me.Gear.free() < 2 || st.arms.use != 0 || s.given > 0 && t-s.given < 10 {
+	free := me.Gear.free()
+	if s.echo != 0 {
+		free++
+	}
+	if free < 2 || st.arms.use != 0 || s.given > 0 && t-s.given < 10 {
 		return // it has one already
 	}
 	var w uint16
@@ -218,7 +222,12 @@ func (h *Handler) armUp(c *Ctx, st *botState, t float64, hp *Positions, me SlotP
 	if w == 0 {
 		return
 	}
-	s.given, s.what = t, w
+	if s.echo != 0 {
+		s.given, s.echo = t, 0 // the one given back will do
+		h.log("hostbot", "bot %d may fire the weapon the game gave back", c.BotNumber)
+		return
+	}
+	s.given, s.what, s.kind = t, w, 0 // the one before is forgotten: this one is not that one given back
 	down := me.Gear.Slots[2] != 0
 	send := func(to int) func() []byte {
 		st.syncSerial = (st.syncSerial + 1) & 0xff
