@@ -135,13 +135,13 @@ No canto direito ficam o seu nome e um cardiograma, que mostra como está o serv
 
 **Controles**
 
-| Ação | Teclado e mouse | Controle de Xbox |
-|---|---|---|
-| Andar pelo menu | Setas ou mouse | Direcional ou analógico esquerdo |
-| Confirmar | Enter ou clique | A |
-| Voltar | Esc ou botão direito | B |
-| Trocar de aba | Q e E | LB e RB |
-| Abrir o painel dentro do jogo | F8 | Segurar View + Menu |
+| Ação | Teclado e mouse | Controle de Xbox | Controle de PS4 e PS5 |
+|---|---|---|---|
+| Andar pelo menu | Setas ou mouse | Direcional ou analógico esquerdo | Direcional ou analógico esquerdo |
+| Confirmar | Enter ou clique | A | ✕ |
+| Voltar | Esc ou botão direito | B | ○ |
+| Trocar de aba | Q e E | LB e RB | L1 e R1 |
+| Abrir o painel dentro do jogo | F8 | Segurar View + Menu | Segurar Share/Create + Options |
 
 Pode trocar entre o controle, o teclado e o mouse a qualquer momento.
 
@@ -281,6 +281,7 @@ O ajuste fino aparece logo abaixo da dificuldade quando ela está em **Personali
 | ![Aba Sistema](docs/media/options-system.jpg) | ![Resultado do Testar tudo](docs/media/test-everything.jpg) |
 
 - **Idioma:** português, inglês ou espanhol. Vale também para o F8.
+- **Sons do launcher:** o volume dos sons de navegar, escolher e dos avisos (amigo pedindo para entrar, quem entrou ou saiu), ou desligados. Os dos menus são lidos da sua cópia do jogo, cada um no momento em que o jogo o usa; o programa não traz nenhum deles. Onde o jogo não tem um som, ou se não der para lê-lo, toca um feito pelo próprio programa.
 - **Testar tudo:** confere o jogo, o servidor, a rede, o firewall e o painel no jogo. Não muda nada. Se o jogo não abrir, o launcher faz esse teste sozinho e mostra só o que falhou.
 - **Painel no jogo:** a tecla, de F5 a F11 ou desligada (o padrão é **F8**), os botões do controle (**View + Menu**, **L3 + R3** ou desligado), os avisos rápidos por cima do jogo e uma prévia para ver como fica.
 - **Procurar atualização:** o launcher também avisa sozinho quando sai uma versão nova, e atualiza com um clique.
@@ -401,7 +402,8 @@ Quem já usava "Hospedar" e "Instalar Mod" só precisa abrir o arquivo novo: ele
 | **Servidor e bots** | [Go](https://go.dev), com HTTP, WebSocket e DTLS 1.2 sobre UDP |
 | **Navegação dos bots** | Grades de caminho com busca A*, montadas no PC de cada pessoa a partir das colisões dos mapas do jogo instalado |
 | **Launcher** | Go com Win32, Direct2D e DirectWrite, sem navegador nem biblioteca de interface |
-| **Controle** | XInput |
+| **Controle** | XInput (Xbox) e HID (PS4 e PS5, por cabo ou Bluetooth) |
+| **Sons** | Os dos menus, lidos do `re_chunk_000.pak` do jogo instalado e convertidos com [jfreymuth/vorbis](https://github.com/jfreymuth/vorbis) e a tabela do [ww2ogg](https://github.com/hcs64/ww2ogg); os demais, sintetizados pelo programa. Tocados com a API de áudio do Windows |
 | **Painel no jogo** | Janela Win32 comum, por cima do jogo |
 | **Fundos do launcher** | Lidos do `re_chunk_000.pak` do jogo instalado, com [klauspost/compress](https://github.com/klauspost/compress) (zstd) |
 | **Visual dentro do jogo** | Montado em Go no PC de cada pessoa, a partir do jogo instalado (texturas BC1 e BC7 e textos do jogo) |

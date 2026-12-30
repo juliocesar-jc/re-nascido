@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"renascido/internal/art"
+	"renascido/internal/sfx"
 )
 
 const (
@@ -378,6 +379,7 @@ func (u *ui) systemRows() []row {
 		{kind: kChoice, id: "lang", label: u.tr("lbl_lang"), desc: u.tr("ds_lang"), values: []string{"Português", "English", "Español"}, at: max(0, slices.Index(langs, u.lang)),
 			set: func(i int) { u.lang, u.set.Lang = langs[i], langs[i]; u.changed() }},
 		{kind: kButton, id: "test", label: u.tr("btn_test"), desc: u.tr("hint_test"), act: u.test}}
+	r = append(r, u.soundRow())
 	r = append(r, u.overlayRows()...)
 	return append(r, row{label: u.tr("h_program")},
 		row{kind: kButton, id: "update", label: u.tr("btn_check_update"), desc: u.tr("ds_check_update"), text: u.st.Version, act: u.checkUpdate},
@@ -410,6 +412,7 @@ func (u *ui) setTab(n int) {
 	if n = max(0, min(n, len(tabNames)-1)); n != u.tab {
 		u.endEdit(true)
 		u.tab, u.tabAt, u.scroll, u.reveal = n, u.t, 0, true
+		u.cue(sfx.Tab)
 	}
 }
 
@@ -421,6 +424,7 @@ func (u *ui) rowKey(k int) {
 		for n := i + d; n >= 0 && n < len(rows); n += d {
 			if rows[n].kind != kSection {
 				u.sel[u.place()], u.selAt, u.reveal = n, u.t, true
+				u.cue(sfx.Move)
 				return
 			}
 		}
@@ -448,6 +452,7 @@ func (u *ui) rowKey(k int) {
 			u.askQuit()
 			return
 		}
+		u.cue(sfx.Back)
 		u.goTo(func() {
 			if u.page == "options" {
 				u.page, u.behind = u.behind, ""
@@ -461,6 +466,7 @@ func (u *ui) rowKey(k int) {
 
 func (u *ui) turn(r row, d int) {
 	if r.kind == kAsk {
+		u.cue(sfx.Move)
 		u.askAt = max(0, min(1, u.askAt+d))
 		return
 	}
@@ -470,6 +476,7 @@ func (u *ui) turn(r row, d int) {
 			to = (to + n) % n
 		}
 		if to >= 0 && to < n {
+			u.cue(sfx.Turn)
 			r.set(to)
 		}
 	}
@@ -478,15 +485,19 @@ func (u *ui) turn(r row, d int) {
 func (u *ui) use(r row) {
 	switch {
 	case r.off:
+		u.cue(sfx.Error)
 	case r.kind == kChoice:
 		u.turn(r, 1)
 	case r.kind == kText:
 		u.edit, u.buf, u.selAt = r.id, []rune(r.text), u.t
+		u.cue(sfx.Select)
 	case r.kind == kButton:
+		u.cue(sfx.Select)
 		r.act()
 	case r.kind == kAsk:
 		at := u.askAt
 		u.askAt = 0
+		u.cue(map[bool]sfx.ID{true: sfx.Select, false: sfx.Back}[at == 0])
 		r.set(at)
 	}
 }
@@ -514,6 +525,7 @@ func (u *ui) endEdit(keep bool) {
 		return
 	}
 	u.edit = ""
+	u.cue(map[bool]sfx.ID{true: sfx.Select, false: sfx.Back}[keep])
 }
 
 func (u *ui) editKey(vk int, ctrl bool) {
@@ -534,8 +546,10 @@ func (u *ui) editKey(vk int, ctrl bool) {
 		}
 	case vk == 0x08 && ctrl:
 		u.buf = nil
+		u.cue(sfx.Type)
 	case vk == 0x08 && len(u.buf) > 0:
 		u.buf = u.buf[:len(u.buf)-1]
+		u.cue(sfx.Type)
 	case vk == 'V' && ctrl:
 		s := u.w.pasted()
 		if ip := address(s); ip != "" && u.edit == "hostip" { // from a whole message
@@ -555,6 +569,7 @@ func (u *ui) typed(c rune) {
 	}
 	if r, ok := u.editRow(); ok && len(u.buf) < r.limit {
 		u.buf = append(u.buf, c)
+		u.cue(sfx.Type)
 	}
 }
 
@@ -776,6 +791,7 @@ func (u *ui) drawRow(r row, i int, on bool, x, y, w float64) {
 	choose := func() {
 		if u.sel[u.place()] != i {
 			u.sel[u.place()], u.selAt = i, u.t
+			u.cue(sfx.Move)
 		}
 	}
 	u.touch(hit{r: area, pointer: pointHand, hover: func() {
@@ -832,7 +848,12 @@ func (u *ui) drawRow(r row, i int, on bool, x, y, w float64) {
 				c.outline(b, grey(1).alpha(.28), 1)
 			}
 			c.text(u.font("sans", 15, true), s, float64(b.L+b.R)/2, mid, ink, centre)
-			u.touch(hit{r: b, pointer: pointHand, hover: func() { choose(); u.askAt = i }, click: func() { choose(); u.askAt = 0; r.set(i) }})
+			u.touch(hit{r: b, pointer: pointHand, hover: func() { choose(); u.askAt = i }, click: func() {
+				choose()
+				u.askAt = 0
+				u.cue(map[bool]sfx.ID{true: sfx.Select, false: sfx.Back}[i == 0])
+				r.set(i)
+			}})
 		}
 		return
 	case kButton:
@@ -896,7 +917,10 @@ func (u *ui) drawRow(r row, i int, on bool, x, y, w float64) {
 		if !r.off {
 			u.touch(hit{r: box(a-5, y+8, b-a+10, rowHeight-16), pointer: pointHand, hover: choose, drag: func(mx float64) {
 				choose()
-				r.set(max(0, min(n, int(math.Round((mx-a)/(b-a)*float64(n))))))
+				if to := max(0, min(n, int(math.Round((mx-a)/(b-a)*float64(n))))); to != r.at {
+					u.cue(sfx.Turn)
+					r.set(to)
+				}
 			}})
 		}
 		return

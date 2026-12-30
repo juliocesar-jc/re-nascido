@@ -13,6 +13,7 @@ import (
 
 	"renascido/internal/achievements"
 	"renascido/internal/art"
+	"renascido/internal/sfx"
 )
 
 const (
@@ -62,6 +63,9 @@ type ui struct {
 	w     *window
 	c     *canvas
 	pad   pad
+	play  func(sfx.ID, int) // nil = silent
+	next  sfx.ID            // the sound asked for in this frame, plus one
+	heard *dialog           // the box already sounded
 	inbox chan func()
 	quit  bool
 
@@ -76,6 +80,8 @@ type ui struct {
 	saving         bool
 	busy           bool
 	usingPad       bool
+	psPad          int         // 4 or 5 while the controller in use is one of PlayStation
+	ticked         float64     // when the cursor was last heard
 	explainPending bool        // a failure explanation is waiting for dialogs/edits/fades to clear
 	quitPending    bool        // the player asked to close while a long action was running
 	padAt          [2]float64  // where the mouse was when the controller was last used
@@ -156,6 +162,11 @@ func newUI(h Host, w *window) *ui {
 	u.side, u.foot = newPicture(art.Ramp(false)), newPicture(art.Ramp(true))
 	u.glow, u.focus = newPicture(art.Glow(128)), newPicture(art.Focus(1196, 90, 2))
 	u.section, u.grain = newPicture(art.Section(543, 53, 2)), newPicture(art.Grain(256))
+	u.play = func(id sfx.ID, volume int) {
+		if !u.gameOpen() || w.inFront() { // the game has its own sounds
+			sfx.Play(id, volume)
+		}
+	}
 	go u.watch()
 	return u
 }
@@ -187,7 +198,8 @@ func (u *ui) takeAsked(st status, before int32) {
 }
 
 func (u *ui) take(st status) {
-	was, launching := u.st.Joined, u.st.Launching
+	before := u.st
+	was, launching := before.Joined, before.Launching
 	u.st = st
 	if u.saveAt == 0 && !u.saving {
 		if st.Settings.OwnBot != nil {
@@ -202,6 +214,11 @@ func (u *ui) take(st status) {
 	}
 	if !u.known && !st.Prepared {
 		u.page, u.pageAt, u.tabAt = "setup", u.t, u.t
+	}
+	if u.known {
+		u.news(before, st)
+	} else {
+		u.cue(sfx.Intro)
 	}
 	u.known = true
 	u.follow(was)
@@ -219,6 +236,8 @@ func (u *ui) take(st status) {
 	}
 	if g := st.Setup.Game; g != u.sceneDir { // another copy of the game: look for the pictures there
 		u.sceneDir, u.asked = g, map[string]bool{}
+		sounds, _ := sfx.FromGame(g) // the menu sounds of this copy; ours where it has none
+		sfx.Use(sounds)
 	}
 }
 
@@ -235,6 +254,7 @@ func (u *ui) tick() {
 			more = false
 		}
 	}
+	defer u.sounds()
 	u.looking.Store(u.page == "join" || u.page == "friends" || u.page == "friend")
 	if u.saveAt > 0 && u.t > u.saveAt && !u.busy && !u.saving {
 		u.save()
@@ -304,11 +324,13 @@ func (u *ui) do(action string, body map[string]any, wait string, then func(map[s
 
 func (u *ui) answer(r map[string]any) bool {
 	if e, _ := r["error"].(string); e != "" {
+		u.cue(sfx.Error)
 		u.tell(u.backend(e))
 		return false
 	}
 	m, _ := r["msg"].(string)
 	if strings.Contains(m, "não ligou") || strings.Contains(m, "não abriu") || strings.Contains(m, "não foram liberados") {
+		u.cue(sfx.Error)
 		u.tell(u.backend(m))
 		return false
 	}
@@ -333,6 +355,11 @@ func (u *ui) choose(i int) {
 		return
 	}
 	u.box = nil
+	if i > 0 && i == len(d.labels)-1 { // no, later, back
+		u.cue(sfx.Back)
+	} else {
+		u.cue(sfx.Select)
+	}
 	if d.acts[i] != nil {
 		d.acts[i]()
 	}
@@ -396,8 +423,10 @@ func (u *ui) key(k int) {
 		}
 		switch k {
 		case keyUp, keyLeft:
+			u.cue(sfx.Move)
 			d.sel = (d.sel + len(d.labels) - 1) % len(d.labels)
 		case keyDown, keyRight:
+			u.cue(sfx.Move)
 			d.sel = (d.sel + 1) % len(d.labels)
 		case keyOK:
 			u.choose(d.sel)
@@ -435,6 +464,7 @@ func (u *ui) key(k int) {
 		case keyDown:
 			u.scroll += 60
 		case keyOK, keyBack:
+			u.cue(sfx.Back)
 			u.goTo(func() { u.page, u.scroll, u.reveal = u.back, 0, true })
 		}
 	default:
@@ -716,7 +746,12 @@ func (u *ui) drawBox() {
 			u.focusRow(b)
 		}
 		c.text(u.font("sans", 16.3, true), l, c.W/2, float64(b.T+b.B)/2, grey(map[bool]float64{true: 1, false: .6}[on]), centre)
-		u.touch(hit{r: b, pointer: pointHand, hover: func() { d.sel = i }, click: func() { u.choose(i) }})
+		u.touch(hit{r: b, pointer: pointHand, hover: func() {
+			if d.sel != i {
+				d.sel = i
+				u.cue(sfx.Move)
+			}
+		}, click: func() { u.choose(i) }})
 	}
 	c.fade = 1
 }
@@ -750,8 +785,11 @@ type prompt struct {
 
 // keyName is what is written on the key: of the keyboard, or of the controller when it is being used.
 func (u *ui) keyName(k int) string {
-	n := map[int][2]string{keyOK: {"Enter", "A"}, keyBack: {"Esc", "B"}, keyPrev: {"Q", "LB"}, keyNext: {"E", "RB"}, keyExtra: {"R", "X"},
-		keyCopy: {"C", ""}}[k]
+	n := map[int][3]string{keyOK: {"Enter", "A", "✕"}, keyBack: {"Esc", "B", "○"}, keyPrev: {"Q", "LB", "L1"}, keyNext: {"E", "RB", "R1"},
+		keyExtra: {"R", "X", "□"}, keyCopy: {"C", "", ""}}[k]
+	if u.usingPad && u.psPad != 0 && n[2] != "" {
+		return n[2]
+	}
 	if u.usingPad && n[1] != "" {
 		return n[1]
 	}
@@ -763,6 +801,9 @@ const keyHeight = 18.7
 func (u *ui) capWidth(k int) float64 {
 	if k == keyBack && !u.usingPad {
 		return 15
+	}
+	if u.psShape(k) {
+		return keyHeight
 	}
 	return max(u.c.width(u.font("tech", 14.5, false), u.keyName(k))+8, keyHeight-1.5)
 }
@@ -781,6 +822,10 @@ func (u *ui) cap(k int, x, y float64) float64 {
 		c.line(x, y, x+w, y, edge, .8)
 		return w
 	}
+	if u.psShape(k) { // drawn as on the controller: a dark button with its mark
+		u.shape(k, x+w/2, y)
+		return w
+	}
 	r, steel := box(x, y-keyHeight/2, w, keyHeight), colour{.67, .70, .737, 1}
 	if k == keyPrev || k == keyNext {
 		steel = colour{.80, .82, .84, 1}
@@ -792,6 +837,27 @@ func (u *ui) cap(k int, x, y float64) float64 {
 	}
 	c.text(u.font("tech", 14.5, false), u.keyName(k), x+w/2, y, grey(.05), centre)
 	return w
+}
+
+// psShape says whether the key is one of the buttons of PlayStation that have a shape instead of a letter.
+func (u *ui) psShape(k int) bool {
+	return u.usingPad && u.psPad != 0 && (k == keyOK || k == keyBack || k == keyExtra)
+}
+
+func (u *ui) shape(k int, x, y float64) {
+	c, ink := u.c, grey(.96)
+	c.disc(x, y, keyHeight/2+.8, grey(.50))
+	c.disc(x, y, keyHeight/2, colour{.10, .105, .115, 1})
+	switch k {
+	case keyOK:
+		c.line(x-4, y-4, x+4, y+4, ink, 1.5)
+		c.line(x-4, y+4, x+4, y-4, ink, 1.5)
+	case keyBack:
+		c.disc(x, y, 5.2, ink)
+		c.disc(x, y, 3.7, colour{.10, .105, .115, 1})
+	default:
+		c.outline(box(x-4, y-4, 8, 8), ink, 1.5)
+	}
 }
 
 func (u *ui) prompts(list []prompt, x, y float64, middle bool) {

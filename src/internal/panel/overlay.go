@@ -102,6 +102,7 @@ func needsRestart(used, now Settings) bool {
 	for _, s := range []*Settings{&used, &now} {
 		s.OverlayKey, s.OverlayQuiet, s.Source, s.GameExe, s.Lang = "", false, "", "", ""
 		s.OverlayPad, s.WonQuiet, s.SkipIntro, s.NoPass, s.NoPacks = "", false, false, false, false
+		s.SoundCut = 0
 		s.Friends, s.Prepared = nil, false
 		s.Bot, s.BotNames, s.BotChars, s.OwnLevel, s.OwnBot = nil, nil, nil, false, nil // the bots read these when a match begins
 	}

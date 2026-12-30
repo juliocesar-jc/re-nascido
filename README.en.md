@@ -133,13 +133,13 @@ In the right corner are your name and a heart monitor, which shows how the serve
 
 **Controls**
 
-| Action | Keyboard and mouse | Xbox controller |
-|---|---|---|
-| Move through the menu | Arrows or mouse | D-pad or left stick |
-| Confirm | Enter or click | A |
-| Back | Esc or right button | B |
-| Switch tabs | Q and E | LB and RB |
-| Open the panel inside the game | F8 | Hold View + Menu |
+| Action | Keyboard and mouse | Xbox controller | PS4 and PS5 controller |
+|---|---|---|---|
+| Move through the menu | Arrows or mouse | D-pad or left stick | D-pad or left stick |
+| Confirm | Enter or click | A | ✕ |
+| Back | Esc or right button | B | ○ |
+| Switch tabs | Q and E | LB and RB | L1 and R1 |
+| Open the panel inside the game | F8 | Hold View + Menu | Hold Share/Create + Options |
 
 You can switch between the controller, the keyboard and the mouse at any time.
 
@@ -279,6 +279,7 @@ The fine settings appear right below the difficulty when it is on **Custom**. Sw
 | ![System tab](docs/media/options-system.jpg) | ![Result of Run tests](docs/media/test-everything.jpg) |
 
 - **Language:** Portuguese, English or Spanish. It also applies to F8.
+- **Launcher sounds:** the volume of the sounds of moving around, choosing and the notices (a friend asking to join, who came in or left), or off. The menu ones are read from your own copy of the game, each at the moment the game uses it; the program carries none of them. Where the game has no sound for something, or it cannot be read, one made by the program plays.
 - **Run tests:** checks the game, the server, the network, the firewall and the in-game panel. It changes nothing. If the game does not open, the launcher runs this test by itself and shows only what failed.
 - **In-game panel:** the key, from F5 to F11 or disabled (the default is **F8**), the controller buttons (**View + Menu**, **L3 + R3** or disabled), the quick notifications on top of the game and a preview to see what it looks like.
 - **Check for updates:** the launcher also tells you by itself when a new version comes out, and updates with one click.
@@ -399,7 +400,8 @@ Anyone who already used "Hospedar" and "Instalar Mod" only needs to open the new
 | **Server and bots** | [Go](https://go.dev), with HTTP, WebSocket and DTLS 1.2 over UDP |
 | **Bot navigation** | Path grids with A* search, built on each person's PC from the collisions of the installed game's maps |
 | **Launcher** | Go with Win32, Direct2D and DirectWrite, without a browser or UI library |
-| **Controller** | XInput |
+| **Controller** | XInput (Xbox) and HID (PS4 and PS5, by cable or Bluetooth) |
+| **Sounds** | The menu ones, read from the installed game's `re_chunk_000.pak` and converted with [jfreymuth/vorbis](https://github.com/jfreymuth/vorbis) and the table from [ww2ogg](https://github.com/hcs64/ww2ogg); the rest, synthesized by the program. Played with the Windows audio API |
 | **In-game panel** | A regular Win32 window, on top of the game |
 | **Launcher backgrounds** | Read from the installed game's `re_chunk_000.pak`, with [klauspost/compress](https://github.com/klauspost/compress) (zstd) |
 | **In-game look** | Built in Go on each person's PC, from the installed game (BC1 and BC7 textures and the game's texts) |

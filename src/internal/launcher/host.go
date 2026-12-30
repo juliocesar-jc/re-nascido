@@ -158,6 +158,7 @@ type prefs struct {
 	SkipIntro    bool      `json:"skip_intro"`
 	NoPass       bool      `json:"no_pass"`
 	NoPacks      bool      `json:"no_packs"`
+	SoundCut     int       `json:"sound_cut"` // how much quieter than full the sounds are: 0 = full, 100 = off
 	Lang         string    `json:"lang"`
 	Port         int       `json:"port"`
 	Network      string    `json:"network"` // "" = the VPN that is on

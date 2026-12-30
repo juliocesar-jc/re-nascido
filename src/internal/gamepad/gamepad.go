@@ -1,4 +1,4 @@
-// Package gamepad reads an Xbox style controller, for the launcher and for the panel over the game.
+// Package gamepad reads the controller, of an Xbox or a PlayStation, for the launcher and for the panel over the game.
 package gamepad
 
 import "time"
@@ -27,6 +27,22 @@ const tilt = 18000 // how far a stick goes to count as pressed
 type State struct {
 	Buttons uint16
 	X, Y    int16 // the left stick; up and right are positive
+	PS      int   // 4 or 5 for a controller of PlayStation, whose buttons have other names; 0 for the others
+}
+
+// join puts together two controllers, or one seen two ways (Steam shows a PlayStation one also as an Xbox one):
+// what is held on either is held, and the stick that is further from rest wins.
+func join(a, b State) State {
+	a.Buttons |= b.Buttons
+	far := func(v int16) int { return max(int(v), -int(v)) }
+	if far(b.X) > far(a.X) {
+		a.X = b.X
+	}
+	if far(b.Y) > far(a.Y) {
+		a.Y = b.Y
+	}
+	a.PS = max(a.PS, b.PS)
+	return a
 }
 
 // Way is the direction held, on the pad or on the left stick: Up, Down, Left, Right or 0.
@@ -44,7 +60,7 @@ func (s State) Way() int {
 	return 0
 }
 
-// Reader finds the controller in use among the four Windows knows.
+// Reader finds the controller in use among the four Windows knows as of an Xbox, and those of PlayStation.
 type Reader struct {
 	at   uint32
 	on   bool
@@ -54,7 +70,15 @@ type Reader struct {
 const lookEach = 3 * time.Second
 
 // Read returns the controller as it is now; ok = false when there is none.
-func (r *Reader) Read(now time.Time) (s State, ok bool) {
+func (r *Reader) Read(now time.Time) (State, bool) {
+	s, ok := r.xbox(now)
+	if p, found := readSony(now); found {
+		return join(p, s), true
+	}
+	return s, ok
+}
+
+func (r *Reader) xbox(now time.Time) (s State, ok bool) {
 	if r.on {
 		if s, ok = read(r.at); ok {
 			return s, true

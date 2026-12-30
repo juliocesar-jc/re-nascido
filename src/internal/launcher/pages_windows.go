@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"renascido/internal/art"
+	"renascido/internal/sfx"
 )
 
 // The pages that are not settings: getting the game ready, opening the server to friends and joining one of them.
@@ -166,6 +167,7 @@ func (u *ui) getReady(mayCloseSteam bool) {
 			return
 		}
 		if u.answer(r) {
+			u.cue(sfx.Unlock)
 			u.goTo(func() { u.page, u.menuAt = "", u.t })
 		}
 	})

@@ -6,6 +6,7 @@ import (
 
 	"renascido/internal/achievements"
 	"renascido/internal/art"
+	"renascido/internal/sfx"
 )
 
 // The achievements page: the twelve of the game, to unlock all at once or one by one. What is changed in the list only
@@ -96,6 +97,7 @@ func (u *ui) setWon(want map[string]bool) {
 	do := func() {
 		u.do("achieve", map[string]any{"want": body}, u.tr("won_wait_set"), func(r map[string]any) {
 			if u.readWon(r) {
+				u.cue(sfx.Unlock)
 				u.note(u.tr("won_done"))
 			}
 		})

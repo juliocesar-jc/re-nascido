@@ -97,7 +97,9 @@ type Settings struct {
 	// program found in the chosen folder, kept when the player goes back to Steam.
 	Source  string `json:"source,omitempty"`
 	GameExe string `json:"game_exe,omitempty"`
-	Lang    string `json:"lang,omitempty"` // of the launcher: "pt", "en", "es" or "" = the one Windows is in
+	// SoundCut is how much quieter than full the sounds of the launcher are: 0 = full, 100 = off.
+	SoundCut int    `json:"sound_cut,omitempty"`
+	Lang     string `json:"lang,omitempty"` // of the launcher: "pt", "en", "es" or "" = the one Windows is in
 }
 
 // settingsRev 1: bots fill the match with friends. Until then it was off, and that was saved without anyone choosing it.
@@ -246,6 +248,9 @@ func (p *Panel) clean(in map[string]any) Settings {
 	}
 	if c, ok := in["overlay_pad"].(string); ok && overlay.ValidChord(c) {
 		s.OverlayPad = c
+	}
+	if v, ok := num(in["sound_cut"]); ok {
+		s.SoundCut = int(clampf(v, 0, 100))
 	}
 	if v, ok := in["won_quiet"].(bool); ok {
 		s.WonQuiet = v

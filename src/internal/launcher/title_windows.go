@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"renascido/internal/sfx"
 )
 
 type item struct {
@@ -41,6 +43,7 @@ func (u *ui) titleKey(k int) {
 		n = (n + 1) % len(l)
 	case keyOK:
 		if u.known {
+			u.cue(sfx.Select)
 			l[n].act()
 		}
 		return
@@ -50,6 +53,7 @@ func (u *ui) titleKey(k int) {
 	default:
 		return
 	}
+	u.cue(sfx.Move)
 	u.sel[""], u.selAt = n, u.t
 }
 
@@ -99,6 +103,7 @@ func (u *ui) drawTitle() {
 		u.touch(hit{r: r, pointer: pointHand, hover: func() {
 			if u.sel[""] != i {
 				u.sel[""], u.selAt = i, u.t
+				u.cue(sfx.Move)
 			}
 		}, click: func() {
 			u.sel[""] = i

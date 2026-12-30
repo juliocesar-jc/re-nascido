@@ -2,4 +2,7 @@
 
 package gamepad
 
-func read(uint32) (State, bool) { return State{}, false }
+import "time"
+
+func read(uint32) (State, bool)        { return State{}, false }
+func readSony(time.Time) (State, bool) { return State{}, false }

@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"renascido/internal/gamepad"
+	"renascido/internal/sfx"
 )
 
 // pad turns the controller into the keys of the launcher, only while it is in front.
@@ -11,12 +12,34 @@ type pad struct {
 	in     gamepad.Reader
 	held   int
 	repeat time.Time
+	on     bool // there was a controller
+	model  int  // and of which PlayStation it was
 }
 
 func (p *pad) poll(u *ui) {
 	now := time.Now()
-	s, _ := p.in.Read(now)
+	s, ok := p.in.Read(now)
+	p.plugged(u, ok, s.PS)
 	p.press(u, padKey(s), now)
+}
+
+// plugged tells when a controller arrives or goes. One of PlayStation may first be seen as an Xbox one, by Steam.
+func (p *pad) plugged(u *ui, on bool, model int) {
+	switch {
+	case on && (!p.on || model > p.model):
+		if !p.on {
+			u.cue(sfx.PadOn)
+		}
+		u.note(u.tr(map[int]string{0: "pad_on", 4: "pad_on_ps4", 5: "pad_on_ps5"}[model]))
+		p.model = model
+	case !on && p.on:
+		u.cue(sfx.PadOff)
+		u.note(u.tr("pad_off"))
+	}
+	p.on, p.model = on, model
+	if on {
+		u.psPad = model
+	}
 }
 
 // padKey is the launcher key for what is held down.

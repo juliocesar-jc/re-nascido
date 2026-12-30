@@ -20,5 +20,5 @@ func read(n uint32) (State, bool) {
 	if r, _, _ := get.Call(uintptr(n), uintptr(unsafe.Pointer(&s))); r != 0 {
 		return State{}, false
 	}
-	return State{s.buttons, s.thumbs[0], s.thumbs[1]}, true
+	return State{Buttons: s.buttons, X: s.thumbs[0], Y: s.thumbs[1]}, true
 }

@@ -330,6 +330,12 @@ func (w *window) pump() {
 	}
 }
 
+// inFront says whether the player is looking at the launcher.
+func (w *window) inFront() bool {
+	front, _, _ := pForeground.Call()
+	return front == w.hwnd
+}
+
 func (w *window) paint() { w.c.frame(w.ui.draw) }
 
 // wake makes the loop look at what a goroutine left for it.

@@ -2,6 +2,8 @@ package launcher
 
 import (
 	"os/exec"
+
+	"renascido/internal/sfx"
 )
 
 // The buttons that do something. The rules (when to ask, what comes first) are here; the work is in internal/panel.
@@ -112,6 +114,7 @@ func (u *ui) source(external, pick bool) {
 
 func (u *ui) copy(s string) {
 	if s != "" && u.w.copyText(s) {
+		u.cue(sfx.Copy)
 		u.note(u.tr("copied"))
 	}
 }
@@ -226,6 +229,7 @@ func (u *ui) maxAccount(on bool) {
 // long shows an answer that is too long for a note.
 func (u *ui) long(r map[string]any) {
 	if m, _ := r["msg"].(string); m != "" {
+		u.cue(sfx.Unlock)
 		u.tell(u.backend(m))
 		return
 	}
