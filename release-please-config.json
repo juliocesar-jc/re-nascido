@@ -1,0 +1,24 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "release-type": "simple",
+  "include-component-in-tag": false,
+  "draft": true,
+  "force-tag-creation": true,
+  "pull-request-header": "Próxima versão, montada sozinha com o que já entrou no `main`. Ela se atualiza a cada PR juntado.\n\n**Para publicar:** comente `/merge` aqui. O robô cria a tag, monta o `RE-NASCIDO.exe` e publica a release, e o launcher passa a oferecer a versão a todo mundo. Não tem volta: teste antes.",
+  "pull-request-footer": "Feito com o [release-please](https://github.com/googleapis/release-please). Como funciona: [docs/releasing.md](https://github.com/juliocesar-jc/re-nascido/blob/main/docs/releasing.md).",
+  "changelog-sections": [
+    { "type": "feat", "section": "Added" },
+    { "type": "perf", "section": "Changed" },
+    { "type": "revert", "section": "Changed" },
+    { "type": "fix", "section": "Fixed" }
+  ],
+  "packages": {
+    ".": {
+      "extra-files": [
+        { "type": "generic", "path": "src/internal/update/update.go" },
+        { "type": "generic", "path": "README.md" },
+        { "type": "generic", "path": "README.en.md" }
+      ]
+    }
+  }
+}

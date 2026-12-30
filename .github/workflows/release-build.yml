@@ -5,6 +5,15 @@ on:
     tags: ['v*']
   pull_request: # only to check that this build still works
     paths: ['.github/workflows/release-build.yml', 'build.ps1', 'tools/make-icon.js']
+  workflow_call: # from versions.yml, which publishes the file
+    inputs:
+      tag:
+        type: string
+        required: true
+      ref:
+        description: 'The commit to build'
+        type: string
+        required: true
   workflow_dispatch:
     inputs:
       tag:
@@ -19,6 +28,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }} # empty = the one that started this
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:

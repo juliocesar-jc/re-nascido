@@ -91,4 +91,6 @@ jobs:
           if [ "$squashed" = yes ]; then gh pr close "$PR" --comment "Merged into main at $new, as one commit."; fi
           # A push made by the robot does not start the tests by itself.
           gh workflow run build.yml --ref main
+          # Nor the PR of the next version, or the release when this was that PR.
+          gh workflow run versions.yml --ref main
           echo "PR #$PR merged into main: $new" | tee -a "$GITHUB_STEP_SUMMARY"

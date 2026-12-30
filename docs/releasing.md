@@ -4,6 +4,31 @@ The program looks for new versions in the [project's releases](https://github.co
 
 The tag is the version's name on GitHub. The examples below use 1.0.1.
 
+## The short way
+
+A robot ([release-please](https://github.com/googleapis/release-please), started by `.github/workflows/versions.yml`) does the work:
+
+1. Merge the changes into `main`, by commenting `/merge` on each PR. As soon as there is a `feat`, a `fix` or a `perf` that was not published yet, the robot opens a PR called **chore(main): release X.Y.Z**, with the number, the `CHANGELOG.md` and the version in the READMEs. It updates that PR by itself after every merge.
+2. Read the notes in the comment the robot leaves on that PR. To try the program first, download the file of that PR's **build** check.
+3. To publish, comment `/merge` on that PR. The robot creates the tag, builds the file, publishes the release and checks the download. It takes a few minutes. **There is no way back:** the program starts offering the version to everybody.
+
+Nothing is published while nobody comments `/merge` on that PR.
+
+- **The number:** a `fix` raises the last one (1.0.1 to 1.0.2), a `feat` the middle one (1.0.1 to 1.1.0) and a `!` or `BREAKING CHANGE` the first one. To choose another, put `Release-As: 1.0.5` at the end of the message of any commit that goes to `main`.
+- **The notes:** the Portuguese comes from a line at the end of the message of each commit, `Nota:`, written for who plays. The English comes from `CHANGELOG.md`. A change without that line shows up in English in the Portuguese part. The notes of a published release can still be edited; its tag and its files cannot.
+
+```
+fix(panel): clear the old server address when the launcher opens
+
+Nota: O launcher agora apaga sozinho o endereço que uma versão antiga deixou na Steam.
+```
+
+**It needs, once:** Settings > Actions > General > **Allow GitHub Actions to create and approve pull requests**. Without it the robot cannot open the PR.
+
+**If it fails after the tag exists,** open the run in **Actions > Versions** and use **Re-run failed jobs**. The release stays a draft, which nobody receives, until the last step. If that does not solve it, finish the draft by hand, with steps 1 and 2b below.
+
+The rest of this page is how each part works, and how to do it by hand.
+
 ## First: merging a PR into main
 
 GitHub's **Merge** button records the name in the account's profile. That is why it is blocked, and a bot does the merging, signed by the owner's account with the address GitHub gives it to keep the real e-mail out:
@@ -31,7 +56,7 @@ In both cases, wait for the **build** check to turn green and comment `/merge`. 
 
 Dependabot does not change the Go version. It is written in `build.yml`, `release-build.yml`, `build.ps1` and `README.md`.
 
-## 1. Building the file
+## 1. Building the file by hand
 
 `RE-NASCIDO.exe` is built by `build.ps1`, which runs the tests, compiles, writes the version number into the file and, if Windows antivirus is on, scans the file with it. On GitHub:
 
@@ -52,7 +77,7 @@ Use only the file built for that tag. A test file (`v1.0.1-rc1`) identifies itse
 
 Testers download the file from the release page. The program notifies nobody.
 
-## 2b. Publishing a final version
+## 2b. Publishing a final version by hand
 
 1. Open **Releases > Draft a new release**.
 2. Create the tag `v1.0.1`, with nothing after the number, pointing to `main`.
@@ -86,7 +111,7 @@ The notes in English.
 - The file is named `RE-NASCIDO.exe` and, in Properties > Details, shows version `1.0.1.1000`.
 - The file has been tested: it opens, sets up the game and a match works.
 - `CHANGELOG.md` says what changed.
-- The download link in `README.md` points to the new version (change it after publishing).
+- The version next to the download link in `README.md` and `README.en.md` is the new one, and so is the one in `.release-please-manifest.json`. The link itself always gives the last version.
 
 After publishing, open **Actions > Check the published release**. If it is red, click to read what to fix. That check only looks at the settings and the file name, and does not block publishing.
 
