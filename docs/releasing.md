@@ -6,7 +6,7 @@ The tag is the version's name on GitHub. The examples below use 1.0.1.
 
 ## First: merging a PR into main
 
-GitHub's **Merge** button records the account's name and e-mail in the project. That is why it is blocked, and a bot does the merging:
+GitHub's **Merge** button records the name in the account's profile. That is why it is blocked, and a bot does the merging, signed by the owner's account with the address GitHub gives it to keep the real e-mail out:
 
 1. Open the PR and wait for the **build** check to turn green (the bot also waits, for up to 25 minutes).
 2. Write a comment on the PR with just `/merge`.
@@ -14,7 +14,7 @@ GitHub's **Merge** button records the account's name and e-mail in the project. 
 
 You can also use **Actions > Merge PR > Run workflow**, with the PR number. Only the repository owner can. The bot is `.github/workflows/merge.yml`.
 
-Editing files on the GitHub website also records the account's name. The bot merges such a PR as a single commit, without the name, but the original commits remain visible on the PR page.
+Editing files on the GitHub website also records that name. The bot merges such a PR as a single commit, signed as the others, but the original commits remain visible on the PR page.
 
 ### Commit messages
 
@@ -56,14 +56,31 @@ Testers download the file from the release page. The program notifies nobody.
 
 1. Open **Releases > Draft a new release**.
 2. Create the tag `v1.0.1`, with nothing after the number, pointing to `main`.
-3. Attach the file, with the exact name `RE-NASCIDO.exe`. Only one file with that name.
-4. Leave **Set as a pre-release** unchecked.
-5. Click **Save draft**. Nobody receives a draft.
-6. Go through the list below.
-7. Open the draft and click **Publish release**. From then on the program offers the version.
+3. Write the notes (see below).
+4. Attach the file, with the exact name `RE-NASCIDO.exe`. Only one file with that name.
+5. Leave **Set as a pre-release** unchecked.
+6. Click **Save draft**. Nobody receives a draft.
+7. Go through the list below.
+8. Open the draft and click **Publish release**. From then on the program offers the version.
+
+## The notes of a release
+
+Always in Brazilian Portuguese first, in plain sight. The English comes right after it, whole, inside a block that opens with a click:
+
+```markdown
+As notas em português.
+
+<details>
+<summary><b>In English</b></summary>
+
+The notes in English.
+
+</details>
+```
 
 ## What to check before publishing
 
+- The notes are in Portuguese first, with the English inside the block.
 - The number is higher than that of the last published version.
 - The tag is right: `v1.0.1`, with the `v` and three numbers.
 - The file is named `RE-NASCIDO.exe` and, in Properties > Details, shows version `1.0.1.1000`.
