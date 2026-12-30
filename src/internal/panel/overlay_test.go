@@ -77,6 +77,12 @@ func TestOwnLevelIsKept(t *testing.T) {
 	if m := p.overlayDo("level 4", overlay.Match{}); p.load().level() != overlay.OwnLevel || p.load().Bot["ai_level"] != 2.0 || !strings.Contains(m, "launcher") {
 		t.Errorf("with none made yet it begins as the one in use: %q %v", m, p.load().Bot)
 	}
+	for _, l := range []string{"1", "0", "4", "3", "2", "4"} { // passing over it makes none
+		p.overlayDo("level "+l, overlay.Match{})
+	}
+	if s := p.load(); s.level() != overlay.OwnLevel || s.Bot["miss_chance"] != .07 || s.Bot["ai_level"] != 2.0 {
+		t.Errorf("only passed over before, it begins as the one in use: %v", s.Bot)
+	}
 	p.overlayDo("level 2", overlay.Match{})
 	own := map[string]any{"mode": "host", "own_level": true, "bot": map[string]any{"miss_chance": .33, "memory": 7.0, "burst_pause": []any{3.0, 0.0}, "ai_level": 1.0}}
 	p.Do("save", own)
