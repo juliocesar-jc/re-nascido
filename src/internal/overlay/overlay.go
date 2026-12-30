@@ -51,7 +51,6 @@ type State struct {
 	Requests             []Request
 	Match                Match
 	Level                int    // of the bots: 0 easy to 3 nightmare, or OwnLevel
-	HasOwn               bool   // the player has made a difficulty in the launcher
 	Key                  string // one of Keys, or Off
 	Pad                  string // one of Chords, or Off
 	HasPad               bool   // there is a controller; the overlay finds out by itself
@@ -75,12 +74,9 @@ const OwnLevel = 4
 
 var levelNames = []string{"Fácil", "Médio", "Difícil", "Pesadelo", "Personalizada"}
 
-// turnLevel is the difficulty a step to a side. The player's own is among them once there is one.
-func turnLevel(level, step int, own bool) int {
-	n := OwnLevel
-	if own || level == OwnLevel {
-		n++
-	}
+// turnLevel is the difficulty a step to a side.
+func turnLevel(level, step int) int {
+	n := len(levelNames)
 	return ((level+step)%n + n) % n
 }
 

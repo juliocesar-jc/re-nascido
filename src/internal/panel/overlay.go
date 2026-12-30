@@ -37,7 +37,7 @@ func (p *Panel) overlayState() overlay.State {
 	s, room := p.load(), p.room()
 	st := overlay.State{Lang: p.Language(), Server: p.running(), Online: p.onlineIP() != "", Game: tracker.GameRunning(), Recorded: s.Mode == "joiner",
 		Room: room.Code, RoomPlayers: room.Players, Key: s.OverlayKey, Pad: s.OverlayPad, Quiet: s.OverlayQuiet, SkipIntro: s.SkipIntro, InMatch: p.inMatch(),
-		Match: overlay.Match{Bots: s.Bots, Stage: s.Stage, Minutes: s.MatchMin}, FillBots: s.FriendBots, Level: s.level(), HasOwn: s.OwnBot != nil}
+		Match: overlay.Match{Bots: s.Bots, Stage: s.Stage, Minutes: s.MatchMin}, FillBots: s.FriendBots, Level: s.level()}
 	if st.Online {
 		for _, g := range p.guests() {
 			name, _ := g["name"].(string)
