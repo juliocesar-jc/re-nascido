@@ -150,8 +150,8 @@ You can switch between the controller, the keyboard and the mouse at any time.
 | Item | What changes |
 |---|---|
 | **Bots** | From 1 to 5 |
-| **Difficulty** | Easy, Medium, Hard, **Nightmare** or Custom. With Custom, sixteen settings for aim, shooting, movement and abilities appear right below; the bots use abilities, dodges, rage and personalities that change during the match. They only start moving when the countdown ends, like you |
-| **Map** | Random, Raccoon City Police Dept., Baker House, Village, Tutorial or Training area. Map selection is experimental. In the Tutorial and the Training area, only the map is used: the messages, missions and dummies are left out of the match |
+| **Difficulty** | Easy, Medium, Hard, **Nightmare** or Custom. With Custom, the settings appear right below, on two tabs: **Human** and **BOW**; the bots use abilities, dodges, rage and personalities that change during the match. They only start moving when the countdown ends, like you |
+| **Map** | Random, Raccoon City Police Dept., Baker House, Village, Tutorial or Training area. Map selection is experimental. In the Tutorial and the Training area, only the map is used: the messages, missions and dummies are left out of the match. As the game puts no special weapons there, each person may be born with 0, 1 or 2 virus capsules and, sometimes, a special weapon, and so may the bots. This only applies to matches with bots |
 | **Duration** | From 1 to 30 minutes; the game's default is 5. The game clock counts from the chosen time. It applies against bots and with friends |
 | **Names and characters** | Opens the Bots tab, in Options |
 
@@ -238,6 +238,27 @@ The difficulty, the behavior, and each bot's name and character. The characters 
 | Target lead | 0 to 0.5 s |
 | Target memory | 0 to 8 s |
 | Ability use | 0 to 100% |
+| Time between dodges | 0.5 to 10 s |
+| Reload at | 0 to 40 shots left |
+| Special weapon chance | 0 to 100% in each life |
+| Capsule chance | 0 to 100% in each life |
+| Item search | 0 to 80 m |
+
+And those of the bot as a **BOW**, the creature it comes back as after dying:
+
+<img src="docs/media/options-bots-bow.jpg" alt="The Custom difficulty on the BOW tab" width="720">
+
+| Setting | Values |
+|---|---|
+| Ability use | 0 to 100% |
+| Wait between abilities | 0 to 8 s |
+| Blows in a row | 1 to 8 |
+| Rest between combos | 0 to 4 s |
+| Speed | 50 to 100% of the creature's speed |
+| Reaction time | 0.2 to 3.4 s |
+| Target memory | 0 to 8 s |
+
+**Tactics** applies to both sides: how much the bot flanks, retreats at the right time, chains abilities and holds a grudge.
 
 The fine settings appear right below the difficulty when it is on **Custom**. Switching to another one and back keeps your settings.
 
@@ -286,7 +307,7 @@ The fine settings appear right below the difficulty when it is on **Custom**. Sw
 
 F8 opens RE:NASCIDO on top of the match, without Alt+Tab. Use the arrows and Enter, or the mouse. On the controller, hold **View + Menu** for half a second, move with the D-pad, confirm with A and close with B. The game does not pause and keeps reading the controller, so open the panel in a safe place.
 
-- **With bots:** switches the difficulty at once, even in the middle of a match, changes the number, the map and the duration of the next match, and stops the server.
+- **With bots:** switches the difficulty at once, even in the middle of a match, changes the number, the map (the same as in the launcher) and the duration of the next match, and stops the server.
 - **Whoever hosts:** accepts or refuses requests, sees who is already searching for a match, turns the bots that fill the Standard Match on or off, switches their difficulty and closes the server.
 - **Whoever joined someone's game:** sees what to choose in the game and, if there is a room, its password.
 

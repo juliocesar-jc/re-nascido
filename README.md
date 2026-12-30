@@ -152,8 +152,8 @@ Pode trocar entre o controle, o teclado e o mouse a qualquer momento.
 | Item | O que muda |
 |---|---|
 | **Bots** | De 1 a 5 |
-| **Dificuldade** | Fácil, Médio, Difícil, **Pesadelo** ou Personalizada. Na Personalizada, dezesseis ajustes de mira, tiro, movimento e habilidades aparecem logo abaixo; os bots usam habilidades, esquivas, fúria e personalidades que mudam durante a partida. Eles só começam a se mexer quando a contagem termina, como você |
-| **Mapa** | Aleatório, Delegacia de Raccoon City, Casa dos Baker, Vilarejo, Tutorial ou Área de treino. Escolher o mapa é experimental. No Tutorial e na Área de treino, só o mapa é usado: as mensagens, as missões e os bonecos ficam de fora da partida |
+| **Dificuldade** | Fácil, Médio, Difícil, **Pesadelo** ou Personalizada. Na Personalizada, os ajustes aparecem logo abaixo, em duas abas: **Humano** e **BOW**; os bots usam habilidades, esquivas, fúria e personalidades que mudam durante a partida. Eles só começam a se mexer quando a contagem termina, como você |
+| **Mapa** | Aleatório, Delegacia de Raccoon City, Casa dos Baker, Vilarejo, Tutorial ou Área de treino. Escolher o mapa é experimental. No Tutorial e na Área de treino, só o mapa é usado: as mensagens, as missões e os bonecos ficam de fora da partida. Como o jogo não coloca armas especiais neles, cada pessoa pode nascer com 0, 1 ou 2 cápsulas de vírus e, às vezes, com uma arma especial, e os bots também. Isso só vale em partidas com bots |
 | **Duração** | De 1 a 30 minutos; o padrão do jogo é 5. O relógio do jogo conta a partir do tempo escolhido. Vale contra bots e com amigos |
 | **Nomes e personagens** | Abre a aba Bots, em Opções |
 
@@ -240,6 +240,27 @@ A dificuldade, o comportamento, o nome e o personagem de cada bot. Os personagen
 | Antecipação do alvo | 0 a 0,5 s |
 | Memória do alvo | 0 a 8 s |
 | Uso de habilidades | 0 a 100% |
+| Intervalo entre esquivas | 0,5 a 10 s |
+| Recarregar com | 0 a 40 tiros sobrando |
+| Chance de arma especial | 0 a 100% em cada vida |
+| Chance de cápsula | 0 a 100% em cada vida |
+| Busca por itens | 0 a 80 m |
+
+E os do bot como **BOW**, a criatura em que ele volta depois de morrer:
+
+<img src="docs/media/options-bots-bow.jpg" alt="A Personalizada na aba BOW" width="720">
+
+| Ajuste | Valores |
+|---|---|
+| Uso de habilidades | 0 a 100% |
+| Espera entre habilidades | 0 a 8 s |
+| Golpes seguidos | 1 a 8 |
+| Descanso entre sequências | 0 a 4 s |
+| Velocidade | 50 a 100% da velocidade da criatura |
+| Tempo de reação | 0,2 a 3,4 s |
+| Memória do alvo | 0 a 8 s |
+
+**Tática** vale para os dois lados: o quanto o bot cerca, foge na hora certa, combina habilidades e guarda rancor.
 
 O ajuste fino aparece logo abaixo da dificuldade quando ela está em **Personalizada**. Trocar para outra e voltar mantém os seus ajustes.
 
@@ -288,7 +309,7 @@ O ajuste fino aparece logo abaixo da dificuldade quando ela está em **Personali
 
 O F8 abre o RE:NASCIDO por cima da partida, sem Alt+Tab. Use as setas e Enter, ou o mouse. No controle, segure **View + Menu** por meio segundo, ande com o direcional, confirme com A e feche com B. O jogo não pausa e continua lendo o controle, então abra o painel em um lugar seguro.
 
-- **Com bots:** troca a dificuldade na hora, até no meio da partida, muda a quantidade, o mapa e a duração da próxima partida, e desliga o servidor.
+- **Com bots:** troca a dificuldade na hora, até no meio da partida, muda a quantidade, o mapa (os mesmos do launcher) e a duração da próxima partida, e desliga o servidor.
 - **Quem hospeda:** aceita ou recusa pedidos, vê quem já está procurando partida, liga ou desliga os bots que completam a Partida Padrão, troca a dificuldade deles e fecha o servidor.
 - **Quem entrou no jogo de alguém:** vê o que escolher no jogo e, se houver sala, a senha dela.
 
