@@ -58,6 +58,8 @@ type Tuned struct {
 	Set                                     bool
 	Arms, Capsules, ItemRange               float64 // chance of a special weapon and of a capsule in a life; m to an item
 	Dodge, ReloadAt                         float64 // s between two dodges, rounds left at which it reloads in a lull
+	Evade                                   float64 // chance of rolling away from a creature in its face
+	Hunt, Gang, Grudge                      float64 // m closer a person counts than a bot, bots on one target, rage for each death to somebody
 	Skill, Think, Combo, Rest, Speed, React float64 // as a creature: use of abilities 0..1, s before one, blows in a row, s of rest after them, part of its real speed, s to react
 	Memory                                  float64 // as a creature: s it goes on after somebody out of sight (stickLost)
 }
@@ -135,7 +137,7 @@ func FromMap(m map[string]any) Config {
 	if _, made := m["bow_skill"].(float64); made && c.Own {
 		t := &c.Tuned
 		t.Set = true
-		for k, dst := range map[string]*float64{"arms_chance": &t.Arms, "capsule_chance": &t.Capsules, "item_range": &t.ItemRange, "dodge_every": &t.Dodge, "reload_at": &t.ReloadAt, "bow_skill": &t.Skill,
+		for k, dst := range map[string]*float64{"arms_chance": &t.Arms, "capsule_chance": &t.Capsules, "item_range": &t.ItemRange, "dodge_every": &t.Dodge, "reload_at": &t.ReloadAt, "evade_chance": &t.Evade, "hunt_people": &t.Hunt, "gang_size": &t.Gang, "grudge": &t.Grudge, "bow_skill": &t.Skill,
 			"bow_think": &t.Think, "bow_combo": &t.Combo, "bow_rest": &t.Rest, "bow_speed": &t.Speed, "bow_reaction": &t.React, "bow_memory": &t.Memory} {
 			f(k, dst)
 		}
@@ -1251,6 +1253,9 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 		chance := [4]float64{0.2, 0.4, 0.6, 0.94}[b.tier()]
 		if calm {
 			chance = 0.1
+		}
+		if b.c.Tuned.Set {
+			chance = b.c.Tuned.Evade
 		}
 		if rand.Float64() < chance {
 			away := wrap(look + math.Pi)

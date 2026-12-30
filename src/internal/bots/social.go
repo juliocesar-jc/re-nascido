@@ -48,7 +48,7 @@ func nowAbs() float64 { return float64(time.Now().UnixNano()) / 1e9 }
 
 // registerBotDeath records who killed this bot (a death/transformation of its own body). The killer slot keeps
 // the grudge even if it changes between survivor and creature.
-func (h *Handler) registerBotDeath(host uint32, bot, killer int, aiLevel int) (int, float64) {
+func (h *Handler) registerBotDeath(host uint32, bot, killer int, cfg brain.Config) (int, float64) {
 	if killer < 0 || killer > 5 || killer == bot {
 		return 0, 0
 	}
@@ -71,19 +71,22 @@ func (h *Handler) registerBotDeath(host uint32, bot, killer int, aiLevel int) (i
 		ms.next = now + 4
 	}
 	ms.lastDeath = now
-	if aiLevel >= 3 || deaths >= [3]int{99, 3, 2}[max(0, aiLevel)] {
+	if aiLevel := cfg.AILevel; aiLevel >= 3 || deaths >= [3]int{99, 3, 2}[max(0, aiLevel)] {
 		ms.archetype = []string{"vengeful", "hot-blooded", "aggressive"}[rand.IntN(3)]
 	}
 	ms.next = math.Min(ms.next, now+uniformRange(1.5, 4))
 	h.moods[sk] = ms
-	rage := math.Min(1.6, float64(deaths)*rageStep(aiLevel))
+	rage := math.Min(1.6, float64(deaths)*rageStep(cfg))
 	return deaths, rage
 }
 
 // rageStep is how much each death to somebody adds to the grudge. Rage sharpens a bot's aim and draws it to that
 // player, so on the lower tiers a player who is winning must not be punished for it.
-func rageStep(aiLevel int) float64 {
-	return [4]float64{0.10, 0.18, 0.30, 0.51}[max(0, min(3, aiLevel))]
+func rageStep(cfg brain.Config) float64 {
+	if cfg.Tuned.Set {
+		return cfg.Tuned.Grudge
+	}
+	return [4]float64{0.10, 0.18, 0.30, 0.51}[max(0, min(3, cfg.AILevel))]
 }
 
 func uniformRange(a, b float64) float64 { return a + rand.Float64()*(b-a) }
@@ -158,7 +161,7 @@ func (h *Handler) currentMood(host uint32, botSlot, aiLevel int, nearestEnemy fl
 }
 
 // rageFor returns the normalized grudge values for every slot and clears entries whose victim is gone.
-func (h *Handler) rageFor(host uint32, botSlot, aiLevel int) [6]float64 {
+func (h *Handler) rageFor(host uint32, botSlot int, cfg brain.Config) [6]float64 {
 	var out [6]float64
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -166,7 +169,7 @@ func (h *Handler) rageFor(host uint32, botSlot, aiLevel int) [6]float64 {
 		if k.host != host || k.bot != botSlot || k.victim < 0 || k.victim > 5 {
 			continue
 		}
-		r := math.Min(1.6, float64(deaths)*rageStep(aiLevel))
+		r := math.Min(1.6, float64(deaths)*rageStep(cfg))
 		// Very old grudges in the same session dim slowly, but a session keeps the memory.
 		out[k.victim] = r
 	}

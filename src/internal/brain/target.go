@@ -178,6 +178,9 @@ func (b *Brain) Choose(now float64, me nav.Vec, bodies []Body) (Body, bool) {
 		if !x.Bot && b.c.AILevel <= 0 {
 			limit = 1 // a beginner is not ganged up on
 		}
+		if b.c.Tuned.Set {
+			limit = max(1, int(b.c.Tuned.Gang))
+		}
 		return n >= limit
 	}
 	if i := b.visiting(now, me, bodies, at); i >= 0 {
@@ -248,7 +251,11 @@ func (b *Brain) Choose(now float64, me nav.Vec, bodies []Body) (Body, bool) {
 		c := d * (1 + 0.22*(0.5-persona.Aggression))
 		c += crowdW * float64(crowd[x.Slot])
 		if !x.Bot {
-			c -= [4]float64{-2, 2, humanBonus, humanBonus}[b.tier()]
+			hunt := [4]float64{-2, 2, humanBonus, humanBonus}[b.tier()]
+			if b.c.Tuned.Set {
+				hunt = b.c.Tuned.Hunt
+			}
+			c -= hunt
 		}
 		if crowded(x) {
 			c += crowdedCost

@@ -204,8 +204,8 @@ func (u *ui) advancedRows() []row {
 	return r
 }
 
-// fineRows are the settings of the custom difficulty: the tactics, which count for the whole bot, and those of one of its
-// two sides at a time, the person and the creature.
+// fineRows are the settings of the custom difficulty: those that count for the whole bot, and those of one of its two
+// sides at a time, the person and the creature.
 func (u *ui) fineRows() (r []row) {
 	b := &u.set.Bot
 	pct := func(v float64) string { return fmt.Sprintf("%.0f%%", v*100) }
@@ -243,10 +243,16 @@ func (u *ui) fineRows() (r []row) {
 		{"fino_far", &b.Far, 4, 35, 1, unit(0, " m"), nil},
 		{"fino_roll", &b.Roll, 0, 1, .05, pct, nil},
 		{"fino_dodge", &b.Dodge, .5, 10, .5, unit(1, " s"), nil},
+		{"fino_evade", &b.Evade, 0, 1, .05, pct, nil},
 		{"fino_skill", &b.SkillChance, 0, 1, .05, pct, nil},
 		{"fino_arms", &b.Arms, 0, 1, .05, pct, nil},
 		{"fino_capsules", &b.Capsules, 0, 1, .05, pct, nil},
 		{"fino_items", &b.Items, 0, 80, 1, unit(0, " m"), nil},
+	}
+	both := []fine{
+		{"fino_hunt", &b.Hunt, -20, 30, 1, unit(0, " m"), nil},
+		{"fino_gang", &b.Gang, 1, 5, 1, unit(0, ""), nil},
+		{"fino_grudge", &b.Grudge, 0, 1, .05, pct, nil},
 	}
 	creature := []fine{
 		{"fino_bow_skill", &b.BowSkill, 0, 1, .05, pct, nil},
@@ -257,18 +263,12 @@ func (u *ui) fineRows() (r []row) {
 		{"fino_bow_react", &b.BowReact, 0, 3, .1, unit(1, " s"), nil},
 		{"fino_bow_memory", &b.BowMemory, 0, 15, .5, unit(1, " s"), nil},
 	}
-	r = append(r, row{kind: kChoice, sub: true, id: "fino_tactics", label: u.tr("fino_tactics"), desc: u.tr("ds_fino_tactics"), pic: art.Dinner,
+	r = append(r, row{kind: kChoice, sub: true, id: "fino_brains", label: u.tr("fino_brains"), desc: u.tr("ds_fino_brains"), pic: art.Dinner,
 		values: []string{u.tr("diff_easy"), u.tr("diff_med"), u.tr("diff_hard"), u.tr("diff_nightmare")}, at: max(0, min(3, b.AILevel)), set: func(i int) {
 			u.set.OwnLevel, b.AILevel = true, i
 			u.changed()
 		}})
-	side, list, pic := 0, person, art.Squad
-	if u.fineBow {
-		side, list, pic = 1, creature, art.Tyrant
-	}
-	r = append(r, row{kind: kChoice, sub: true, id: "fino_side", label: u.tr("fino_side"), desc: u.tr("ds_fino_side"), pic: pic,
-		values: []string{u.tr("side_person"), u.tr("side_bow")}, at: side, set: func(i int) { u.fineBow = i == 1 }})
-	for _, f := range list {
+	slider := func(f fine, pic string) {
 		steps := int(math.Round((f.hi - f.lo) / f.step))
 		at := max(0, min(steps, int(math.Round((*f.v-f.lo)/f.step))))
 		values := make([]string, steps+1)
@@ -281,6 +281,18 @@ func (u *ui) fineRows() (r []row) {
 			}
 			u.changed()
 		}})
+	}
+	for _, f := range both {
+		slider(f, art.Dinner)
+	}
+	side, list, pic := 0, person, art.Squad
+	if u.fineBow {
+		side, list, pic = 1, creature, art.Tyrant
+	}
+	r = append(r, row{kind: kChoice, sub: true, id: "fino_side", label: u.tr("fino_side"), desc: u.tr("ds_fino_side"), pic: pic,
+		values: []string{u.tr("side_person"), u.tr("side_bow")}, at: side, set: func(i int) { u.fineBow = i == 1 }})
+	for _, f := range list {
+		slider(f, pic)
 	}
 	return r
 }

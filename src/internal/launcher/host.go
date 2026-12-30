@@ -99,6 +99,10 @@ type tuned struct {
 	Items     float64 `json:"item_range"`     // m it goes for an item
 	Dodge     float64 `json:"dodge_every"`    // s between two dodges
 	ReloadAt  float64 `json:"reload_at"`      // rounds left at which it reloads in a lull
+	Evade     float64 `json:"evade_chance"`   // chance of rolling away from a creature in its face
+	Hunt      float64 `json:"hunt_people"`    // m closer a person counts than a bot
+	Gang      float64 `json:"gang_size"`      // bots on one target
+	Grudge    float64 `json:"grudge"`         // rage for each death to somebody
 	BowSkill  float64 `json:"bow_skill"`      // how often it uses abilities
 	BowThink  float64 `json:"bow_think"`      // s before it uses one that is ready
 	BowCombo  float64 `json:"bow_combo"`      // blows in a row
@@ -110,10 +114,10 @@ type tuned struct {
 
 // tunes are what a custom difficulty begins with, from each of ours. The same as in internal/panel/level.go.
 var tunes = []tuned{
-	{.30, .10, 22, 1.5, 12, .15, 18, 2, 1.4, 1, 0, 6},
-	{.40, .40, 29, 1.5, 12, .45, 5.5, 3, 1.2, 1, 0, 6},
-	{.45, .45, 36, 1.5, 12, .75, 1.5, 4, .6, 1, 0, 6},
-	{.50, .75, 43, 1.5, 12, 1, .2, 5, 0, 1, 0, 6},
+	{.30, .10, 22, 1.5, 12, .1, -2, 1, .10, .15, 18, 2, 1.4, 1, 0, 6},
+	{.40, .40, 29, 1.5, 12, .4, 2, 2, .18, .45, 5.5, 3, 1.2, 1, 0, 6},
+	{.45, .45, 36, 1.5, 12, .6, 5, 2, .30, .75, 1.5, 4, .6, 1, 0, 6},
+	{.50, .75, 43, 1.5, 12, .94, 5, 2, .51, 1, .2, 5, 0, 1, 0, 6},
 }
 
 // ownNumbers is a custom difficulty, whole.

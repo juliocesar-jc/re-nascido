@@ -241,6 +241,7 @@ A dificuldade, o comportamento, o nome e o personagem de cada bot. Os personagen
 | Memória do alvo | 0 a 8 s |
 | Uso de habilidades | 0 a 100% |
 | Intervalo entre esquivas | 0,5 a 10 s |
+| Esquiva de criaturas | 0 a 100% |
 | Recarregar com | 0 a 40 tiros sobrando |
 | Chance de arma especial | 0 a 100% em cada vida |
 | Chance de cápsula | 0 a 100% em cada vida |
@@ -260,7 +261,14 @@ E os do bot como **BOW**, a criatura em que ele volta depois de morrer:
 | Tempo de reação | 0 a 3 s |
 | Memória do alvo | 0 a 15 s |
 
-**Tática** vale para os dois lados: o quanto o bot cerca, foge na hora certa, combina habilidades e guarda rancor.
+E os que valem para os dois lados:
+
+| Ajuste | Valores |
+|---|---|
+| Inteligência | Fácil a Pesadelo: cercar, esperar a hora certa, fugir e emendar habilidades |
+| Preferência por jogadores | -20 a 30 m |
+| Bots no mesmo alvo | 1 a 5 |
+| Rancor | 0 a 100% por morte |
 
 O ajuste fino aparece logo abaixo da dificuldade quando ela está em **Personalizada**. Trocar para outra e voltar mantém os seus ajustes.
 

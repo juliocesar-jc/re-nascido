@@ -239,6 +239,7 @@ The difficulty, the behavior, and each bot's name and character. The characters 
 | Target memory | 0 to 8 s |
 | Ability use | 0 to 100% |
 | Time between dodges | 0.5 to 10 s |
+| Creature dodge | 0 to 100% |
 | Reload at | 0 to 40 shots left |
 | Special weapon chance | 0 to 100% in each life |
 | Capsule chance | 0 to 100% in each life |
@@ -258,7 +259,14 @@ And those of the bot as a **BOW**, the creature it comes back as after dying:
 | Reaction time | 0 to 3 s |
 | Target memory | 0 to 15 s |
 
-**Tactics** applies to both sides: how much the bot flanks, retreats at the right time, chains abilities and holds a grudge.
+And those that apply to both sides:
+
+| Setting | Values |
+|---|---|
+| Intelligence | Easy to Nightmare: flanking, waiting for the right moment, retreating and chaining abilities |
+| Preference for players | -20 to 30 m |
+| Bots on one target | 1 to 5 |
+| Grudge | 0 to 100% for each death |
 
 The fine settings appear right below the difficulty when it is on **Custom**. Switching to another one and back keeps your settings.
 

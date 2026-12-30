@@ -1235,7 +1235,7 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 						killer = st.killer(t) // the new body came before the old one was seen dying
 					}
 					if killer >= 0 && killer != st.slot {
-						deaths, _ := h.registerBotDeath(c.PlayerNonce, st.slot, killer, aiLevel)
+						deaths, _ := h.registerBotDeath(c.PlayerNonce, st.slot, killer, cfg)
 						if deaths > 0 {
 							h.log("hostbot", "bot %d died to slot %d (grudge %d, mood now %s)", c.BotNumber, killer, deaths, st.moodName)
 						}
@@ -1347,7 +1347,7 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 			nowS := nowAbs()
 			if st.socialTick == 0 || nowS-st.socialTick >= 0.25 {
 				st.socialTick = nowS
-				st.rage = h.rageFor(c.PlayerNonce, st.slot, aiLevel)
+				st.rage = h.rageFor(c.PlayerNonce, st.slot, cfg)
 				nearest := 1e9
 				for _, b := range foes {
 					if d := math.Hypot(b.X-from[0], b.Z-from[2]); d < nearest {

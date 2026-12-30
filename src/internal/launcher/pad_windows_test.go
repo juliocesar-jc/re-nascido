@@ -86,8 +86,8 @@ func TestOwnLevel(t *testing.T) {
 	}
 	rows(1, 1)
 	pick(4)
-	rows(4, 24)
-	miss := u.levelRows()[3]
+	rows(4, 28)
+	miss := u.levelRows()[6]
 	miss.set(20)
 	if u.set.Bot.Miss != 1 {
 		t.Error(u.set.Bot.Miss)
@@ -98,11 +98,11 @@ func TestOwnLevel(t *testing.T) {
 		t.Error(u.set.Bot.level())
 	}
 	pick(4)
-	if rows(4, 24); u.set.Bot.Miss != 1 {
+	if rows(4, 28); u.set.Bot.Miss != 1 {
 		t.Error("the player's own difficulty was lost")
 	}
 	u.set.OwnLevel = false // chosen in an older version
-	rows(4, 24)
+	rows(4, 28)
 }
 
 // The custom difficulty has two sides, the person's and the creature's, and each number goes to its own place.
@@ -119,9 +119,9 @@ func TestOwnLevelHasTwoSides(t *testing.T) {
 		u.levelRows()[i].set(at)
 	}
 	turn("fino_arms", 20)
-	turn("fino_tactics", 3)
+	turn("fino_brains", 3)
 	turn("fino_side", 1)
-	if r := u.levelRows(); len(r) != 10 || r[2].at != 1 {
+	if r := u.levelRows(); len(r) != 13 || r[5].at != 1 {
 		t.Errorf("%d rows for the creature", len(r))
 	}
 	turn("fino_bow_combo", 7)
@@ -132,7 +132,6 @@ func TestOwnLevelHasTwoSides(t *testing.T) {
 	if u.set.Bot.tuned != want || u.set.Bot.AILevel != 3 || u.set.Bot.Miss != levels[1].Miss {
 		t.Errorf("%+v", u.set.Bot)
 	}
-	seen := map[string]bool{}
 	for _, bow := range []bool{false, true} { // every slider turns only its own number, and says what it is
 		u.fineBow = bow
 		for i, r := range u.levelRows() {
@@ -141,10 +140,10 @@ func TestOwnLevelHasTwoSides(t *testing.T) {
 			}
 			before := u.set.Bot
 			r.set((r.at + 1) % len(r.values))
-			if now := u.levelRows()[i]; u.set.Bot == before || now.at != (r.at+1)%len(r.values) || now.values[now.at] == "" || seen[r.id] || r.label == "" || r.desc == "" {
+			if now := u.levelRows()[i]; u.set.Bot == before || now.at != (r.at+1)%len(r.values) || now.values[now.at] == "" || r.label == "" || r.desc == "" {
 				t.Errorf("%s: at %d of %d, %q", r.id, now.at, len(r.values), now.values[now.at])
 			}
-			seen[r.id] = true
+
 			u.set.Bot = before
 		}
 	}
