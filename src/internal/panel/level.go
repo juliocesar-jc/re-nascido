@@ -75,18 +75,18 @@ type tune struct {
 
 // tunes are the same as in internal/launcher/host.go.
 var tunes = []tune{
-	{"arms_chance", [4]float64{.20, .35, .40, .45}, 0, 1},
+	{"arms_chance", [4]float64{.30, .40, .45, .50}, 0, 1},
 	{"capsule_chance", [4]float64{.10, .40, .45, .75}, 0, 1},
 	{"item_range", [4]float64{22, 29, 36, 43}, 0, 80},
 	{"dodge_every", [4]float64{1.5, 1.5, 1.5, 1.5}, .5, 10},
 	{"reload_at", [4]float64{12, 12, 12, 12}, 0, 40},
 	{"bow_skill", [4]float64{.15, .45, .75, 1}, 0, 1},
-	{"bow_think", [4]float64{3, 1.6, .8, .1}, 0, 10},
+	{"bow_think", [4]float64{18, 5.5, 1.5, .2}, 0, 20},
 	{"bow_combo", [4]float64{2, 3, 4, 5}, 1, 8},
 	{"bow_rest", [4]float64{1.4, 1.2, .6, 0}, 0, 5},
 	{"bow_speed", [4]float64{1, 1, 1, 1}, .5, 1},
-	{"bow_reaction", [4]float64{1, .65, .33, .22}, .1, 5},
-	{"bow_memory", [4]float64{1, 2.2, 3.4, 4.8}, 0, 10},
+	{"bow_reaction", [4]float64{0, 0, 0, 0}, 0, 5},
+	{"bow_memory", [4]float64{6, 6, 6, 6}, 0, 15},
 }
 
 // fillTunes gives settings saved before these existed the ones they had in effect.
@@ -100,14 +100,9 @@ func fillTunes(bot map[string]any) {
 			continue
 		}
 		v := t.from[int(clampf(ai, 0, 3))]
-		same := map[string]string{"dodge_every": "dodge_cooldown", "reload_at": "reload_threshold", "bow_skill": "skill_chance", "bow_memory": "memory"}
+		same := map[string]string{"dodge_every": "dodge_cooldown", "reload_at": "reload_threshold", "bow_skill": "skill_chance"}
 		if was, ok := num(bot[same[t.key]]); ok { // creatures used to go by the same number
 			v = was
-		}
-		if r, ok := bot["reaction"].([]any); ok && len(r) > 0 && t.key == "bow_reaction" {
-			if was, ok := num(r[0]); ok {
-				v = was
-			}
 		}
 		bot[t.key] = clampf(v, t.lo, t.hi)
 	}

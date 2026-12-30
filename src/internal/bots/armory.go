@@ -21,7 +21,7 @@ import (
 // armShare is how many bots get one when a person does, and armChance the chance of one in a life, by difficulty.
 var (
 	armShare  = [4]int{1, 1, 2, 2}
-	armChance = [4]float64{.20, .35, .40, .45}
+	armChance = [4]float64{.30, .40, .45, .50}
 )
 
 const shareFor = 25 * time.Second // how long a bot may take to be there for the one a person's pickup gives it
@@ -214,7 +214,7 @@ func (h *Handler) armUp(c *Ctx, st *botState, t float64, hp *Positions, me SlotP
 			s.at = t + randBetween(after[0], after[1])
 		}
 	}
-	if left == 0 {
+	if left == 0 || cfg.Tuned.Set && cfg.Tuned.Arms <= 0 { // or the player wants none for them
 		s.turn = 0
 	} else if s.turn == 0 {
 		s.turn = t + randBetween(1, 4) // whoever of them is first

@@ -225,9 +225,6 @@ func (u *ui) fineRows() (r []row) {
 		show         func(float64) string
 		set          func(float64) // nil = just the number
 	}
-	react := func(id string, v *float64, set func(float64)) fine {
-		return fine{id, v, .2, 3, .1, func(v float64) string { return u.number(v, 1) + "–" + u.number(v+.4, 1) + " s" }, set}
-	}
 	person := []fine{
 		{"fino_miss", &b.Miss, 0, 1, .05, pct, nil},
 		{"fino_spread", &b.Spread, 0, 3, .05, unit(2, " m"), nil},
@@ -236,7 +233,7 @@ func (u *ui) fineRows() (r []row) {
 		{"fino_pause", &b.BurstPause[0], .3, 6, .1, func(v float64) string { return u.number(v, 1) + "–" + u.number(v*2.5, 1) + " s" }, func(v float64) { b.BurstPause = [2]float64{v, 0} }},
 		{"fino_reload", &b.ReloadAt, 0, 40, 1, unit(0, ""), nil},
 		{"fino_range", &b.Range, 5, 50, 1, unit(0, " m"), nil},
-		react("fino_react", &b.Reaction[0], func(v float64) { b.Reaction = [2]float64{v, v + .4} }),
+		{"fino_react", &b.Reaction[0], .2, 3, .1, func(v float64) string { return u.number(v, 1) + "–" + u.number(v+.4, 1) + " s" }, func(v float64) { b.Reaction = [2]float64{v, v + .4} }},
 		{"fino_track", &b.AimTrack, 1, 40, 1, unit(0, ""), nil},
 		{"fino_lead", &b.Lead, 0, .5, .05, unit(2, " s"), nil},
 		{"fino_memory", &b.Memory, 0, 8, .5, unit(1, " s"), nil},
@@ -253,12 +250,12 @@ func (u *ui) fineRows() (r []row) {
 	}
 	creature := []fine{
 		{"fino_bow_skill", &b.BowSkill, 0, 1, .05, pct, nil},
-		{"fino_bow_think", &b.BowThink, 0, 8, .1, unit(1, " s"), nil},
+		{"fino_bow_think", &b.BowThink, 0, 20, .5, unit(1, " s"), nil},
 		{"fino_bow_combo", &b.BowCombo, 1, 8, 1, unit(0, ""), nil},
 		{"fino_bow_rest", &b.BowRest, 0, 4, .1, unit(1, " s"), nil},
 		{"fino_bow_speed", &b.BowSpeed, .5, 1, .05, pct, nil},
-		react("fino_bow_react", &b.BowReact, nil),
-		{"fino_bow_memory", &b.BowMemory, 0, 8, .5, unit(1, " s"), nil},
+		{"fino_bow_react", &b.BowReact, 0, 3, .1, unit(1, " s"), nil},
+		{"fino_bow_memory", &b.BowMemory, 0, 15, .5, unit(1, " s"), nil},
 	}
 	r = append(r, row{kind: kChoice, sub: true, id: "fino_tactics", label: u.tr("fino_tactics"), desc: u.tr("ds_fino_tactics"), pic: art.Dinner,
 		values: []string{u.tr("diff_easy"), u.tr("diff_med"), u.tr("diff_hard"), u.tr("diff_nightmare")}, at: max(0, min(3, b.AILevel)), set: func(i int) {

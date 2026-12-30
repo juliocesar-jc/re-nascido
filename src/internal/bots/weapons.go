@@ -78,6 +78,8 @@ type arms struct {
 	order  float64 // until when the order to change goes out,
 	pull   float64 // and until when the trigger is held
 	target int
+	unseen float64 // when there was last nobody in sight with it in hand
+	far    bool    // the last one went away because everybody was too far for it
 	badAt  float64 // since when nobody can be hit with it from here (0: they can)
 	back   int     // times it still asks for its own gun, if the game leaves it without
 	backAt float64 // when it looks again
@@ -89,7 +91,8 @@ const (
 	tooNear     = 0.6  // of the nearest and
 	tooFar      = 1.2  // of the farthest distance it is taken out for: beyond these it is not fired
 	blindFor    = 25.0 // s it goes on with one while the game does not say what it carries
-	useFor      = 12.0 // s a bot goes on with one without getting a shot
+	useFor      = 12.0 // s a bot goes on with one without getting a shot at somebody in sight
+	carryFor    = 8.0  // s it walks with one in hand and nobody in sight, before its hands are free again for a while
 	putAway     = 0.9  // s after the round before the bot's own gun comes back
 	carryFrom   = 1.5  // of the nearest distance: with nobody in sight it walks with the weapon in hand from here on
 	badFor      = 0.5  // s of somebody too near (or too far) for it before the bot's own gun comes out
@@ -133,17 +136,21 @@ func (st *botState) armed(t float64, me SlotPos, foe brain.Body, inSight bool, d
 		} else if a.badAt == 0 {
 			a.badAt = t
 		}
+		if !inSight {
+			a.unseen = t
+		}
 		bad := a.ready > 0 && t > a.pull+putAway && a.badAt > 0 && t-a.badAt > badFor
+		walked := !inSight && a.ready > 0 && t-a.ready > carryFor && t > a.pull+putAway
 		switch {
-		case gone, bad,
+		case gone, bad, walked,
 			a.ready == 0 && t-a.since > drawPatient,
 			a.fired >= mostRounds && t > a.pull+putAway,
-			a.ready > 0 && t-a.ready > useFor:
+			a.ready > 0 && t-math.Max(a.ready, a.unseen) > useFor:
 			wait := randBetween(1.5, 4)
-			if !gone && !bad {
+			if !gone && !bad && !walked {
 				wait = randBetween(15, 25) // it did not work: not right away again
 			}
-			*a = arms{next: t + wait, order: t + drawFor, back: backTries, backAt: t + backAgain}
+			*a = arms{next: t + wait, order: t + drawFor, back: backTries, backAt: t + backAgain, far: bad && dist > s.to}
 			return true
 		}
 		return false
@@ -165,7 +172,7 @@ func (st *botState) armed(t float64, me SlotPos, foe brain.Body, inSight bool, d
 	for i := 2; i < 4; i++ {
 		w := me.Gear.Slots[i]
 		s, known := specials[w]
-		if fire, carry := inSight && dist >= s.from && dist <= s.to, !inSight && dist > s.from*carryFrom; !known || !fire && !carry {
+		if fire, carry := inSight && dist >= s.from && dist <= s.to, !inSight && dist > s.from*carryFrom && (!a.far || dist <= s.to); !known || !fire && !carry {
 			continue
 		}
 		if a.sawAt == 0 || a.target != foe.Slot {

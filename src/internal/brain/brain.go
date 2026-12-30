@@ -59,7 +59,7 @@ type Tuned struct {
 	Arms, Capsules, ItemRange               float64 // chance of a special weapon and of a capsule in a life; m to an item
 	Dodge, ReloadAt                         float64 // s between two dodges, rounds left at which it reloads in a lull
 	Skill, Think, Combo, Rest, Speed, React float64 // as a creature: use of abilities 0..1, s before one, blows in a row, s of rest after them, part of its real speed, s to react
-	Memory                                  float64 // as a creature: s it goes on after somebody out of sight
+	Memory                                  float64 // as a creature: s it goes on after somebody out of sight (stickLost)
 }
 
 // Defaults match the panel and template smart defaults.
@@ -236,7 +236,8 @@ type Brain struct {
 	body, y            *float64
 	losT               float64
 	seenSince          *float64
-	lostAt             float64     // when line of sight was lost (0: in sight, or forgotten)
+	lostAt             float64 // when line of sight was lost (0: in sight, or forgotten)
+	stray              strayState
 	hostPrev           *[4]float64 // last distinct target position (x, y, z) and when it was seen
 	hostVel            nav.Vec     // smoothed target velocity, m/s
 	lastHost           *[2]float64
@@ -308,7 +309,7 @@ func (b *Brain) Level() int { return b.c.AILevel }
 // reaction is how long the bot takes to react, and memory how long it stays alert after losing sight of somebody.
 func (b *Brain) reaction() (lo, hi float64) {
 	if b.Melee && b.c.Tuned.Set {
-		return b.c.Tuned.React, b.c.Tuned.React + .4
+		return b.c.Tuned.React, b.c.Tuned.React * 1.3
 	}
 	return b.c.Reaction[0], b.c.Reaction[1]
 }
@@ -320,6 +321,9 @@ func (b *Brain) memory() float64 {
 	return b.c.Memory
 }
 
+// Noticed tells whether it sees its target and has had the time to react.
+func (b *Brain) Noticed(now float64) bool { return b.LOS && b.seenSince != nil && now >= *b.seenSince }
+
 // Interrupt stops whatever the body was doing (it has been staggered or thrown). The bot goes on afterwards from where
 // the game leaves it, after the same one.
 func (b *Brain) Interrupt() {
@@ -327,6 +331,7 @@ func (b *Brain) Interrupt() {
 	b.rollT0, b.rollOff, b.strafeTill, b.relocUntil = nil, false, 0, 0
 	b.burstLeft, b.wasFiring, b.gunUp, b.aimPt, b.Reloading = 0, false, false, nil, false
 	b.blocked, b.pinned, b.slipLeft, b.chasing = 0, 0, 0, false
+	b.stray.since = 0
 	b.lastHost, b.hostPrev, b.hostVel = nil, nil, nav.Vec{} // it went on meanwhile, it did not come back to life elsewhere
 }
 
@@ -357,6 +362,7 @@ func (b *Brain) Reset() {
 	b.hitSlot, b.hitAt, b.hitTurn, b.hurtAt, b.slope = noTarget, 0, 0, 0, 0
 	b.pinned, b.slipLeft, b.slips = 0, 0, 0
 	b.visit = visitState{slot: noTarget}
+	b.stray = strayState{}
 
 	b.aimPt, b.rollT0, b.strafeTill, b.strafeOK, b.nextStrafe = nil, nil, 0, false, 0
 	b.burstLeft, b.wasFiring, b.gunUp, b.blocked = 0, false, false, 0
@@ -929,6 +935,7 @@ func (b *Brain) place(now, dt float64, resolved *nav.Vec) bool {
 			*b.y += clampf(resolved[1]-*b.y, -3*dt, 3*dt)
 		}
 	}
+	b.standing(now, resolved)
 	return true
 }
 
@@ -1029,7 +1036,9 @@ func (b *Brain) Roam(now, dt float64, resolved *nav.Vec) Action {
 	if now-b.mapT > 1 && b.Navs != nil {
 		b.mapT = now
 		if ref := b.pos; ref != nil {
-			b.Map = b.Navs.MapAt(*ref)
+			if m := b.Navs.MapAt(*ref); m != nil || b.stray.good == nil {
+				b.Map = m
+			}
 		} else if resolved != nil {
 			b.Map = b.Navs.MapAt(*resolved)
 		}
@@ -1067,7 +1076,7 @@ func (b *Brain) Roam(now, dt float64, resolved *nav.Vec) Action {
 			}
 		}
 	}
-	speed := b.c.Speed
+	speed, started := b.c.Speed, *b.pos
 	moving := false
 	if b.Melee && b.MeleeSpeed > 0 {
 		speed = b.MeleeSpeed
@@ -1080,6 +1089,7 @@ func (b *Brain) Roam(now, dt float64, resolved *nav.Vec) Action {
 			b.path, b.roamUntil = nil, 0
 		}
 	}
+	moving = b.backToTheMap(now, dt, speed, started, moving)
 	if !moving && b.Push && !b.Rooted {
 		b.stepTo(b.pos[0]+math.Sin(b.moveYaw), b.pos[2]+math.Cos(b.moveYaw), dt, speed)
 		moving = true
@@ -1112,16 +1122,28 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 	}
 	if now-b.mapT > 1 && b.Navs != nil {
 		b.mapT = now
-		b.Map = b.Navs.MapAt(nav.Vec{hx, hy, hz})
+		if m := b.Navs.MapAt(nav.Vec{hx, hy, hz}); m != nil {
+			b.Map = m
+		} else { // the target is where the grid has no floor
+			for _, p := range []*nav.Vec{b.pos, resolved} {
+				if p != nil && m == nil {
+					m = b.Navs.MapAt(*p)
+				}
+			}
+			if m != nil {
+				b.Map = m
+			}
+		}
 	}
 	if !b.place(now, dt, resolved) {
 		return a
 	}
+	started := *b.pos
 	dist := math.Hypot(hx-b.pos[0], hz-b.pos[2])
 	if dist > b.c.Warp {
 		p := b.pickSpot(hx, hz, hy)
 		b.pos, b.path = &p, nil
-		dist = math.Hypot(hx-b.pos[0], hz-b.pos[2])
+		dist, started = math.Hypot(hx-b.pos[0], hz-b.pos[2]), p
 	}
 
 	// vision and alertness
@@ -1575,6 +1597,8 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 			}
 		}
 	}
+	moving = b.backToTheMap(now, dt, speed, started, moving)
+	b.noWay(now, nav.Vec{hx, hy, hz})
 	a.Moving = moving
 
 	// shooting: line of sight, reaction time, line of fire, bursts and reload

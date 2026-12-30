@@ -46,7 +46,7 @@ The official Resident Evil Re:Verse server was shut down, and without it the gam
 | **Achievements** | Earn them by playing, with a notice inside the game, or unlock all of them or only the ones you want |
 | **Separate unlocks** | Maxed-out account, Premium Pass and the packs that were sold separately, each with its own option |
 | **Friends** | A list of the people you know: who is hosting, who joins directly and who is blocked |
-| **Bots your way** | Four difficulties (Easy to Nightmare), 11 characters, personalities and rage, names and 16 fine settings |
+| **Bots your way** | Four difficulties (Easy to Nightmare), 11 characters, personalities and rage, names and fine settings for the bot as a human and as a BOW |
 | **Three languages** | Portuguese, English and Spanish, switched on the spot |
 | **Steam or folder** | Finds the game through Steam or uses the folder you point to |
 | **Diagnostics** | One button tests everything and says, in plain language, what is missing |
@@ -242,7 +242,7 @@ The difficulty, the behavior, and each bot's name and character. The characters 
 | Reload at | 0 to 40 shots left |
 | Special weapon chance | 0 to 100% in each life |
 | Capsule chance | 0 to 100% in each life |
-| Item search | 0 to 80 m |
+| Search for herbs and ammo | 0 to 80 m |
 
 And those of the bot as a **BOW**, the creature it comes back as after dying:
 
@@ -251,12 +251,12 @@ And those of the bot as a **BOW**, the creature it comes back as after dying:
 | Setting | Values |
 |---|---|
 | Ability use | 0 to 100% |
-| Wait between abilities | 0 to 8 s |
+| Wait between abilities | 0 to 20 s |
 | Blows in a row | 1 to 8 |
 | Rest between combos | 0 to 4 s |
 | Speed | 50 to 100% of the creature's speed |
-| Reaction time | 0.2 to 3.4 s |
-| Target memory | 0 to 8 s |
+| Reaction time | 0 to 3 s |
+| Target memory | 0 to 15 s |
 
 **Tactics** applies to both sides: how much the bot flanks, retreats at the right time, chains abilities and holds a grudge.
 

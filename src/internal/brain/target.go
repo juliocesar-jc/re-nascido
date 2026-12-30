@@ -77,6 +77,7 @@ type sighting struct {
 	yaw   float64
 	still float64
 	gone  float64 // until when it is taken for dead (0 = it is not)
+	noWay float64 // until when it is left alone because no path leads to it
 	idle  bool    // it was taken for dead and is still there, as the same body: somebody alive who stands still
 }
 
@@ -116,7 +117,7 @@ func (b *Brain) Choose(now float64, me nav.Vec, bodies []Body) (Body, bool) {
 		}
 		s.name = x.Name
 		b.seen[x.Slot] = s
-		if s.gone == 0 && !x.Dead {
+		if s.gone == 0 && !x.Dead && (now >= s.noWay || dist2(me[0], me[2], x.X, x.Z) < 4 && b.sees(me, x)) {
 			live = append(live, x)
 		}
 	}
@@ -196,7 +197,11 @@ func (b *Brain) Choose(now float64, me nav.Vec, bodies []Body) (Body, bool) {
 		if seen == 0 {
 			seen = b.targetSince
 		}
-		gaveUp = now-seen > stickLost
+		patience := stickLost
+		if b.c.Tuned.Set {
+			patience = b.c.Tuned.Memory
+		}
+		gaveUp = now-seen > patience || now < b.seen[b.target].noWay
 		if !gaveUp {
 			if near >= 0 && near != at && bodies[near].Slot == b.social.lastAttacker && now-b.social.lastAttackerAt < 1.0 &&
 				dist2(me[0], me[2], bodies[at].X, bodies[at].Z) > 3.0 {

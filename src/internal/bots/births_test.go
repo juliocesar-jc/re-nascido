@@ -152,3 +152,73 @@ func handed(t *testing.T, cfg brain.Config) (n int) {
 }
 
 func at(s float64) time.Time { return time.Unix(1000, 0).Add(time.Duration(s * float64(time.Second))) }
+
+// holding runs armed for secs with one weapon in the bag, the game putting in hand what is asked for, and returns how
+// often the bot changed guns and when it first had the weapon ready with somebody in sight.
+func holding(w uint16, secs float64, see func(t float64) bool, dist float64) (changes int, ready float64) {
+	st := &botState{}
+	me := SlotPos{HasGear: true, Gear: Gear{Hand: 0x6000, Slots: [4]uint16{0x200, 0x6000, w, 0}}}
+	foe := brain.Body{Slot: 0}
+	for t := 1.0; t < secs; t += 0.025 {
+		if st.armed(t, me, foe, see(t), dist, true, true, 1) {
+			changes++
+		}
+		if me.Gear.Hand = 0x6000; st.arms.use != 0 && t > st.arms.since+0.3 {
+			me.Gear.Hand = w
+		}
+		if ready == 0 && see(t) && st.arms.use != 0 && st.arms.ready > 0 && t >= st.arms.ready {
+			ready = t
+		}
+	}
+	return
+}
+
+// A bot that walked for long with a weapon in hand still has it at once when somebody turns up, and one whose target
+// goes in and out of sight beyond its range does not keep changing guns.
+func TestCarryingAWeapon(t *testing.T) {
+	const tries = 60
+	for _, first := range []float64{12, 18, 25, 40} {
+		late := 0.0
+		for range tries {
+			_, ready := holding(0x7300, first+30, func(t float64) bool { return t > first }, 15)
+			if ready == 0 {
+				t.Fatalf("seen at %.0f s: never ready", first)
+			}
+			late += (ready - first) / tries
+		}
+		if late > 4 {
+			t.Errorf("seen at %.0f s: ready %.1f s later", first, late)
+		}
+	}
+	for w, dist := range map[uint16]float64{0x7400: 24, 0x7300: 27} {
+		if n, _ := holding(w, 60, func(t float64) bool { return int(t/1.5)%2 == 0 }, dist); n > 4 {
+			t.Errorf("%s: %d changes of gun in a minute with somebody %.0f m away", specials[w].name, n, dist)
+		}
+	}
+}
+
+// With no chance of a special weapon in the custom difficulty, a person's pickup gives the bots none either.
+func TestNoneWantedNoneShared(t *testing.T) {
+	c := brain.Defaults()
+	for _, arms := range []float64{0, 1} {
+		c.Tuned = brain.Tuned{Set: true, Arms: arms}
+		p := &Positions{HasItems: true, Slots: map[int]SlotPos{
+			0: {Name: "obj_RemoteSlot_0002_1", HasGear: true},
+			1: {Name: "obj_RemoteSlot_0102_1", HasGear: true}}}
+		h, st, ctx := rig(t, "survivor", "Leon", p)
+		h.slots[[2]uint32{ctx.PlayerNonce, ctx.BotNonce}] = 1
+		n := 0
+		ctx.Schedule = func(float64, func() []byte) { n++ }
+		for now := 1.0; now < 12; now += 0.05 {
+			if now > 2 {
+				s := p.Slots[0]
+				s.Gear.Slots[2] = 0x7300
+				p.Slots[0] = s
+			}
+			h.armUp(ctx, st, now, p, p.Slots[1], c, true, true)
+		}
+		if (n > 0) != (arms > 0) {
+			t.Errorf("chance %.0f: %d handed out", arms, n)
+		}
+	}
+}

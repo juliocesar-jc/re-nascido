@@ -66,6 +66,7 @@ const (
 	capsuleFar   = 80.0 // m: a capsule is worth crossing the map, it decides which creature the bot comes back as
 	errandFor    = 16.0 // s an errand may take
 	errandWait   = 1.5  // s standing on an item that is not handed over before giving up on it
+	errandIdle   = 2.5  // s on one spot, away from the item, before giving up on it: there is no way to it after all
 	errandSkip   = 25.0 // s an item that could not be had is left alone
 	errandFinish = 8.0  // m: this close it finishes the errand even under attack
 	capsuleRun   = 20.0 // m: the same for a capsule, which is worth a few hits
@@ -253,7 +254,7 @@ func (h *Handler) errands(host uint32, botNumber int, st *botState, t float64, m
 		case !there || e.item.Kind == ItemCapsule && e.capsules() >= maxCapsules: // gone, or no longer of any use
 			h.dropErrand(st)
 			e.next = t + 0.3
-		case t-e.since > e.limit || e.onItAt > 0 && t-e.onItAt > errandWait:
+		case t-e.since > e.limit || e.onItAt > 0 && t-e.onItAt > errandWait || t-e.since > errandIdle && d > 0.7 && st.brain.Idle(t) > errandIdle:
 			e.skip[e.item.Hash] = t + errandSkip
 			h.log("hostbot", "bot %d gives up on a %s after %.1f s (%.1f m away)", botNumber, e.item.Kind, t-e.since, d)
 			h.dropErrand(st)
@@ -263,7 +264,7 @@ func (h *Handler) errands(host uint32, botNumber int, st *botState, t float64, m
 			h.dropErrand(st)
 		}
 	}
-	if !e.on && t >= e.next && (dry || t-e.calmAt >= calmFor) && st.arms.use == 0 { // not with a launcher in hand
+	if !e.on && t >= e.next && (dry || t-e.calmAt >= calmFor) && (st.arms.use == 0 || !inView && !fighting) { // not in a fight with a launcher in hand
 		e.next = t + 0.6
 		claimed := map[byte]bool{}
 		h.mu.Lock()

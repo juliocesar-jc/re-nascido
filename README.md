@@ -46,7 +46,7 @@ O servidor oficial do Resident Evil Re:Verse foi desligado, e sem ele o jogo nã
 | **Conquistas** | Ganhe jogando, com aviso dentro do jogo, ou libere todas ou só as que quiser |
 | **Desbloqueios separados** | Conta no máximo, Passe Premium e pacotes que eram vendidos à parte, cada um com a sua opção |
 | **Amigos** | Uma lista de quem você conhece: quem está hospedando, quem entra direto e quem está bloqueado |
-| **Bots do seu jeito** | Quatro dificuldades (Fácil a Pesadelo), 11 personagens, personalidades e fúria, nomes e 16 ajustes finos |
+| **Bots do seu jeito** | Quatro dificuldades (Fácil a Pesadelo), 11 personagens, personalidades e fúria, nomes e ajustes finos para o bot humano e para a BOW |
 | **Três idiomas** | Português, inglês e espanhol, trocados na hora |
 | **Steam ou pasta** | Acha o jogo pela Steam ou usa a pasta que você apontar |
 | **Diagnóstico** | Um botão testa tudo e diz, em português claro, o que falta |
@@ -244,7 +244,7 @@ A dificuldade, o comportamento, o nome e o personagem de cada bot. Os personagen
 | Recarregar com | 0 a 40 tiros sobrando |
 | Chance de arma especial | 0 a 100% em cada vida |
 | Chance de cápsula | 0 a 100% em cada vida |
-| Busca por itens | 0 a 80 m |
+| Busca por ervas e munição | 0 a 80 m |
 
 E os do bot como **BOW**, a criatura em que ele volta depois de morrer:
 
@@ -253,12 +253,12 @@ E os do bot como **BOW**, a criatura em que ele volta depois de morrer:
 | Ajuste | Valores |
 |---|---|
 | Uso de habilidades | 0 a 100% |
-| Espera entre habilidades | 0 a 8 s |
+| Espera entre habilidades | 0 a 20 s |
 | Golpes seguidos | 1 a 8 |
 | Descanso entre sequências | 0 a 4 s |
 | Velocidade | 50 a 100% da velocidade da criatura |
-| Tempo de reação | 0,2 a 3,4 s |
-| Memória do alvo | 0 a 8 s |
+| Tempo de reação | 0 a 3 s |
+| Memória do alvo | 0 a 15 s |
 
 **Tática** vale para os dois lados: o quanto o bot cerca, foge na hora certa, combina habilidades e guarda rancor.
 

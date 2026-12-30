@@ -270,10 +270,10 @@ func chooseCreatureAttack(st *botState, aiLevel int, t, dist, dy float64, los, a
 	// the animation to end, so R1 and L1 are never ordered on the same tick.
 	setGap := func(kind string, hold, cd float64) {
 		lo, hi := abilityThink(aiLevel, skillLove, rage)
-		if st.tuned.Set {
-			lo, hi = st.tuned.Think, 2*st.tuned.Think+0.15
-		}
 		think := randBetween(lo, hi) / math.Max(0.25, skillChance)
+		if st.tuned.Set {
+			think = st.tuned.Think * randBetween(0.7, 1.3) // what the slider says
+		}
 		if kind == "ult" {
 			st.bowNextUlt = t + hold + cd + think
 			st.bowNextSkill = math.Max(st.bowNextSkill, t+hold+0.15)

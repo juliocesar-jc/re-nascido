@@ -24,6 +24,7 @@ The first final version of RE:NASCIDO.
 - **Smaller download:** the program went from 18.5 MB to about 11 MB, with nothing left out.
 
 ### Fixed
+- **Bots standing still for good:** a hard blow could throw a bot to a ledge or behind a rail, and it stayed there, with whoever was after it. Now it walks back, bots leave a target alone when there is no way to it, and give up sooner on an item they cannot reach.
 - **Human bots that walked while stunned or on the floor:** the body now stays where the game puts it until it is up again, just like yours.
 - **Changes that the launcher undid:** now and then, an option changed a moment ago went back to what it was, and the next change saved it that way.
 - **Bots standing on a virus capsule:** a bot that already had two kept trying to get a third one, because it did not count those it had been given.

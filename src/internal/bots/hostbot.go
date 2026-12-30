@@ -1474,7 +1474,7 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 			// Low-magazine trigger discipline: cap the next burst so a bot with a nearly empty magazine does not
 			// empty it in one spray; the tactical reload between bursts then refills instead of dry-firing.
 			st.brain.BurstCap = 0
-			if !creature && shootOn && !infiniteAmmo && reloadAt > 0 && cs.reloadT0 < 0 && cs.ammo <= reloadAt {
+			if !creature && shootOn && !infiniteAmmo && reloadAt > 0 && cs.reloadT0 < 0 && cs.ammo <= min(reloadAt, usualReload) {
 				st.brain.BurstCap = min(4, max(1, cs.ammo-1))
 			}
 			// Root full-body survivor skills and creature attack animations so commands do not fight the body
@@ -1596,7 +1596,7 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 					*st.bowFace = wrapAngle(*st.bowFace + max(-maxStep, min(maxStep, d)))
 					body, moveYaw, look = *st.bowFace, *st.bowFace, targetYaw
 				}
-				if t >= st.bowAtkUntil && someone && bowAtk != 0 {
+				if t >= st.bowAtkUntil && someone && bowAtk != 0 && (!cfg.Tuned.Set || dist < 2 || st.brain.Noticed(t)) {
 					aligned := math.Abs(wrapAngle(targetYaw-*st.bowFace)) < 0.55
 					rage := st.brain.RageAt(foe.Slot)
 					choice := chooseCreatureAttack(st, aiLevel, t, dist, foe.Y-p[1], st.brain.LOS, aligned, profile,

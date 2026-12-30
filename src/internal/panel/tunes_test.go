@@ -20,7 +20,7 @@ func TestOldCustomDifficultyGetsTheNewNumbers(t *testing.T) {
 	b, _ := json.Marshal(old)
 	os.WriteFile(p.r().PanelSettings(), b, 0o644)
 	s := p.load()
-	for k, want := range map[string]float64{"bow_skill": .35, "bow_memory": 6, "bow_reaction": 2, "dodge_every": 1.8, "bow_combo": 3, "arms_chance": .35, "reload_at": 12} {
+	for k, want := range map[string]float64{"bow_skill": .35, "bow_memory": 6, "bow_reaction": 0, "dodge_every": 1.8, "bow_combo": 3, "arms_chance": .4, "reload_at": 12} {
 		if got, _ := num(s.Bot[k]); math.Abs(got-want) > .001 {
 			t.Errorf("%s: %v, want %v", k, s.Bot[k], want)
 		}
