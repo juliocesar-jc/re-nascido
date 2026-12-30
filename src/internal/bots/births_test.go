@@ -65,6 +65,9 @@ func TestPeopleAreBornWithSomething(t *testing.T) {
 			if n > 2 || weapons[i] > 1 {
 				t.Fatalf("map %d: %d capsules and %d weapons in one life", stage, n, weapons[i])
 			}
+			if stage >= 4 && i > 0 && n+weapons[i]+capsules[i-1]+weapons[i-1] == 0 {
+				t.Errorf("map %d: nothing in two lives running", stage)
+			}
 			count[n]++
 			armed += weapons[i]
 			sent += n + weapons[i]

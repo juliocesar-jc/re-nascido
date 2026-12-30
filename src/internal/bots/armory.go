@@ -32,6 +32,7 @@ type armory struct {
 	bags  map[int]string // what each person carried at the last look
 	owed  []owed         // what the bots still get for those that people have picked up, one each
 	born  map[int]string // the body in which each person was last given what one is born with (births.go)
+	bare  map[int]bool   // the people whose last life began with nothing
 	gifts []gift
 }
 
@@ -112,7 +113,7 @@ func (h *Handler) survey(host, game uint32, hp *Positions, aiLevel int, now time
 				delete(h.armories, k)
 			}
 		}
-		a = &armory{bags: map[int]string{}, born: map[int]string{}}
+		a = &armory{bags: map[int]string{}, born: map[int]string{}, bare: map[int]bool{}}
 		h.armories[key] = a
 	}
 	bare := bareMaps[h.maps[key]]

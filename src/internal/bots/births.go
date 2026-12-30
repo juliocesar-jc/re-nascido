@@ -32,6 +32,9 @@ type gift struct {
 	weapon   uint16
 }
 
+// empty: born with nothing at all.
+func (g gift) empty() bool { return g.capsules == 0 && g.weapon == 0 }
+
 // onMap notes the map of a match.
 func (h *Handler) onMap(host, game uint32, stage int) {
 	h.mu.Lock()
@@ -55,10 +58,14 @@ func (h *Handler) births(host uint32, a *armory, hp *Positions, now time.Time) (
 			continue // a creature carries no gun: those get nothing
 		}
 		a.born[slot] = s.Name
-		g := gift{slot: slot, body: s.Name, at: now.Add(bornAfter), capsules: rand.IntN(3)}
-		if rand.Float64() < bornArmed && s.Gear.free() == 2 {
-			g.weapon = bornKinds[rand.IntN(len(bornKinds))]
+		g := gift{slot: slot, body: s.Name, at: now.Add(bornAfter)}
+		for again := true; again; again = a.bare[slot] && g.empty() { // never nothing twice running
+			g.capsules = rand.IntN(3)
+			if rand.Float64() < bornArmed && s.Gear.free() == 2 {
+				g.weapon = bornKinds[rand.IntN(len(bornKinds))]
+			}
 		}
+		a.bare[slot] = g.empty()
 		a.gifts = append(a.gifts, g)
 	}
 	var later []gift

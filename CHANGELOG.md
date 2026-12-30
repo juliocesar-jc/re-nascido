@@ -6,7 +6,7 @@ The first final version of RE:NASCIDO.
 
 ### Added
 - **Bots use the special weapons:** they go and get the launchers that turn up on the map about a minute into the match, walk with them in hand, fire their one round at somebody at the right distance and go back to their own gun. When you pick one up, a bot or two get the same one, and now and then a bot comes back with one. On every difficulty: more often, and sooner, the higher it is.
-- **Tutorial and Training area with something to fight for:** the game puts no special weapons on these two maps. There, each person is born with 0, 1 or 2 virus capsules and may be born with a special weapon, and so may the bots. It applies to matches with bots.
+- **Tutorial and Training area with something to fight for:** the game puts no special weapons on these two maps. There, each person is born with 0, 1 or 2 virus capsules and may be born with a special weapon, never with nothing two lives running, and so may the bots. It applies to matches with bots.
 - **Difficulty and every map from the F8 panel:** the difficulty changes without restarting anything, even in the middle of the match. Custom is among them, and its numbers are kept while you try the others. The maps are the same as in the launcher, with the Tutorial and the Training area. A change made in the launcher now counts at once too.
 - **Custom difficulty in two tabs, Human and BOW:** the creature has its own ability use, blows in a row, rest, speed, reaction and memory. There are also new settings for the special weapons, the capsules, the items, the dodges, the reload, the grudge, how many bots go after one target and how much they prefer players.
 - **Match duration with friends too:** whoever opens the server chooses from 1 to 30 minutes, and it can be changed while the server is open. It applies from the next match on. In a Passcode Match, it applies when you are the one who creates the room.
@@ -19,7 +19,7 @@ The first final version of RE:NASCIDO.
 - **The bot maps are also built on your PC**, from your game, the first time the server starts. It takes less than a second, and the result is the same as what used to come ready-made.
 - **Less of the game here:** the background images, the ready-made maps and the copy of the official server's response have left the repository. The program still includes a recorded network match, the numbers the game uses to recognize objects and each character's equipment, which the bots need to join the match.
 - **Library that reads the game file updated** (klauspost/compress 1.21.0), with the fix for two known security flaws.
-- **Tutorial and Training area as plain maps:** when you pick one of them for a match, the messages, the missions and the dummies stay out of it. The game's own tutorial and training, from its menu, did not change.
+- **Tutorial and Training area as plain maps:** when you pick one of them for a match, the messages, the missions and the dummies stay out of it, and so does the tutorial's lock that kept a player's creature from aiming and attacking. The game's own tutorial and training, from its menu, did not change.
 - **Bots wait for the countdown:** they stand still, without aiming or using abilities, until the round starts, just like you.
 - **Smaller download:** the program went from 18.5 MB to about 11 MB, with nothing left out.
 
