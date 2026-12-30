@@ -414,7 +414,8 @@ func (b *Brain) adoptTarget(x Body, now float64) {
 	}
 	if sameSlot {
 		// The same player changed form in front of the bot: notice quickly, but still like a person.
-		delay := math.Max(0.04, math.Min(0.14, b.c.Reaction[0]*0.35))
+		quick, _ := b.reaction()
+		delay := math.Max(0.04, math.Min(0.14, quick*0.35))
 		t := now + delay
 		b.seenSince = &t
 		b.nextChoice = now + 0.35

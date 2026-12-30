@@ -48,6 +48,18 @@ type Config struct {
 	AILevel int
 	// Own: the numbers are the player's own, so none of the limits that Easy and Medium put on them apply.
 	Own bool
+	// Tuned is what only the player's own difficulty sets. In ours it follows from AILevel, in the tables of
+	// internal/bots.
+	Tuned Tuned
+}
+
+// Tuned are the settings of the player's own difficulty that ours have no number for. Set tells them from none made.
+type Tuned struct {
+	Set                                     bool
+	Arms, Capsules, ItemRange               float64 // chance of a special weapon and of a capsule in a life; m to an item
+	Dodge, ReloadAt                         float64 // s between two dodges, rounds left at which it reloads in a lull
+	Skill, Think, Combo, Rest, Speed, React float64 // as a creature: use of abilities 0..1, s before one, blows in a row, s of rest after them, part of its real speed, s to react
+	Memory                                  float64 // as a creature: s it goes on after somebody out of sight
 }
 
 // Defaults match the panel and template smart defaults.
@@ -120,6 +132,15 @@ func FromMap(m map[string]any) Config {
 		c.MoveShoot = v
 	}
 	c.Own, _ = m["own_level"].(bool)
+	if _, made := m["bow_skill"].(float64); made && c.Own {
+		t := &c.Tuned
+		t.Set = true
+		for k, dst := range map[string]*float64{"arms_chance": &t.Arms, "capsule_chance": &t.Capsules, "item_range": &t.ItemRange, "dodge_every": &t.Dodge, "reload_at": &t.ReloadAt, "bow_skill": &t.Skill,
+			"bow_think": &t.Think, "bow_combo": &t.Combo, "bow_rest": &t.Rest, "bow_speed": &t.Speed, "bow_reaction": &t.React, "bow_memory": &t.Memory} {
+			f(k, dst)
+		}
+		c.DodgeCooldown = t.Dodge
+	}
 	return c
 }
 
@@ -283,6 +304,21 @@ func (b *Brain) SetConfig(c Config) { b.c = c }
 
 // Level is the difficulty the bot plays at.
 func (b *Brain) Level() int { return b.c.AILevel }
+
+// reaction is how long the bot takes to react, and memory how long it stays alert after losing sight of somebody.
+func (b *Brain) reaction() (lo, hi float64) {
+	if b.Melee && b.c.Tuned.Set {
+		return b.c.Tuned.React, b.c.Tuned.React + .4
+	}
+	return b.c.Reaction[0], b.c.Reaction[1]
+}
+
+func (b *Brain) memory() float64 {
+	if b.Melee && b.c.Tuned.Set {
+		return b.c.Tuned.Memory
+	}
+	return b.c.Memory
+}
 
 // Interrupt stops whatever the body was doing (it has been staggered or thrown). The bot goes on afterwards from where
 // the game leaves it, after the same one.
@@ -1100,7 +1136,7 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 	if b.LOS {
 		b.lostAt, b.sawAt, b.lastSeen = 0, now, nav.Vec{hx, hy, hz}
 		if b.seenSince == nil {
-			lo, hi := b.c.Reaction[0], b.c.Reaction[1]
+			lo, hi := b.reaction()
 			p := b.social.p
 			mood := 1 - 0.18*(p.Impulse-0.5) - 0.12*(p.Patience-0.5) - 0.18*math.Min(1, b.RageAt(b.target))
 			mood = math.Max(0.55, math.Min(1.3, mood))
@@ -1112,7 +1148,7 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 		if b.lostAt == 0 {
 			b.lostAt = now
 		}
-		if now-b.lostAt > b.c.Memory {
+		if now-b.lostAt > b.memory() {
 			b.seenSince, b.lostAt = nil, 0
 		}
 	}
@@ -1521,7 +1557,7 @@ func (b *Brain) Step(now, dt float64, h Host, resolved *nav.Vec) Action {
 				// no line of sight: push to the last place the target was seen, then to where it is
 				b.State, b.path = "push", nil
 				goal := nav.Vec{hx, hy, hz}
-				if b.sawAt > 0 && now-b.sawAt < b.c.Memory+1.5 && dist2(b.lastSeen[0], b.lastSeen[2], hx, hz) > 2 {
+				if b.sawAt > 0 && now-b.sawAt < b.memory()+1.5 && dist2(b.lastSeen[0], b.lastSeen[2], hx, hz) > 2 {
 					goal = b.lastSeen
 				}
 				if now >= b.nextPlan || len(b.path) == 0 {

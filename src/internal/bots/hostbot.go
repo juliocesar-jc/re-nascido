@@ -2,6 +2,7 @@ package bots
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
@@ -133,7 +134,8 @@ type botState struct {
 	skillBits         uint16  // survivor: St8c skillBits currently being held
 	skillFullBody     bool
 	cloakBit          uint16
-	keepUntil         [3]float64 // survivor: until when a slot's lasting effect keeps its Active bit (index = slot)
+	tuned             brain.Tuned // the settings that only the player's own difficulty has
+	keepUntil         [3]float64  // survivor: until when a slot's lasting effect keeps its Active bit (index = slot)
 	keepBits          [3]uint16
 	skillCtl          float64 // survivor: when the active skill's Ctl bit goes up (stream seconds, 0 = never)
 	stalkFrom         float64 // survivor: when the current walk-up under Stealth began
@@ -708,6 +710,7 @@ func (h *Handler) handleMsg(c *Ctx, st *botState, plain []byte, script map[strin
 	if i := bytes.Index(plain, readyToStart); i >= 0 && i+len(readyToStart) < len(plain) && !st.stageSeen {
 		st.stageSeen = true
 		got, want := int(plain[i+len(readyToStart)]), wantedStage(script)
+		h.onMap(c.PlayerNonce, c.Game, cmp.Or(want, got)) // the bot in slot 1 has it changed to the one wanted
 		if st.slot == 1 {
 			h.log("hostbot", "host announced stage %d (%s), wanted %d", got, Stages[got], want)
 			if want > 0 && got != want {
@@ -1168,6 +1171,14 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 	if v, ok := syn["reload_threshold"].(float64); ok && v >= 0 && v <= 50 {
 		reloadAt = int(v)
 	}
+	usualReload := reloadAt
+	tune := func() {
+		st.tuned, reloadAt = cfg.Tuned, usualReload
+		if cfg.Tuned.Set {
+			reloadAt = int(cfg.Tuned.ReloadAt)
+		}
+	}
+	tune()
 	t0 := time.Now().Add(300 * time.Millisecond)
 	h.log("hostbot", "bot %d input stream %.0f Hz (brain: roam)", c.BotNumber, hz)
 	key := [2]uint32{c.PlayerNonce, c.BotNonce}
@@ -1186,6 +1197,7 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 			h.log("hostbot", "bot %d: difficulty %d -> %d", c.BotNumber, aiLevel, next.AILevel)
 		}
 		syn, cfg, aiLevel, infiniteAmmo = now, next, next.AILevel, infinite
+		tune()
 		skillChance = math.Max(0, math.Min(1, cfg.SkillChance))
 		if v, ok := now["shoot"].(bool); ok {
 			shootOn = v
@@ -1241,7 +1253,7 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 				if st.kind == "creature" {
 					h.log("hostbot", "bot %d comes back as %s (capsules picked up %d, handed %d)", c.BotNumber, st.variant, st.errand.virus, st.gifts)
 				} else {
-					h.giftCapsules(c, st, aiLevel, syn)
+					h.giftCapsules(c, st, cfg, syn)
 				}
 				h.dropErrand(st)
 				st.errand = newErrands(t)
@@ -1280,6 +1292,10 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 			}
 			if bowSpeedOverride > 0 {
 				bowSpeed = bowSpeedOverride
+			}
+			bowSkills := skillChance
+			if cfg.Tuned.Set {
+				bowSpeed, bowSkills = bowSpeed*cfg.Tuned.Speed, cfg.Tuned.Skill
 			}
 			if creature != st.wasCreature {
 				st.wasCreature = creature
@@ -1395,10 +1411,10 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 				st.errand.dryAt = 0
 			}
 			up := !held && !still && !creature && have && me.Name == name && !(me.HasHP && me.HP <= 0)
-			h.armUp(c, st, t, hp, me, aiLevel, up)
+			h.armUp(c, st, t, hp, me, cfg, !held && !waiting, up)
 			if up {
 				h.errands(c.PlayerNonce, c.BotNumber, st, t, from, hp, me,
-					pressed(st, t, foe, someone, distFoe), someone && st.brain.LOS && distFoe < 22, limitedAmmo, dry, aiLevel)
+					pressed(st, t, foe, someone, distFoe), someone && st.brain.LOS && distFoe < 22, limitedAmmo, dry, cfg)
 				if cs.ammo <= 0 && cs.reloadT0 < 0 && shootOn && st.arms.use == 0 && !st.changing(t, me) {
 					// Rounds came in, or the magazine ran out at a moment when the hands were busy.
 					if infiniteAmmo {
@@ -1584,7 +1600,7 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 					aligned := math.Abs(wrapAngle(targetYaw-*st.bowFace)) < 0.55
 					rage := st.brain.RageAt(foe.Slot)
 					choice := chooseCreatureAttack(st, aiLevel, t, dist, foe.Y-p[1], st.brain.LOS, aligned, profile,
-						bowAtk, bowSpecial, bowUlt, bowHeavy, bowRange, bowPause, skillChance, st.mood.SkillLove, rage, rand.Float64())
+						bowAtk, bowSpecial, bowUlt, bowHeavy, bowRange, bowPause, bowSkills, st.mood.SkillLove, rage, rand.Float64())
 					if choice.bits != 0 {
 						st.bowAtkBits, st.bowAtkUntil, st.bowAtkLook = choice.bits, t+choice.hold, choice.lookAt
 						st.bowAtkKind, st.bowAtkAction = choice.kind, choice.action

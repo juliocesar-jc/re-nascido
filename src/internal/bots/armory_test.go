@@ -15,7 +15,7 @@ func TestWeaponMessage(t *testing.T) {
 	if !bytes.HasSuffix(up, unhexed(t, "cea2149808ce53007300ca424800000100c2")) || !bytes.HasSuffix(down, unhexed(t, "cea2149808ce53007300ca424800000101c2")) {
 		t.Errorf("%x\n%x", up, down)
 	}
-	if c := capsuleMsg(2, 0x501); !bytes.Equal(up[:len(up)-18], c[:len(c)-16]) {
+	if c := capsuleMsg(1, 2, 0x501); !bytes.Equal(up[:len(up)-18], c[:len(c)-16]) {
 		t.Errorf("not addressed like a capsule:\n%x\n%x", up, c)
 	}
 }
@@ -47,7 +47,7 @@ func handedOut(t *testing.T, level int, secs float64, each func(now float64, p *
 	}
 	for now := 1.0; now < secs; now += 0.05 {
 		each(now, p)
-		h.armUp(c, st, now, p, p.Slots[1], level, true)
+		h.armUp(c, st, now, p, p.Slots[1], brain.Config{AILevel: level}, true, true)
 	}
 	return n
 }
@@ -183,14 +183,14 @@ func TestEveryPickupIsOwed(t *testing.T) {
 					p.Slots[slot] = s
 				}
 			}
-			h.armUp(c, st, now, p, SlotPos{Name: "obj_RemoteSlot_0102_1"}, level, false)
+			h.armUp(c, st, now, p, SlotPos{Name: "obj_RemoteSlot_0102_1"}, brain.Config{AILevel: level}, true, false)
 		}
 		a := h.armories[[2]uint32{c.PlayerNonce, c.Game}]
 		if sent != 0 || a == nil || len(a.owed) != 2*each {
 			t.Fatalf("level %d: %d sent to a creature, owed %+v", level, sent, a)
 		}
 		for ; now < 20; now += 0.05 { // it is a survivor again
-			h.armUp(c, st, now, p, p.Slots[1], level, true)
+			h.armUp(c, st, now, p, p.Slots[1], brain.Config{AILevel: level}, true, true)
 		}
 		if sent == 0 {
 			t.Errorf("level %d: nothing came of it", level)
@@ -208,7 +208,7 @@ func TestFriendsAreToldOfAHandedWeapon(t *testing.T) {
 	h.armories = map[[2]uint32]*armory{{c.PlayerNonce, c.Game}: {bags: map[int]string{}, kinds: []uint16{0x7300}}}
 	var to []byte
 	c.Schedule = func(_ float64, make func() []byte) { make(); to = append(to, 0) }
-	h.armUp(c, st, 1, p, p.Slots[1], 3, true)
+	h.armUp(c, st, 1, p, p.Slots[1], brain.Config{AILevel: 3}, true, true)
 	if len(to) != 3 {
 		t.Errorf("%d messages, want the host's and two friends'", len(to))
 	}
@@ -304,7 +304,7 @@ func TestTwoWeaponsInOneLife(t *testing.T) {
 			if now > 2 {
 				bag(0, 0x7300)
 			}
-			h.armUp(c, st, now, p, p.Slots[1], 3, true)
+			h.armUp(c, st, now, p, p.Slots[1], brain.Config{AILevel: 3}, true, true)
 			if p.Slots[1].Gear.Slots[2] == 0 || st.share.echo != 0 { // nothing it can fire
 				held = 0
 				continue
@@ -313,7 +313,7 @@ func TestTwoWeaponsInOneLife(t *testing.T) {
 				fired++
 				held = 0
 				bag(1, 0)
-				h.armUp(c, st, now, p, p.Slots[1], 3, true)
+				h.armUp(c, st, now, p, p.Slots[1], brain.Config{AILevel: 3}, true, true)
 				if back && fired == 1 {
 					bag(1, 0x7300) // a herb
 				}

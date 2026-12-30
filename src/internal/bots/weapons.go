@@ -89,9 +89,9 @@ const (
 	tooNear     = 0.6  // of the nearest and
 	tooFar      = 1.2  // of the farthest distance it is taken out for: beyond these it is not fired
 	blindFor    = 25.0 // s it goes on with one while the game does not say what it carries
-	useFor      = 18.0 // s a bot goes on with one without getting a shot
-	putAway     = 0.5  // s after the round before the bot's own gun comes back
-	settleGun   = 0.35 // s from having it in hand to the first round
+	useFor      = 12.0 // s a bot goes on with one without getting a shot
+	putAway     = 0.9  // s after the round before the bot's own gun comes back
+	carryFrom   = 1.5  // of the nearest distance: with nobody in sight it walks with the weapon in hand from here on
 	badFor      = 0.5  // s of somebody too near (or too far) for it before the bot's own gun comes out
 	mostRounds  = 3    // rounds it tries when the game does not take the weapon away after one
 	backTries   = 4    // times it asks for its own gun
@@ -100,6 +100,10 @@ const (
 
 // weaponThink is how long somebody has to be in range before the bot thinks of its special weapon, by difficulty.
 var weaponThink = [4][2]float64{{2, 4.5}, {0.8, 2.2}, {0.8, 2}, {0.3, 1}}
+
+// settleGun is how long it has the weapon in hand before the first round, in s. In the matches of the project's owner
+// a weapon was in a bot's hand for two seconds in all, and nobody saw it.
+var settleGun = [4]float64{1.2, 1.0, 0.8, 0.6}
 
 // armed decides whether the special weapon comes out or goes away. free: the bot has nothing better to do than taking
 // one out. hands: it can change guns at all, it is not in the middle of a roll or of an ability.
@@ -121,7 +125,7 @@ func (st *botState) armed(t float64, me SlotPos, foe brain.Body, inSight bool, d
 			return false // the body is still in the middle of firing it
 		}
 		if a.ready == 0 && !gone && me.Gear.Hand == a.use { // before anything else: it may have come while the bot was down
-			a.ready = t + settleGun
+			a.ready = t + settleGun[max(0, min(3, aiLevel))]
 		}
 		s := specials[a.use]
 		if !inSight || dist >= s.from*tooNear && dist <= s.to*tooFar {
@@ -161,7 +165,7 @@ func (st *botState) armed(t float64, me SlotPos, foe brain.Body, inSight bool, d
 	for i := 2; i < 4; i++ {
 		w := me.Gear.Slots[i]
 		s, known := specials[w]
-		if !known || !inSight || dist < s.from || dist > s.to {
+		if fire, carry := inSight && dist >= s.from && dist <= s.to, !inSight && dist > s.from*carryFrom; !known || !fire && !carry {
 			continue
 		}
 		if a.sawAt == 0 || a.target != foe.Slot {
@@ -174,7 +178,7 @@ func (st *botState) armed(t float64, me SlotPos, foe brain.Body, inSight bool, d
 		*a = arms{use: w, slot: i, since: t, order: t + drawFor, target: foe.Slot}
 		return true
 	}
-	if !inSight {
+	if dist == 0 { // after nobody
 		a.sawAt = 0
 	}
 	return false

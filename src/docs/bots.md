@@ -179,7 +179,12 @@ and, for creatures, **chase**.
   for it with CHANGE_WEAPON and, from then on, its type and place in `weaponSync`; the game puts it in hand in some 0.3 s. It is put away when somebody gets too
   near for it, and nothing else that needs the hands (a reload, an ability) starts until the bot has its own gun back.
   Bots are also handed some (`armory.go`): one or two when a person picks one up, and now and then one in a life, once they
-  have begun to turn up in the match.
+  have begun to turn up in the match. With nobody in sight the bot walks with the weapon in hand, and holds it for a moment
+  before it fires (`settleGun`).
+- **Born with something** (`births.go`): on the Tutorial (4) and the Training area (5) the game puts no special weapon. A bot hands each new
+  body of a person 0 to 2 capsules and, in one life out of three, a special weapon; the bots get theirs at birth there.
+- **Custom difficulty** (`own_level`): `brain.Tuned` holds the settings that ours have no number for, those of the creature among them
+  (`bow_*`). They are only read with `own_level` on; ours keep to their tables.
 - **Down**: while the game has a survivor staggered, thrown or on the floor (`SlotPos.Down`), its bot sends the body's own place
   and nothing else.
 - **A person alone** (`brain/visit.go`): with nobody within 24 m of a person for half a second, the nearest one or two bots with no

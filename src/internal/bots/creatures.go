@@ -3,6 +3,8 @@ package bots
 import (
 	"math"
 	"strings"
+
+	"renascido/internal/brain"
 )
 
 // Creature (bioweapon) abilities.
@@ -221,6 +223,16 @@ func comboPlan(aiLevel int) (int, int, float64) {
 	}
 }
 
+// ownCombo is the same for the player's own difficulty: blows in a row and s of rest.
+func ownCombo(t brain.Tuned, pause [2]float64) (int, int, float64) {
+	hi := max(1, int(t.Combo))
+	lo := max(1, hi-1)
+	if hi >= 5 {
+		lo = hi - 2
+	}
+	return lo, hi, t.Rest * 2 / (pause[0] + pause[1])
+}
+
 // creatureChoice is the attack selected for the next input window.
 type creatureChoice struct {
 	bits   uint16
@@ -258,6 +270,9 @@ func chooseCreatureAttack(st *botState, aiLevel int, t, dist, dy float64, los, a
 	// the animation to end, so R1 and L1 are never ordered on the same tick.
 	setGap := func(kind string, hold, cd float64) {
 		lo, hi := abilityThink(aiLevel, skillLove, rage)
+		if st.tuned.Set {
+			lo, hi = st.tuned.Think, 2*st.tuned.Think+0.15
+		}
 		think := randBetween(lo, hi) / math.Max(0.25, skillChance)
 		if kind == "ult" {
 			st.bowNextUlt = t + hold + cd + think
@@ -363,6 +378,9 @@ func chooseCreatureAttack(st *botState, aiLevel int, t, dist, dy float64, los, a
 	if readyAction && normalOK {
 		if dist <= bowRange {
 			lo, hi, rest := comboPlan(aiLevel)
+			if st.tuned.Set {
+				lo, hi, rest = ownCombo(st.tuned, pause)
+			}
 			if st.bowCombo <= 0 {
 				st.bowCombo = lo + int(roll*float64(hi-lo+1))
 			}

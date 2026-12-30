@@ -49,6 +49,7 @@ type Handler struct {
 	lowestBot  map[uint32]int
 	kinds      map[bodyKindKey]bodyKindSeen // survivor or creature, by body name, for targeting
 	armories   map[[2]uint32]*armory        // the special weapons of each match, by host and game
+	maps       map[[2]uint32]int            // and the map it is on (Stages)
 	grudges    map[grudgeKey]int            // deaths of a bot to a player slot, kept for the launcher session
 	moods      map[socialKey]moodState      // random-moment personality per bot slot
 	scriptMT   int64

@@ -1,0 +1,154 @@
+package bots
+
+import (
+	"bytes"
+	"math"
+	"testing"
+	"time"
+
+	"renascido/internal/brain"
+	"renascido/internal/netid"
+)
+
+// bornMatch plays lives of a person in slot 0 on a map, with one bot (a creature, all the way) there to hand things over,
+// and returns what each life was given: capsules and special weapons.
+func bornMatch(t *testing.T, stage, lives int, on bool) (capsules, weapons []int, told int) {
+	p := &Positions{HasItems: true, Slots: map[int]SlotPos{
+		0: {HasGear: true, HasHP: true, HP: 600, MaxHP: 600},
+		1: {Name: "obj_RemoteSlot_0103_1"}}}
+	h, st, c := rig(t, "creature", "Tyrant", p)
+	h.slots[[2]uint32{c.PlayerNonce, c.BotNonce}] = 1
+	st.met[3] = "abcd" // a friend plays too
+	h.onMap(c.PlayerNonce, c.Game, stage)
+	me := be32(netid.ID("RPC", "RemoteSlot_00"))
+	c.Schedule = func(_ float64, make func() []byte) {
+		make()
+		told++
+	}
+	for life := range lives {
+		s := p.Slots[0]
+		s.Name = "obj_RemoteSlot_0002_" + string(rune('A'+life%26)) + string(rune('A'+life/26))
+		p.Slots[0] = s
+		h.mu.Lock()
+		a := h.survey(c.PlayerNonce, c.Game, p, 1, at(float64(life)*10))
+		n, w := 0, 0
+		if bareMaps[h.maps[[2]uint32{c.PlayerNonce, c.Game}]] && on {
+			for now := 0.0; now < 3; now += 0.1 {
+				for _, g := range h.births(c.PlayerNonce, a, p, at(float64(life)*10+now)) {
+					n += g.capsules
+					if g.weapon != 0 {
+						w++
+					}
+					h.mu.Unlock()
+					h.give(c, st, g)
+					h.mu.Lock()
+				}
+			}
+		}
+		h.mu.Unlock()
+		capsules, weapons = append(capsules, n), append(weapons, w)
+	}
+	if m := capsuleMsg(1, 0, 0x501); !bytes.Contains(m, me) {
+		t.Error("not addressed to the person's body")
+	}
+	return
+}
+
+// On the maps with nothing lying about, a person is born with none, one or two capsules, each as often, and now and then
+// with a special weapon; once in a life, and the friends' games hear of it too. On the others nothing changes.
+func TestPeopleAreBornWithSomething(t *testing.T) {
+	const lives = 600
+	for stage := range Stages {
+		capsules, weapons, told := bornMatch(t, stage, lives, true)
+		count, armed, sent := [3]int{}, 0, 0
+		for i, n := range capsules {
+			if n > 2 || weapons[i] > 1 {
+				t.Fatalf("map %d: %d capsules and %d weapons in one life", stage, n, weapons[i])
+			}
+			count[n]++
+			armed += weapons[i]
+			sent += n + weapons[i]
+		}
+		if stage < 4 {
+			if count[0] != lives || armed != 0 || told != 0 {
+				t.Errorf("map %d: %v, %d armed", stage, count, armed)
+			}
+			continue
+		}
+		for n, c := range count {
+			if math.Abs(float64(c)/lives-1.0/3) > .08 {
+				t.Errorf("map %d: %d lives with %d capsules of %d", stage, c, n, lives)
+			}
+		}
+		if math.Abs(float64(armed)/lives-bornArmed) > .08 {
+			t.Errorf("map %d: %d lives with a weapon", stage, armed)
+		}
+		if told != 2*sent {
+			t.Errorf("map %d: %d messages for %d things and two games", stage, told, sent)
+		}
+	}
+}
+
+// Nothing is given to a body that died or changed before its time, nor to a creature.
+func TestNothingForADeadBody(t *testing.T) {
+	p := &Positions{Slots: map[int]SlotPos{0: {Name: "obj_RemoteSlot_0002_1", HasGear: true, HasHP: true, HP: 600}, 2: {Name: "obj_RemoteSlot_0203_1"}}}
+	h, _, c := rig(t, "survivor", "Leon", &Positions{Slots: map[int]SlotPos{0: {Name: "x"}, 1: {Name: "obj_RemoteSlot_0102_1"}}})
+	a := &armory{bags: map[int]string{}, born: map[int]string{}}
+	if due := h.births(c.PlayerNonce, a, p, at(0)); len(due) != 0 || len(a.gifts) != 1 {
+		t.Fatalf("%v, planned %v", due, a.gifts)
+	}
+	s := p.Slots[0]
+	s.HP = 0
+	p.Slots[0] = s
+	if due := h.births(c.PlayerNonce, a, p, at(5)); len(due) != 0 || len(a.gifts) != 0 {
+		t.Errorf("%v, planned %v", due, a.gifts)
+	}
+}
+
+// The numbers of the custom difficulty are used, and those of ours are left as they are.
+func TestOwnNumbersAreUsed(t *testing.T) {
+	syn := map[string]any{"ai_level": 1.0, "arms_chance": 1.0, "capsule_chance": 1.0, "item_range": 5.0, "dodge_every": 7.0, "reload_at": 30.0, "bow_skill": .5,
+		"bow_think": 4.0, "bow_combo": 6.0, "bow_rest": 2.3, "bow_speed": .7, "bow_reaction": 2.0, "bow_memory": 6.0}
+	if c := brain.FromMap(syn); c.Tuned.Set || c.DodgeCooldown == 7 || errandRange(c) != 29 {
+		t.Errorf("one of ours took them: %+v", c)
+	}
+	syn["own_level"] = true
+	c := brain.FromMap(syn)
+	if !c.Tuned.Set || c.DodgeCooldown != 7 || errandRange(c) != 5 {
+		t.Fatalf("%+v", c)
+	}
+	if lo, hi, rest := ownCombo(c.Tuned, [2]float64{.8, 1.5}); lo != 4 || hi != 6 || math.Abs(rest*1.15-2.3) > .001 {
+		t.Error(lo, hi, rest)
+	}
+	for level, want := range [4][2]int{{1, 2}, {2, 3}, {3, 4}, {3, 5}} { // it begins as the one in use
+		if lo, hi, _ := ownCombo(brain.Tuned{Combo: float64(want[1])}, [2]float64{.8, 1.5}); lo != want[0] || hi != want[1] {
+			t.Errorf("level %d: %d to %d blows, ours has %v", level, lo, hi, want)
+		}
+	}
+	if n := handed(t, c); n != 1 {
+		t.Errorf("%d weapons with the chance at its most", n)
+	}
+	c.Tuned.Arms = 0
+	if n := handed(t, c); n != 0 {
+		t.Errorf("%d weapons with none wanted", n)
+	}
+}
+
+func handed(t *testing.T, cfg brain.Config) (n int) {
+	p := &Positions{HasItems: true, Items: []Item{{Hash: 1, Kind: ItemWeapon, Weapon: 0x7300, X: 90}}, Slots: map[int]SlotPos{
+		1: {Name: "obj_RemoteSlot_0102_1", HP: 600, MaxHP: 600, HasHP: true, HasGear: true}}}
+	h, st, c := rig(t, "survivor", "Leon", p)
+	h.slots[[2]uint32{c.PlayerNonce, c.BotNonce}] = 1
+	c.Schedule = func(float64, func() []byte) {
+		n++
+		s := p.Slots[1]
+		s.Gear.Slots[2] = st.share.what
+		p.Slots[1] = s
+	}
+	for now := 1.0; now < 9; now += 0.05 {
+		h.armUp(c, st, now, p, p.Slots[1], cfg, true, true)
+	}
+	return n
+}
+
+func at(s float64) time.Time { return time.Unix(1000, 0).Add(time.Duration(s * float64(time.Second))) }

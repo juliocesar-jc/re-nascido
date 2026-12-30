@@ -7,6 +7,7 @@ import (
 	"slices"
 	"time"
 
+	"renascido/internal/brain"
 	"renascido/internal/msgpack"
 	"renascido/internal/netid"
 )
@@ -20,7 +21,7 @@ import (
 // armShare is how many bots get one when a person does, and armChance the chance of one in a life, by difficulty.
 var (
 	armShare  = [4]int{1, 1, 2, 2}
-	armChance = [4]float64{.10, .22, .28, .35}
+	armChance = [4]float64{.20, .35, .40, .45}
 )
 
 const shareFor = 25 * time.Second // how long a bot may take to be there for the one a person's pickup gives it
@@ -30,6 +31,8 @@ type armory struct {
 	kinds []uint16       // those that have turned up
 	bags  map[int]string // what each person carried at the last look
 	owed  []owed         // what the bots still get for those that people have picked up, one each
+	born  map[int]string // the body in which each person was last given what one is born with (births.go)
+	gifts []gift
 }
 
 type owed struct {
@@ -109,8 +112,12 @@ func (h *Handler) survey(host, game uint32, hp *Positions, aiLevel int, now time
 				delete(h.armories, k)
 			}
 		}
-		a = &armory{bags: map[int]string{}}
+		a = &armory{bags: map[int]string{}, born: map[int]string{}}
 		h.armories[key] = a
+	}
+	bare := bareMaps[h.maps[key]]
+	if bare && len(a.kinds) == 0 {
+		a.kinds = append(a.kinds, bornKinds...)
 	}
 	add := func(w uint16) {
 		if specials[w].name != "" && !slices.Contains(a.kinds, w) {
@@ -122,12 +129,7 @@ func (h *Handler) survey(host, game uint32, hp *Positions, aiLevel int, now time
 			add(it.Weapon)
 		}
 	}
-	bots := map[int]bool{}
-	for k, slot := range h.slots {
-		if k[0] == host {
-			bots[slot] = true
-		}
-	}
+	bots := h.botSlots(host)
 	for slot, s := range hp.Slots {
 		if bots[slot] || !s.HasGear {
 			continue
@@ -143,7 +145,9 @@ func (h *Handler) survey(host, game uint32, hp *Positions, aiLevel int, now time
 		fmt.Sscanf(had, "%s %x %x", &name, &before[0], &before[1])
 		for i, w := range s.Gear.Slots[2:] {
 			if w != 0 && name == s.Name && w != before[i] && specials[w].name != "" {
-				add(w)
+				if add(w); bare {
+					continue // the one it was born with
+				}
 				n := armShare[max(0, min(3, aiLevel))]
 				for range n {
 					a.owed = append(a.owed, owed{w, now.Add(shareFor)})
@@ -156,9 +160,10 @@ func (h *Handler) survey(host, game uint32, hp *Positions, aiLevel int, now time
 	return a
 }
 
-// armUp hands the bot a special weapon when its time has come. up: its body is a survivor on its feet and in the round.
+// armUp hands the bot a special weapon when its time has come. on: the round has begun. up: its body is a survivor on
+// its feet and in the round.
 // What the people pick up is looked at in any case: it may be the only bot there is.
-func (h *Handler) armUp(c *Ctx, st *botState, t float64, hp *Positions, me SlotPos, aiLevel int, up bool) {
+func (h *Handler) armUp(c *Ctx, st *botState, t float64, hp *Positions, me SlotPos, cfg brain.Config, on, up bool) {
 	if hp == nil {
 		return
 	}
@@ -173,9 +178,17 @@ func (h *Handler) armUp(c *Ctx, st *botState, t float64, hp *Positions, me SlotP
 	}
 	s.look = t + 0.2
 	h.mu.Lock()
-	a := h.survey(c.PlayerNonce, c.Game, hp, aiLevel, time.Now())
+	a := h.survey(c.PlayerNonce, c.Game, hp, cfg.AILevel, time.Now())
 	kinds, left := slices.Clone(a.kinds), len(a.owed)
+	var due []gift
+	bare := bareMaps[h.maps[[2]uint32{c.PlayerNonce, c.Game}]]
+	if bare && on {
+		due = h.births(c.PlayerNonce, a, hp, time.Now())
+	}
 	h.mu.Unlock()
+	for _, g := range due {
+		h.give(c, st, g)
+	}
 	if !up || !me.HasGear {
 		return
 	}
@@ -190,8 +203,15 @@ func (h *Handler) armUp(c *Ctx, st *botState, t float64, hp *Positions, me SlotP
 	}
 	if !s.decided && len(kinds) > 0 {
 		s.decided = true
-		if rand.Float64() < armChance[max(0, min(3, aiLevel))] {
-			s.at = t + randBetween(2, 6)
+		chance, after := armChance[max(0, min(3, cfg.AILevel))], [2]float64{2, 6}
+		if bare {
+			chance, after = bornArmed, [2]float64{0.5, 1.5}
+		}
+		if cfg.Tuned.Set {
+			chance = cfg.Tuned.Arms
+		}
+		if rand.Float64() < chance {
+			s.at = t + randBetween(after[0], after[1])
 		}
 	}
 	if left == 0 {
@@ -229,16 +249,18 @@ func (h *Handler) armUp(c *Ctx, st *botState, t float64, hp *Positions, me SlotP
 	}
 	s.given, s.what, s.kind = t, w, 0 // the one before is forgotten: this one is not that one given back
 	down := me.Gear.Slots[2] != 0
-	send := func(to int) func() []byte {
-		st.syncSerial = (st.syncSerial + 1) & 0xff
-		return h.sendReliable(c, st, weaponMsg(1<<to, st.slot, 0x500+st.syncSerial, w, down), 0x31, "special weapon")
-	}
-	c.Schedule(0, send(0))
-	// The host tells every game about a weapon that a body picks up, but not about this one: the friends' games are told
-	// by the bot itself. The host only passes a message on to those the bot has been introduced to (guest.go).
-	for to := 1; to < len(st.met); to++ {
-		if to != st.slot && st.met[to] != "" {
-			c.Schedule(0.02*float64(to), send(to))
+	h.tellAll(c, st, 0, "special weapon", func(to byte, serial int) []byte { return weaponMsg(to, st.slot, serial, w, down) })
+}
+
+// tellAll sends the same news of an item to the host and to every friend's game. The host tells them all about an item
+// that a body picks up, but not about one that is handed: the bot tells the others itself. The host only passes a message
+// on to those the bot has been introduced to (guest.go).
+func (h *Handler) tellAll(c *Ctx, st *botState, delay float64, what string, msg func(to byte, serial int) []byte) {
+	for to := range len(st.met) {
+		if to != 0 && (to == st.slot || st.met[to] == "") {
+			continue
 		}
+		st.syncSerial = (st.syncSerial + 1) & 0xff
+		c.Schedule(delay+0.02*float64(to), h.sendReliable(c, st, msg(1<<to, 0x500+st.syncSerial), 0x31, what))
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math/rand/v2"
 
+	"renascido/internal/brain"
 	"renascido/internal/msgpack"
 	"renascido/internal/netid"
 )
@@ -24,25 +25,29 @@ var giftChance = [4][2]float64{{.10, 0}, {.42, .12}, {.45, .12}, {.75, .25}}
 // giftDelays: s after the body appears. A survivor bot lives for some 15 s.
 var giftDelays = [2]float64{4, 6}
 
-func capsuleMsg(slot, serial int) []byte {
-	m := append([]byte{0xdd, 0, 0, 0, 8}, msgpack.Marshal([]any{0, msgpack.Bin{1}, 4, serial, 0})...)
+func capsuleMsg(to byte, slot, serial int) []byte {
+	m := append([]byte{0xdd, 0, 0, 0, 8}, msgpack.Marshal([]any{0, msgpack.Bin{to}, 4, serial, 0})...)
 	m = append(append(m, 0xce), be32(netid.ID("RPC", fmt.Sprintf("RemoteSlot_%02d", slot)))...)
 	return append(m, 0xce, 0xa2, 0x14, 0x98, 0x08, 0xcd, 0x01, 0x5d, 0xca, 0x42, 0x48, 0, 0, 1, 0xff, 0xc2)
 }
 
 // giftCapsules plans the capsules of a new survivor body.
-func (h *Handler) giftCapsules(c *Ctx, st *botState, aiLevel int, syn map[string]any) {
+func (h *Handler) giftCapsules(c *Ctx, st *botState, cfg brain.Config, syn map[string]any) {
 	st.gifts = 0
 	if on, set := syn["bot_capsules"].(bool); set && !on || st.char == nil {
 		return
 	}
 	name := st.char.Name
-	for i, p := range giftChance[max(0, min(3, aiLevel))] {
+	chance := giftChance[max(0, min(3, cfg.AILevel))]
+	if cfg.Tuned.Set {
+		chance = [2]float64{cfg.Tuned.Capsules, cfg.Tuned.Capsules / 3} // as in ours, about
+	}
+	for i, p := range chance {
 		if rand.Float64() >= p {
 			return
 		}
 		st.syncSerial = (st.syncSerial + 1) & 0xff
-		send := h.sendReliable(c, st, capsuleMsg(st.slot, 0x500+st.syncSerial), 0x31, "capsule")
+		send := h.sendReliable(c, st, capsuleMsg(1, st.slot, 0x500+st.syncSerial), 0x31, "capsule")
 		c.Schedule(giftDelays[i], func() []byte {
 			if st.char == nil || st.char.Name != name || st.kind != "survivor" {
 				return nil // it died first

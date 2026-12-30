@@ -228,11 +228,11 @@ func TestErrandSurvivesBeingSeen(t *testing.T) {
 	st.errand = newErrands(0)
 	st.errand.on, st.errand.item, st.errand.limit = true, item, errandFor
 	self := SlotPos{HP: 600, MaxHP: 600, HasHP: true}
-	h.errands(50, 1, st, 5, a, p, self, false, true, true, false, 3)
+	h.errands(50, 1, st, 5, a, p, self, false, true, true, false, brain.Config{AILevel: 3})
 	if !st.errand.on || st.brain.Errand == nil {
 		t.Fatal("called off the errand for somebody across the room")
 	}
-	h.errands(50, 1, st, 5.1, a, p, self, true, true, true, false, 3)
+	h.errands(50, 1, st, 5.1, a, p, self, true, true, true, false, brain.Config{AILevel: 3})
 	if st.errand.on {
 		t.Fatal("walks on under fire with 30 m to go")
 	}
@@ -276,7 +276,7 @@ func TestSkillsWaitForTheirMoment(t *testing.T) {
 
 // The capsule message carries, value for value, what the host sent slot 1 when it walked onto one (2026-12-28).
 func TestCapsuleMessage(t *testing.T) {
-	m := capsuleMsg(1, 0x501)
+	m := capsuleMsg(1, 1, 0x501)
 	seen := "ce20f4e65fcea2149808cd015dca4248000001ffc2"
 	if got := hex.EncodeToString(m); !strings.HasSuffix(got, seen) || !strings.HasPrefix(got, "dd000000089500c4010104cd050100") {
 		t.Fatalf("%s", got)
@@ -291,14 +291,14 @@ func TestBotsAreHandedCapsules(t *testing.T) {
 			_, st, c := rig(t, "survivor", "Leon", &Positions{})
 			n := 0
 			c.Schedule = func(delay float64, make func() []byte) { n++ }
-			(&Handler{}).giftCapsules(c, st, ai, nil)
+			(&Handler{}).giftCapsules(c, st, brain.Config{AILevel: ai}, nil)
 			if n == 0 {
 				none++
 			}
 			if n == 2 {
 				two++
 			}
-			if (&Handler{}).giftCapsules(c, st, ai, map[string]any{"bot_capsules": false}); st.gifts != 0 {
+			if (&Handler{}).giftCapsules(c, st, brain.Config{AILevel: ai}, map[string]any{"bot_capsules": false}); st.gifts != 0 {
 				t.Fatal("handed out while off")
 			}
 		}
@@ -327,7 +327,7 @@ func TestNothingIsHandedToABotThatFoundOne(t *testing.T) {
 					sent++
 				}
 			}
-			h.giftCapsules(c, st, 3, nil)
+			h.giftCapsules(c, st, brain.Config{AILevel: 3}, nil)
 		}
 		if (sent > 0) != (found == 0) {
 			t.Errorf("found %d: handed %d", found, sent)

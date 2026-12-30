@@ -97,7 +97,12 @@ func newErrands(t float64) errandState {
 }
 
 // errandRange is how far a bot goes for something: a beginner takes what it sees, the better ones know the map.
-func errandRange(aiLevel int) float64 { return 22 + 7*float64(aiLevel) }
+func errandRange(cfg brain.Config) float64 {
+	if cfg.Tuned.Set {
+		return cfg.Tuned.ItemRange
+	}
+	return 22 + 7*float64(cfg.AILevel)
+}
 
 // wants says how badly the bot needs a kind of item: 0 not at all, lower is sooner.
 func (e *errandState) wants(k ItemKind, health float64, hasHealth, limited bool, t float64) int {
@@ -202,7 +207,7 @@ func (e *errandState) pick(t float64, me nav.Vec, items []Item, health float64, 
 
 // errands keeps the bot's shopping going for this tick and leaves the spot to walk to in the brain.
 func (h *Handler) errands(host uint32, botNumber int, st *botState, t float64, me nav.Vec, hp *Positions, self SlotPos,
-	fighting, inView, limited, dry bool, aiLevel int) {
+	fighting, inView, limited, dry bool, cfg brain.Config) {
 	e := &st.errand
 	st.brain.Errand = nil
 	if inView || fighting {
@@ -279,7 +284,7 @@ func (h *Handler) errands(host uint32, botNumber int, st *botState, t float64, m
 				}
 			}
 		}
-		if it, ok := e.pick(t, me, items, health, self.HasHP, limited, errandRange(aiLevel), claimed, st.brain.Reach); ok {
+		if it, ok := e.pick(t, me, items, health, self.HasHP, limited, errandRange(cfg), claimed, st.brain.Reach); ok {
 			h.mu.Lock()
 			e.on, e.item, e.since, e.onItAt = true, it, t, 0
 			e.limit = errandFor + math.Max(0, math.Hypot(it.X-me[0], it.Z-me[2])-25)/2.5
