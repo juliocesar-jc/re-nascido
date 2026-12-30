@@ -5,8 +5,8 @@
 The first final version of RE:NASCIDO.
 
 ### Added
-- **Bots use the special weapons:** they go and get the launchers that turn up on the map about a minute into the match, take them out against somebody at the right distance, fire their one round and go back to their own gun. On every difficulty; the higher it is, the sooner they do it.
-- **Difficulty from the F8 panel:** it changes without restarting anything, even in the middle of the match. A change made in the launcher now counts at once too, and the Custom difficulty is kept while you try the others.
+- **Bots use the special weapons:** they go and get the launchers that turn up on the map about a minute into the match, take them out against somebody at the right distance, fire their one round and go back to their own gun. When you pick one up, a bot or two get the same one, and now and then a bot comes back with one. On every difficulty: more often, and sooner, the higher it is.
+- **Difficulty from the F8 panel:** it changes without restarting anything, even in the middle of the match. Custom is among them, and its numbers are kept while you try the others. A change made in the launcher now counts at once too.
 - **Match duration with friends too:** whoever opens the server chooses from 1 to 30 minutes, and it can be changed while the server is open. It applies from the next match on. In a Passcode Match, it applies when you are the one who creates the room.
 - **Premium Pass and packs each with their own option**, right below "Max out the account". Each one turns on and off by itself. Both come turned on, as before.
 
@@ -22,6 +22,8 @@ The first final version of RE:NASCIDO.
 - **Smaller download:** the program went from 18.5 MB to about 11 MB, with nothing left out.
 
 ### Fixed
+- **Human bots that walked while stunned or on the floor:** the body now stays where the game puts it until it is up again, just like yours.
+- **Changes that the launcher undid:** now and then, an option changed a moment ago went back to what it was, and the next change saved it that way.
 - **Bots standing on a virus capsule:** a bot that already had two kept trying to get a third one, because it did not count those it had been given.
 - **Bots that aimed without firing on Medium:** the pause between two bursts could last over two seconds with the gun on you. Now it lasts about one at the most.
 - **Bots that lived rolling on Easy:** they dodge far less.
