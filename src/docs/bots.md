@@ -182,7 +182,7 @@ and, for creatures, **chase**.
   have begun to turn up in the match. With nobody in sight the bot walks with the weapon in hand, and holds it for a moment
   before it fires (`settleGun`).
 - **Born with something** (`births.go`): on the Tutorial (4) and the Training area (5) the game puts no special weapon. A bot hands each new
-  body of a person 0 to 2 capsules and, in one life out of three, a special weapon; the bots get theirs at birth there.
+  body of a person 0 to 2 capsules and, in one life out of two, a special weapon; the bots get theirs at birth there.
 - **Custom difficulty** (`own_level`): `brain.Tuned` holds the settings that ours have no number for, those of the creature among them
   (`bow_*`). They are only read with `own_level` on; ours keep to their tables.
 - **Down**: while the game has a survivor staggered, thrown or on the floor (`SlotPos.Down`), its bot sends the body's own place

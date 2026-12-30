@@ -18,7 +18,7 @@ var bareMaps = map[int]bool{4: true, 5: true}
 var bornKinds = []uint16{0x7000, 0x7200, 0x7201, 0x7300, 0x7301, 0x7400}
 
 const (
-	bornArmed = .35 // chance of a special weapon in a life, the same for people and bots
+	bornArmed = .5 // chance of a special weapon in a life, the same for people and bots
 	bornAfter = 700 * time.Millisecond
 	bornGap   = 0.6 // s between two things
 )
