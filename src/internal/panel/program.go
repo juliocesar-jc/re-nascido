@@ -65,6 +65,16 @@ func (p *Panel) prepare(s Settings, look, mayCloseSteam bool) (map[string]any, e
 	return map[string]any{"msg": done}, nil
 }
 
+// dropLeftover takes an earlier version's address out of Steam's options when the launcher opens, for whoever has
+// already answered the first page (ours). Steam writes that file when it closes, so while it is open nothing is done:
+// "Testar tudo" tells the player to close it and open the launcher again.
+func dropLeftover(ours bool, steamOpen func() bool, drop func() error) error {
+	if !ours || steamOpen() {
+		return nil
+	}
+	return drop()
+}
+
 // visual puts our look in the game or takes it out.
 func (p *Panel) visual(game string, on bool) error {
 	if on == setup.HasVisual(game) && !on {

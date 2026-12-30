@@ -67,7 +67,7 @@ func steamResults(v setup.View, port int) []result {
 		r = append(r, result{"Endereço do servidor", "ok", "O jogo vai abrir no servidor deste PC."})
 	default:
 		r = append(r, result{"Endereço do servidor", "warn", "A Steam ainda aponta o jogo para outro host (" + v.Address +
-			"). Feche a Steam, abra o RE:NASCIDO de novo e repita o teste."})
+			"). Feche a Steam e o RE:NASCIDO, abra o RE:NASCIDO de novo e repita o teste."})
 	}
 	return r
 }

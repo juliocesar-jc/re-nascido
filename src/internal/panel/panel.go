@@ -1184,6 +1184,9 @@ func (p *Panel) Prepare() {
 		p.apply(s)
 	}
 	p.useSource(s)
+	if err := dropLeftover(s.Prepared && !p.source().External, setup.SteamOpen, setup.DropOldOption); err != nil {
+		logx.Log("steam", "the old address stays in the launch options: %v", err)
+	}
 	if !s.Prepared && s.Source == "" && !p.source().External {
 		if _, err := setup.GameDir(); err != nil {
 			p.finding = true

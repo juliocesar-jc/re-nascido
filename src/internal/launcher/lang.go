@@ -81,7 +81,7 @@ var answers = [][3]string{
 	{"A Steam não fechou: ", "Steam did not close: ", "Steam no se cerró: "},
 	{"O arquivo da Steam está em um formato que não conheço, então não mexi nele", "Steam's file is in an unknown format, so it was left alone", "El archivo de Steam tiene un formato desconocido, así que no se tocó"},
 	{"Não está no jogo. Dá para jogar sem ele. Para colocar, use Opções, Jogo.", "Not in the game. You can play without it. To add it, use Options, Game.", "No está en el juego. Se puede jugar sin él. Para ponerlo, usa Opciones, Juego."},
-	{"). Feche a Steam, abra o RE:NASCIDO de novo e repita o teste.", "). Close Steam, open RE:NASCIDO again and repeat the test.", "). Cierra Steam, abre RE:NASCIDO de nuevo y repite la prueba."},
+	{"). Feche a Steam e o RE:NASCIDO, abra o RE:NASCIDO de novo e repita o teste.", "). Close Steam and RE:NASCIDO, open RE:NASCIDO again and repeat the test.", "). Cierra Steam y RE:NASCIDO, abre RE:NASCIDO de nuevo y repite la prueba."},
 	{"Nenhuma VPN está ligada. Só faz falta para jogar com amigos.", "No VPN is on. It is only needed to play with friends.", "No hay ninguna VPN encendida. Solo hace falta para jugar con amigos."},
 	{"Pronta: ", "Ready: ", "Lista: "},
 	{"O servidor responde na rede.", "The server answers on the network.", "El servidor responde en la red."},
