@@ -16,6 +16,10 @@ You can also use **Actions > Merge PR > Run workflow**, with the PR number. Only
 
 Editing files on the GitHub website also records the account's name. The bot merges such a PR as a single commit, without the name, but the original commits remain visible on the PR page.
 
+### Commit messages
+
+They follow [Conventional Commits](https://www.conventionalcommits.org), in English: a type, an optional area and what changed, such as `fix(bots): stand still while down` or `docs(readme): new images`. The types in use are `feat`, `fix`, `docs`, `refactor`, `test`, `build`, `ci`, `style` and `chore`. Write the title of a PR the same way: when the bot joins it into a single commit, the title becomes its message.
+
 ## Update and vulnerability notices (Dependabot)
 
 GitHub checks on its own the libraries and actions the project uses (`.github/dependabot.yml`):

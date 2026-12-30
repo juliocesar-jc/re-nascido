@@ -76,7 +76,7 @@ jobs:
           elif git merge-base --is-ancestor origin/main "$sha"; then
             git merge -q --ff-only "$sha"
           else
-            git merge -q --no-ff -m "Merge PR #$PR: $title" "$sha" || stop 'it conflicts with main. Fix it in the PR and comment /merge again.'
+            git merge -q --no-ff -m "chore: merge PR #$PR, $title" "$sha" || stop 'it conflicts with main. Fix it in the PR and comment /merge again.'
           fi
           new=$(git rev-parse HEAD)
           [ "$new" != "$(git rev-parse origin/main)" ] || stop 'main already has everything in this PR.'
