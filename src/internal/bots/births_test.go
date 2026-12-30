@@ -96,7 +96,7 @@ func TestPeopleAreBornWithSomething(t *testing.T) {
 func TestNothingForADeadBody(t *testing.T) {
 	p := &Positions{Slots: map[int]SlotPos{0: {Name: "obj_RemoteSlot_0002_1", HasGear: true, HasHP: true, HP: 600}, 2: {Name: "obj_RemoteSlot_0203_1"}}}
 	h, _, c := rig(t, "survivor", "Leon", &Positions{Slots: map[int]SlotPos{0: {Name: "x"}, 1: {Name: "obj_RemoteSlot_0102_1"}}})
-	a := &armory{bags: map[int]string{}, born: map[int]string{}}
+	a := &armory{bags: map[int]string{}, born: map[int]string{}, bare: map[int]bool{}}
 	if due := h.births(c.PlayerNonce, a, p, at(0)); len(due) != 0 || len(a.gifts) != 1 {
 		t.Fatalf("%v, planned %v", due, a.gifts)
 	}
