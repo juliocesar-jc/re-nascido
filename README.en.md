@@ -68,7 +68,7 @@ Resident Evil and Re:Verse are trademarks of Capcom. This is an unofficial fan p
 
 ### Download
 
-**[RE-NASCIDO.exe](https://github.com/juliocesar-jc/re-nascido/releases/latest/download/RE-NASCIDO.exe)** (version 1.0.1) · [Release notes](https://github.com/juliocesar-jc/re-nascido/releases/latest) · [Changelog](CHANGELOG.md) <!-- x-release-please-version -->
+**[RE-NASCIDO.exe](https://github.com/juliocesar-jc/re-nascido/releases/latest/download/RE-NASCIDO.exe)** (version 1.0.2) · [Release notes](https://github.com/juliocesar-jc/re-nascido/releases/latest) · [Changelog](CHANGELOG.md) <!-- x-release-please-version -->
 
 It is a single file, for whoever hosts and whoever joins. Open it, and it installs itself in your Windows account, without asking for administrator, and creates the **RE-NASCIDO** shortcut. After that, the downloaded file can be deleted.
 

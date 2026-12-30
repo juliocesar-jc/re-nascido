@@ -22,7 +22,7 @@ import (
 
 // Version is of this program. The release it goes in is called "v" + Version, and has the program as Asset. Release
 // builds may override it with -ldflags -X so the tag and the binary can never disagree.
-var Version = "1.0.1" // x-release-please-version
+var Version = "1.0.2" // x-release-please-version
 
 // Built is when this file was built, as yyyyMMddHHmm in UTC; "" in a build made by hand. Two files of one version
 // can differ (a test file and the final one of the same release): the later one is the one to keep.

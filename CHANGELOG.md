@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.2](https://github.com/juliocesar-jc/re-nascido/compare/v1.0.1...v1.0.2) (2026-12-30)
+
+
+### Added
+
+* **launcher:** menu sounds and PlayStation controller support ([43dd002](https://github.com/juliocesar-jc/re-nascido/commit/43dd0029fc9bbb5469de0315a455c5ed241223af))
+
 ## 1.0.1 (2026-12-30)
 
 Small fixes. Nothing changes in the matches.
