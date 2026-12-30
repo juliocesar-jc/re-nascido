@@ -1036,7 +1036,7 @@ func (b *Brain) Roam(now, dt float64, resolved *nav.Vec) Action {
 	if now-b.mapT > 1 && b.Navs != nil {
 		b.mapT = now
 		if ref := b.pos; ref != nil {
-			if m := b.Navs.MapAt(*ref); m != nil || b.stray.good == nil {
+			if m := b.Navs.MapAt(*ref); m != nil { // else it is where the grid has no floor: the map is still the same
 				b.Map = m
 			}
 		} else if resolved != nil {

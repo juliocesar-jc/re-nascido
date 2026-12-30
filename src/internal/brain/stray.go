@@ -16,13 +16,18 @@ const (
 	noWayFor   = 10.0 // s
 	strayTry   = 1.2  // s in one direction before it tries another, if it is getting nowhere
 	strayFar   = 15.0 // m
+	ledge      = 60   // nodes (15 square metres): a part of the grid smaller than this is no place to be
 )
 
 type strayState struct {
 	body   nav.Vec  // where the game has the body: what the bot asks for runs ahead of it, through walls
-	good   *nav.Vec // the last place on the grid
+	good   *nav.Vec // the last place on the grid,
+	home   nav.Area // the part of it that is,
+	in     *nav.Map // and the map
 	on     bool     // it is on its way back
 	way    int      // the direction it is trying,
+	yaw    float64  // which way that is,
+	twice  bool     // it went on in it for a second time,
 	until  float64  // until when,
 	from   nav.Vec  // and where it began
 	stood  nav.Vec  // where the body has been
@@ -43,6 +48,13 @@ func (b *Brain) Idle(now float64) float64 {
 	return now - b.stray.since
 }
 
+// will tells whether a part of the grid will do for this bot: one of some size, and not smaller than the one it was
+// thrown out of. From a gallery down to the hall is fine, from the hall up to a ledge is not.
+func (b *Brain) will(a nav.Area) bool {
+	s := &b.stray
+	return a.Size >= ledge && (s.in != b.Map || a.ID == s.home.ID || a.Size >= s.home.Size)
+}
+
 // standing keeps count of it, and of the last good place.
 func (b *Brain) standing(now float64, resolved *nav.Vec) {
 	s := &b.stray
@@ -52,9 +64,12 @@ func (b *Brain) standing(now float64, resolved *nav.Vec) {
 	if s.since == 0 || dist2(s.body[0], s.body[2], s.stood[0], s.stood[2]) > 0.7 {
 		s.stood, s.since = s.body, now
 	}
-	if now-s.looked > 0.3 && b.Map != nil && b.Map.Main(s.body) {
-		p := s.body
-		s.good, s.looked, s.on, s.way, s.until = &p, now, false, 0, 0
+	if now-s.looked > 0.3 && b.Map != nil {
+		if a := b.Map.Area(s.body); b.will(a) {
+			p := s.body
+			s.good, s.home, s.in = &p, a, b.Map
+			s.looked, s.on, s.way, s.until = now, false, 0, 0
+		}
 	}
 }
 
@@ -63,12 +78,12 @@ func (b *Brain) standing(now float64, resolved *nav.Vec) {
 func (b *Brain) backToTheMap(now, dt, speed float64, started nav.Vec, moving bool) bool {
 	s := &b.stray
 	at := s.body
-	if b.Rooted || b.rollT0 != nil || moving && !s.on && b.Idle(now) < strayTry || b.Map == nil || b.Map.Main(at) {
-		return moving
+	if b.Rooted || b.rollT0 != nil || moving && !s.on && b.Idle(now) < strayTry || b.Map == nil || b.LOS && !b.Melee || b.will(b.Map.Area(at)) {
+		return moving // or it can fight from there
 	}
 	to := s.good
 	if to == nil || dist2(to[0], to[2], at[0], at[2]) > strayFar || dist2(to[0], to[2], at[0], at[2]) < 0.5 {
-		p, ok := b.Map.Back(at, 1.5, strayFar)
+		p, ok := b.Map.Nearest(at, 1.5, strayFar, b.will)
 		if !ok {
 			return moving
 		}
@@ -77,14 +92,20 @@ func (b *Brain) backToTheMap(now, dt, speed float64, started nav.Vec, moving boo
 	if now >= s.until {
 		switch {
 		case !s.on:
-		case dist2(at[0], at[2], s.from[0], s.from[2]) < 0.5:
-			s.way++ // something is in the way
+			s.way, s.twice = 0, false
+		case dist2(at[0], at[2], s.from[0], s.from[2]) < 1.5: // something is in the way
+			s.way, s.twice = s.way+1, false
+		case s.way > 0 && !s.twice: // well clear of it first
+			s.twice = true
 		default:
-			s.way = 0 // round it: straight on again
+			s.way, s.twice = 0, false // round it: straight on again
 		}
 		s.on, s.until, s.from = true, now+strayTry, at
+		if !s.twice {
+			s.yaw = wrap(yawTo(to[0]-at[0], to[2]-at[2]) + strayWays[s.way%len(strayWays)])
+		}
 	}
-	yaw := wrap(yawTo(to[0]-at[0], to[2]-at[2]) + strayWays[s.way%len(strayWays)])
+	yaw := s.yaw
 	b.State, b.path = "back", nil
 	if b.pos[0], b.pos[2] = started[0], started[2]; dist2(at[0], at[2], b.pos[0], b.pos[2]) > 0.8 {
 		b.pos[0], b.pos[2] = at[0], at[2] // it did not follow: the next direction begins at the body
@@ -105,7 +126,7 @@ func (b *Brain) noWay(now float64, at nav.Vec) {
 		return
 	}
 	s.asked = now
-	if !b.Map.Main(s.body) || len(b.Map.Path(s.body, at)) > 0 {
+	if !b.will(b.Map.Area(s.body)) || len(b.Map.Path(s.body, at)) > 0 {
 		s.lost = 0
 		return
 	}

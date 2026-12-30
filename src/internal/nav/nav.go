@@ -40,8 +40,7 @@ type Map struct {
 	mu      sync.Mutex
 	blocked map[cellKey]time.Time
 	comp    map[Node]int
-	size    map[int]int // nodes in each connected area,
-	most    int         // and in the largest
+	size    map[int]int // nodes in each connected area
 }
 
 func load(path string) (*Map, error) {
@@ -167,17 +166,23 @@ func (m *Map) FloorY(p Vec) (float64, bool) {
 	return m.floors[cellKey{n.X, n.Z}][n.L], true
 }
 
-// Main tells whether p is on, or within a step of, ground that belongs to the map and is not a ledge of its own.
-func (m *Map) Main(p Vec) bool {
+// Area is a connected part of the grid: its number and how many nodes it has. None = the zero Area.
+type Area struct{ ID, Size int }
+
+// Area is the one at p, or within a step of it.
+func (m *Map) Area(p Vec) Area {
 	n, ok := m.NodeAt(p, 3, 1.2)
-	return ok && m.big(n)
+	if !ok {
+		return Area{}
+	}
+	return m.area(n)
 }
 
-func (m *Map) big(n Node) bool { return m.size[m.comp[n]]*4 >= m.most }
+func (m *Map) area(n Node) Area { return Area{m.comp[n], m.size[m.comp[n]]} }
 
-// Back is the nearest place of that ground to p, on any floor, between near and far metres away seen from above: what
-// lies right under a ledge is no direction to walk in.
-func (m *Map) Back(p Vec, near, far float64) (Vec, bool) {
+// Nearest is the nearest place to p in an area that will do, on any floor, between near and far metres away seen from
+// above: what lies right under a ledge is no direction to walk in.
+func (m *Map) Nearest(p Vec, near, far float64, will func(Area) bool) (Vec, bool) {
 	cx, cz := m.cellOf(p[0], p[2])
 	r := int(far / m.cell)
 	var best Vec
@@ -188,7 +193,7 @@ func (m *Map) Back(p Vec, near, far float64) (Vec, bool) {
 				n := Node{cx + dx, cz + dz, i}
 				x, z := m.centre(n.X, n.Z)
 				flat := math.Hypot(x-p[0], z-p[2])
-				if d := flat + 0.5*math.Abs(h-p[1]); flat >= near && d < bd && m.big(n) {
+				if d := flat + 0.5*math.Abs(h-p[1]); flat >= near && d < bd && will(m.area(n)) {
 					best, bd, found = Vec{x, h, z}, d, true
 				}
 			}
@@ -252,7 +257,6 @@ func (m *Map) BuildComponents() {
 				u := stack[len(stack)-1]
 				stack = stack[:len(stack)-1]
 				m.size[id]++
-				m.most = max(m.most, m.size[id])
 				m.neighbours(u, time.Time{}, true, func(v Node, _ float64) {
 					if _, ok := m.comp[v]; !ok {
 						m.comp[v] = id

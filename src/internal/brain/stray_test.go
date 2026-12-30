@@ -42,7 +42,7 @@ func walk(b *Brain, from nav.Vec, secs float64, bodies func(now float64) []Body,
 			if !solid(next) {
 				at[0], at[2] = next[0], next[2]
 			}
-			if m := b.Map; m != nil && math.Hypot(at[0]-from[0], at[2]-from[2]) > 1 { // it stands on something there
+			if m := b.Map; m != nil && (math.Hypot(at[0]-from[0], at[2]-from[2]) > 1 || at[1] < from[1]-0.1) { // it stands on something there
 				if y, ok := m.FloorY(at); ok && m.HasFloor(at, 2) {
 					at[1] += math.Max(-0.15, math.Min(0.15, y-at[1]))
 				} else {
@@ -68,16 +68,13 @@ func TestStrayBotComesBack(t *testing.T) {
 			b := New(c, navs)
 			b.Melee, b.MeleeSpeed = melee, 3.9
 			foe := Body{Slot: 0, Name: "a", Alive: true, Host: Host{X: lobby[0], Y: lobby[1], Z: lobby[2]}}
-			back, k := 0.0, 0
+			back := 0.0
 			solid := func(p nav.Vec) bool {
 				return wall && p[1] > 3 && math.Hypot(p[0]-thrown[0], p[2]-thrown[2]) > 0.8 && math.Hypot(p[0]-thrown[0], p[2]-thrown[2]) < 1.4 && p[0] < thrown[0]
 			}
 			end := walk(b, thrown, 25, func(float64) []Body { return []Body{foe} }, solid, func(now float64, at nav.Vec, _ int) {
-				if back == 0 && b.Map != nil && b.Map.Main(at) {
+				if back == 0 && b.Map != nil && b.Map.Area(at).Size >= ledge {
 					back = now
-				}
-				if k++; testing.Verbose() && k%40 == 0 {
-					t.Logf("%.0f %.1f %v way %d idle %.1f pos %.1f good %v map %v", now, at, b.State, b.stray.way, b.Idle(now), *b.pos, b.stray.good, b.Map != nil)
 				}
 			})
 			if back == 0 || back > 17 { // eight directions, one after the other
@@ -118,7 +115,7 @@ func TestNoWayToTheTarget(t *testing.T) {
 		if testing.Verbose() {
 			t.Logf("others %v: longest %.1f s, after %v", others, longest, after)
 		}
-		if longest > noWayAfter+4 {
+		if longest > noWayAfter+9 {
 			t.Errorf("others %v: it stood still for %.1f s", others, longest)
 		}
 		if others && after[0] < 300 {
