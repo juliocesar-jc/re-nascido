@@ -24,6 +24,7 @@ The first final version of RE:NASCIDO.
 - **Smaller download:** the program went from 18.5 MB to about 11 MB, with nothing left out.
 
 ### Fixed
+- **Bodies thrown across the map:** a bot that was hit, a dying one, or a creature in the middle of an execution could jump many metres, off the map even, and take its victim along. It no longer happens.
 - **Bots standing still for good:** a hard blow could throw a bot to a ledge or behind a rail, and it stayed there, with whoever was after it. Now it walks back, bots leave a target alone when there is no way to it, and give up sooner on an item they cannot reach.
 - **Human bots that walked while stunned or on the floor:** the body now stays where the game puts it until it is up again, just like yours.
 - **Changes that the launcher undid:** now and then, an option changed a moment ago went back to what it was, and the next change saved it that way.

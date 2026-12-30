@@ -215,7 +215,11 @@ func (b *Brain) myTurn(now float64, me nav.Vec, x Body, busy, bound bool) bool {
 		}
 	}
 	if !busy {
-		return going+nearerFree < [4]int{1, 2, 2, 2}[b.tier()]
+		most := [4]int{1, 2, 2, 2}[b.tier()]
+		if b.c.Tuned.Set {
+			most = max(1, int(b.c.Tuned.Gang))
+		}
+		return going+nearerFree < most
 	}
 	return going == 0 && free == 0 && nearer == 0 && now-l.since >= alonePatience
 }
