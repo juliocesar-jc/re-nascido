@@ -22,7 +22,7 @@ func TestHitTurnsToTheShooter(t *testing.T) {
 		b.adoptTarget(front, 0)
 		b.nextChoice = 100
 		b.threats = []Body{front, back}
-		b.Hit(1)
+		b.Hit(1, nav.Vec{})
 		for now := 1.0; now < 4; now += 0.0125 {
 			if x, _ := b.Choose(now, nav.Vec{}, []Body{front, back}); x.Slot == 2 {
 				return now - 1

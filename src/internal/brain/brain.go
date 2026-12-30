@@ -291,6 +291,7 @@ func (b *Brain) Interrupt() {
 	b.rollT0, b.rollOff, b.strafeTill, b.relocUntil = nil, false, 0, 0
 	b.burstLeft, b.wasFiring, b.gunUp, b.aimPt, b.Reloading = 0, false, false, nil, false
 	b.blocked, b.pinned, b.slipLeft, b.chasing = 0, 0, 0, false
+	b.lastHost, b.hostPrev, b.hostVel = nil, nil, nav.Vec{} // it went on meanwhile, it did not come back to life elsewhere
 }
 
 // Struck notes that the bot has just thrown a blow at its target (shots note themselves).

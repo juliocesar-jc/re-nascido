@@ -99,7 +99,7 @@ const (
 )
 
 // weaponThink is how long somebody has to be in range before the bot thinks of its special weapon, by difficulty.
-var weaponThink = [4][2]float64{{2, 4.5}, {0.8, 2.2}, {0.6, 1.5}, {0.3, 1}}
+var weaponThink = [4][2]float64{{2, 4.5}, {0.8, 2.2}, {0.8, 2}, {0.3, 1}}
 
 // armed decides whether the special weapon comes out or goes away. free: the bot has nothing better to do than taking
 // one out. hands: it can change guns at all, it is not in the middle of a roll or of an ability.
@@ -120,6 +120,9 @@ func (st *botState) armed(t float64, me SlotPos, foe brain.Body, inSight bool, d
 		if gone && a.fired > 0 && t < a.pull+putAway {
 			return false // the body is still in the middle of firing it
 		}
+		if a.ready == 0 && !gone && me.Gear.Hand == a.use { // before anything else: it may have come while the bot was down
+			a.ready = t + settleGun
+		}
 		s := specials[a.use]
 		if !inSight || dist >= s.from*tooNear && dist <= s.to*tooFar {
 			a.badAt = 0
@@ -138,9 +141,6 @@ func (st *botState) armed(t float64, me SlotPos, foe brain.Body, inSight bool, d
 			}
 			*a = arms{next: t + wait, order: t + drawFor, back: backTries, backAt: t + backAgain}
 			return true
-		}
-		if a.ready == 0 && me.Gear.Hand == a.use {
-			a.ready = t + settleGun
 		}
 		return false
 	}

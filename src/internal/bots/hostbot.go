@@ -825,6 +825,9 @@ func (st *botState) stopActing(t float64) {
 
 // interrupt lets go of what a body that has just been staggered or thrown was doing, and starts it anew when it is up.
 func (st *botState) interrupt(t float64) {
+	if st.skillSlot != 0 && st.skillCtl > t {
+		st.keepUntil[st.skillSlot] = 0 // cut before its effect began
+	}
 	st.skillUntil = math.Min(st.skillUntil, t) // the order is ended as always, below
 	st.skillCtl = 0
 	st.combat.reloadT0, st.combat.reloadOff = -1, false
@@ -1363,7 +1366,7 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 			if !creature && have && me.Name == name && me.HasHP {
 				if me.HP < st.lastHP {
 					st.hitAt = t
-					st.brain.Hit(t)
+					st.brain.Hit(t, from)
 				}
 				st.lastHP = me.HP
 			}
@@ -1391,8 +1394,9 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 			} else {
 				st.errand.dryAt = 0
 			}
-			if !held && !still && !creature && have && me.Name == name && !(me.HasHP && me.HP <= 0) {
-				h.armUp(c, st, t, hp, me, aiLevel)
+			up := !held && !still && !creature && have && me.Name == name && !(me.HasHP && me.HP <= 0)
+			h.armUp(c, st, t, hp, me, aiLevel, up)
+			if up {
 				h.errands(c.PlayerNonce, c.BotNumber, st, t, from, hp, me,
 					pressed(st, t, foe, someone, distFoe), someone && st.brain.LOS && distFoe < 22, limitedAmmo, dry, aiLevel)
 				if cs.ammo <= 0 && cs.reloadT0 < 0 && shootOn && st.arms.use == 0 && !st.changing(t, me) {
@@ -1407,6 +1411,9 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 			} else {
 				h.dropErrand(st)
 				st.brain.Errand = nil
+			}
+			if st.share.echo != 0 {
+				me.Gear.Slots[st.share.echo] = 0 // spent already: not to be used again
 			}
 			// Cancel a held creature action when it no longer makes sense (target changed/died, victim left its
 			// real range, went up another floor or hid behind cover). Self-buff Enrage holds are never cancelled.
