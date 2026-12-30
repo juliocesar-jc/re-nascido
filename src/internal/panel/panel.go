@@ -174,6 +174,7 @@ func (p *Panel) load() Settings {
 			}
 			s = saved
 			s.Bot = bot
+			fillTunes(s.OwnBot)
 			if s.Rev < 2 {
 				s.FriendBots = false
 			}
@@ -195,6 +196,7 @@ func (p *Panel) load() Settings {
 			}
 		}
 	}
+	fillTunes(s.Bot)
 	return s
 }
 
@@ -325,6 +327,9 @@ func (p *Panel) clean(in map[string]any) Settings {
 	setf("memory", 0, 10)
 	setf("skill_chance", 0, 1)
 	setf("reload_threshold", 0, 50)
+	for _, t := range tunes {
+		setf(t.key, t.lo, t.hi)
+	}
 	if v, ok := num(nb["ai_level"]); ok {
 		s.Bot["ai_level"] = float64(int(clampf(v, 0, 3) + 0.5))
 	}
@@ -355,7 +360,7 @@ func (p *Panel) clean(in map[string]any) Settings {
 	}
 	if own != nil && s.level() != overlay.OwnLevel {
 		s.OwnBot = own
-		if slices.ContainsFunc(presets, func(q preset) bool { return q.matches(own, true) }) {
+		if slices.ContainsFunc(presets, func(q preset) bool { return q.untouched(own) }) {
 			s.OwnBot = nil // only passed over in the F8 panel: nobody has made one yet
 		}
 	}

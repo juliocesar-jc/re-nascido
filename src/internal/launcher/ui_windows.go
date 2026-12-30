@@ -76,11 +76,12 @@ type ui struct {
 	saving         bool
 	busy           bool
 	usingPad       bool
-	explainPending bool       // a failure explanation is waiting for dialogs/edits/fades to clear
-	quitPending    bool       // the player asked to close while a long action was running
-	padAt          [2]float64 // where the mouse was when the controller was last used
-	ownLevel       *level     // the player's own difficulty, while another one is in use
-	friend         friend     // the one whose page is open
+	explainPending bool        // a failure explanation is waiting for dialogs/edits/fades to clear
+	quitPending    bool        // the player asked to close while a long action was running
+	padAt          [2]float64  // where the mouse was when the controller was last used
+	ownLevel       *ownNumbers // the player's own difficulty, while another one is in use
+	fineBow        bool        // its settings on show are those of the creatures
+	friend         friend      // the one whose page is open
 
 	mx, my  float64
 	moved   bool

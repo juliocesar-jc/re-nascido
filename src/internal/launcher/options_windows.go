@@ -107,17 +107,17 @@ func (u *ui) levelRows() []row {
 	r := []row{{kind: kChoice, id: "level", label: u.tr("h_diff"), desc: u.tr("ds_level"), pic: pics[at],
 		values: []string{u.tr("diff_easy"), u.tr("diff_med"), u.tr("diff_hard"), u.tr("diff_nightmare"), u.tr("diff_custom")}, at: at, set: func(i int) {
 			if at == own { // to find it as it was when coming back
-				if l := b.level(); !slices.ContainsFunc(levels, l.near) { // one only passed over is none
-					u.ownLevel = &l
+				if o := b.own(); !o.ours() { // one only passed over is none
+					u.ownLevel = &o
 				}
 			}
 			if u.set.OwnLevel = i == own; !u.set.OwnLevel {
-				b.setLevel(levels[i])
+				b.setOwn(ownNumbers{levels[i], tunes[i]})
 			} else if u.ownLevel != nil {
-				b.setLevel(*u.ownLevel)
+				b.setOwn(*u.ownLevel)
 				u.ownLevel = nil
 			} else if u.set.OwnBot != nil { // left in the panel over the game, or before the launcher was opened
-				b.setLevel(u.set.OwnBot.level())
+				b.setOwn(u.set.OwnBot.own())
 			}
 			u.changed()
 		}}}
@@ -204,44 +204,84 @@ func (u *ui) advancedRows() []row {
 	return r
 }
 
+// fineRows are the settings of the custom difficulty: the tactics, which count for the whole bot, and those of one of its
+// two sides at a time, the person and the creature.
 func (u *ui) fineRows() (r []row) {
 	b := &u.set.Bot
 	pct := func(v float64) string { return fmt.Sprintf("%.0f%%", v*100) }
 	unit := func(digits int, s string) func(float64) string {
 		return func(v float64) string { return u.number(v, digits) + s }
 	}
-	set := func(p *float64) func(float64) { return func(v float64) { *p = v } }
-	for _, f := range []struct {
+	about := func(id string) string { // what it does, if there is more to say than its name
+		if _, ok := words["ds_"+id]; ok {
+			return u.tr("ds_" + id)
+		}
+		return u.tr("ds_fine")
+	}
+	type fine struct {
 		id           string
-		v            float64
+		v            *float64
 		lo, hi, step float64
 		show         func(float64) string
-		set          func(float64)
-	}{
-		{"fino_miss", b.Miss, 0, 1, .05, pct, set(&b.Miss)},
-		{"fino_spread", b.Spread, 0, 3, .05, unit(2, " m"), set(&b.Spread)},
-		{"fino_fire", b.FireRate, 1, 12, .5, unit(1, ""), set(&b.FireRate)},
-		{"fino_burst", b.Burst[1], 1, 12, 1, func(v float64) string { return fmt.Sprintf("%.0f–%.0f", max(1, math.Floor(v/2)), v) }, func(v float64) { b.Burst = [2]float64{1, v} }},
-		{"fino_pause", b.BurstPause[0], .3, 6, .1, func(v float64) string { return u.number(v, 1) + "–" + u.number(v*2.5, 1) + " s" }, func(v float64) { b.BurstPause = [2]float64{v, 0} }},
-		{"fino_range", b.Range, 5, 50, 1, unit(0, " m"), set(&b.Range)},
-		{"fino_react", b.Reaction[0], .2, 3, .1, func(v float64) string { return u.number(v, 1) + "–" + u.number(v+.4, 1) + " s" }, func(v float64) { b.Reaction = [2]float64{v, v + .4} }},
-		{"fino_speed", b.Speed, 1.5, 5, .1, unit(1, " m/s"), set(&b.Speed)},
-		{"fino_aim", b.AimSpeed, .5, 4, .1, unit(1, " m/s"), set(&b.AimSpeed)},
-		{"fino_near", b.Near, 2, 25, 1, unit(0, " m"), set(&b.Near)},
-		{"fino_far", b.Far, 4, 35, 1, unit(0, " m"), set(&b.Far)},
-		{"fino_roll", b.Roll, 0, 1, .05, pct, set(&b.Roll)},
-		{"fino_track", b.AimTrack, 1, 40, 1, unit(0, ""), set(&b.AimTrack)},
-		{"fino_lead", b.Lead, 0, .5, .05, unit(2, " s"), set(&b.Lead)},
-		{"fino_memory", b.Memory, 0, 8, .5, unit(1, " s"), set(&b.Memory)},
-		{"fino_skill", b.SkillChance, 0, 1, .05, pct, set(&b.SkillChance)},
-	} {
+		set          func(float64) // nil = just the number
+	}
+	react := func(id string, v *float64, set func(float64)) fine {
+		return fine{id, v, .2, 3, .1, func(v float64) string { return u.number(v, 1) + "–" + u.number(v+.4, 1) + " s" }, set}
+	}
+	person := []fine{
+		{"fino_miss", &b.Miss, 0, 1, .05, pct, nil},
+		{"fino_spread", &b.Spread, 0, 3, .05, unit(2, " m"), nil},
+		{"fino_fire", &b.FireRate, 1, 12, .5, unit(1, ""), nil},
+		{"fino_burst", &b.Burst[1], 1, 12, 1, func(v float64) string { return fmt.Sprintf("%.0f–%.0f", max(1, math.Floor(v/2)), v) }, func(v float64) { b.Burst = [2]float64{1, v} }},
+		{"fino_pause", &b.BurstPause[0], .3, 6, .1, func(v float64) string { return u.number(v, 1) + "–" + u.number(v*2.5, 1) + " s" }, func(v float64) { b.BurstPause = [2]float64{v, 0} }},
+		{"fino_reload", &b.ReloadAt, 0, 40, 1, unit(0, ""), nil},
+		{"fino_range", &b.Range, 5, 50, 1, unit(0, " m"), nil},
+		react("fino_react", &b.Reaction[0], func(v float64) { b.Reaction = [2]float64{v, v + .4} }),
+		{"fino_track", &b.AimTrack, 1, 40, 1, unit(0, ""), nil},
+		{"fino_lead", &b.Lead, 0, .5, .05, unit(2, " s"), nil},
+		{"fino_memory", &b.Memory, 0, 8, .5, unit(1, " s"), nil},
+		{"fino_speed", &b.Speed, 1.5, 5, .1, unit(1, " m/s"), nil},
+		{"fino_aim", &b.AimSpeed, .5, 4, .1, unit(1, " m/s"), nil},
+		{"fino_near", &b.Near, 2, 25, 1, unit(0, " m"), nil},
+		{"fino_far", &b.Far, 4, 35, 1, unit(0, " m"), nil},
+		{"fino_roll", &b.Roll, 0, 1, .05, pct, nil},
+		{"fino_dodge", &b.Dodge, .5, 10, .5, unit(1, " s"), nil},
+		{"fino_skill", &b.SkillChance, 0, 1, .05, pct, nil},
+		{"fino_arms", &b.Arms, 0, 1, .05, pct, nil},
+		{"fino_capsules", &b.Capsules, 0, 1, .05, pct, nil},
+		{"fino_items", &b.Items, 0, 80, 1, unit(0, " m"), nil},
+	}
+	creature := []fine{
+		{"fino_bow_skill", &b.BowSkill, 0, 1, .05, pct, nil},
+		{"fino_bow_think", &b.BowThink, 0, 8, .1, unit(1, " s"), nil},
+		{"fino_bow_combo", &b.BowCombo, 1, 8, 1, unit(0, ""), nil},
+		{"fino_bow_rest", &b.BowRest, 0, 4, .1, unit(1, " s"), nil},
+		{"fino_bow_speed", &b.BowSpeed, .5, 1, .05, pct, nil},
+		react("fino_bow_react", &b.BowReact, nil),
+		{"fino_bow_memory", &b.BowMemory, 0, 8, .5, unit(1, " s"), nil},
+	}
+	r = append(r, row{kind: kChoice, sub: true, id: "fino_tactics", label: u.tr("fino_tactics"), desc: u.tr("ds_fino_tactics"), pic: art.Dinner,
+		values: []string{u.tr("diff_easy"), u.tr("diff_med"), u.tr("diff_hard"), u.tr("diff_nightmare")}, at: max(0, min(3, b.AILevel)), set: func(i int) {
+			u.set.OwnLevel, b.AILevel = true, i
+			u.changed()
+		}})
+	side, list, pic := 0, person, art.Squad
+	if u.fineBow {
+		side, list, pic = 1, creature, art.Tyrant
+	}
+	r = append(r, row{kind: kChoice, sub: true, id: "fino_side", label: u.tr("fino_side"), desc: u.tr("ds_fino_side"), pic: pic,
+		values: []string{u.tr("side_person"), u.tr("side_bow")}, at: side, set: func(i int) { u.fineBow = i == 1 }})
+	for _, f := range list {
 		steps := int(math.Round((f.hi - f.lo) / f.step))
-		at := max(0, min(steps, int(math.Round((f.v-f.lo)/f.step))))
+		at := max(0, min(steps, int(math.Round((*f.v-f.lo)/f.step))))
 		values := make([]string, steps+1)
-		values[at] = f.show(f.v)
-		r = append(r, row{kind: kSlider, sub: true, id: f.id, label: u.tr(f.id), desc: u.tr("ds_fine"), pic: art.Dinner, values: values, at: at, set: func(i int) {
+		values[at] = f.show(*f.v)
+		r = append(r, row{kind: kSlider, sub: true, id: f.id, label: u.tr(f.id), desc: about(f.id), pic: pic, values: values, at: at, set: func(i int) {
 			u.set.OwnLevel = true
-			f.set(math.Round((f.lo+float64(i)*f.step)*100) / 100)
+			v := math.Round((f.lo+float64(i)*f.step)*100) / 100
+			if *f.v = v; f.set != nil {
+				f.set(v)
+			}
 			u.changed()
 		}})
 	}

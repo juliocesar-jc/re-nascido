@@ -104,3 +104,37 @@ func TestLateStatusUndoesNothing(t *testing.T) {
 		t.Error("lost:", f.file())
 	}
 }
+
+// The launcher and the panel over the game begin a custom difficulty with the same numbers, and those of the creature
+// survive a turn through ours, in either of them.
+func TestTheCreaturesNumbersAreKept(t *testing.T) {
+	f := newFlow(t)
+	for i := range levels {
+		f.level(i)
+		f.at("ours", i)
+		here := f.u.set.Bot.tuned
+		f.p.Do("save", map[string]any{"mode": "host", "own_level": false, "bot": map[string]any{"miss_chance": .5}}) // not ours any more
+		f.level((i + 1) % 4)
+		f.at("another", (i+1)%4)
+		f.level(i)
+		f.at("back", i)
+		if !alike(here, tunes[i]) || !alike(f.u.set.Bot.tuned, tunes[i]) {
+			t.Errorf("difficulty %d: %+v, the panel's %+v", i, tunes[i], f.u.set.Bot.tuned)
+		}
+	}
+	f.level(4)
+	f.u.fineBow = true
+	for _, r := range f.u.levelRows() {
+		if r.id == "fino_bow_rest" {
+			r.set(25)
+		}
+	}
+	f.at("changed", 4)
+	f.level(2)
+	f.at("hard", 2)
+	f.level(4)
+	f.at("own again", 4)
+	if f.u.set.Bot.BowRest != 2.5 || !strings.Contains(f.file(), `"bow_rest": 2.5`) {
+		t.Errorf("rest %v", f.u.set.Bot.BowRest)
+	}
+}

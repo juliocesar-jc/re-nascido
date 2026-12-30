@@ -60,6 +60,68 @@ func (p preset) set(bot map[string]any) {
 	bot["burst_pause"] = []any{p.pause, float64(int(p.pause*25+0.5)) / 10}
 	bot["reaction"] = []any{p.react, p.react + .4}
 	bot["ai_level"] = float64(p.ai)
+	for _, t := range tunes {
+		bot[t.key] = t.from[p.ai]
+	}
+}
+
+// tune is one of the settings that only the custom difficulty has a number for: the bots know what ours do. from are the
+// numbers of ours, the ones a custom difficulty begins with; lo and hi are its limits.
+type tune struct {
+	key    string
+	from   [4]float64
+	lo, hi float64
+}
+
+// tunes are the same as in internal/launcher/host.go.
+var tunes = []tune{
+	{"arms_chance", [4]float64{.20, .35, .40, .45}, 0, 1},
+	{"capsule_chance", [4]float64{.10, .40, .45, .75}, 0, 1},
+	{"item_range", [4]float64{22, 29, 36, 43}, 0, 80},
+	{"dodge_every", [4]float64{1.5, 1.5, 1.5, 1.5}, .5, 10},
+	{"reload_at", [4]float64{12, 12, 12, 12}, 0, 40},
+	{"bow_skill", [4]float64{.15, .45, .75, 1}, 0, 1},
+	{"bow_think", [4]float64{3, 1.6, .8, .1}, 0, 10},
+	{"bow_combo", [4]float64{2, 3, 4, 5}, 1, 8},
+	{"bow_rest", [4]float64{1.4, 1.2, .6, 0}, 0, 5},
+	{"bow_speed", [4]float64{1, 1, 1, 1}, .5, 1},
+	{"bow_reaction", [4]float64{1, .65, .33, .22}, .1, 5},
+	{"bow_memory", [4]float64{1, 2.2, 3.4, 4.8}, 0, 10},
+}
+
+// fillTunes gives settings saved before these existed the ones they had in effect.
+func fillTunes(bot map[string]any) {
+	if bot == nil {
+		return
+	}
+	ai, _ := num(bot["ai_level"])
+	for _, t := range tunes {
+		if _, ok := num(bot[t.key]); ok {
+			continue
+		}
+		v := t.from[int(clampf(ai, 0, 3))]
+		same := map[string]string{"dodge_every": "dodge_cooldown", "reload_at": "reload_threshold", "bow_skill": "skill_chance", "bow_memory": "memory"}
+		if was, ok := num(bot[same[t.key]]); ok { // creatures used to go by the same number
+			v = was
+		}
+		if r, ok := bot["reaction"].([]any); ok && len(r) > 0 && t.key == "bow_reaction" {
+			if was, ok := num(r[0]); ok {
+				v = was
+			}
+		}
+		bot[t.key] = clampf(v, t.lo, t.hi)
+	}
+}
+
+// untouched tells whether the numbers are still those of this difficulty, all of them.
+func (p preset) untouched(bot map[string]any) bool {
+	if ai, _ := num(bot["ai_level"]); !p.matches(bot, true) || int(ai) != p.ai {
+		return false
+	}
+	return !slices.ContainsFunc(tunes, func(t tune) bool {
+		v, ok := num(bot[t.key])
+		return ok && math.Abs(v-t.from[p.ai]) > .001
+	})
 }
 
 // level is the difficulty in use, as the overlay counts it.

@@ -8,6 +8,7 @@ import (
 	"net"
 	"reflect"
 	"regexp"
+	"slices"
 )
 
 // Host is what the launcher needs from the rest of the program.
@@ -88,7 +89,48 @@ type botPrefs struct {
 	Memory       float64    `json:"memory"`       // seconds a bot stays alert after losing sight
 	SkillChance  float64    `json:"skill_chance"` // how often abilities and skills are used
 	AILevel      int        `json:"ai_level"`     // 0 easy, 1 medium, 2 hard, 3 nightmare
+	tuned
 }
+
+// tuned is what only the custom difficulty has a number for: how a bot does as a person, and as a creature (Bow).
+type tuned struct {
+	Arms      float64 `json:"arms_chance"`    // chance of a special weapon in a life
+	Capsules  float64 `json:"capsule_chance"` // and of a virus capsule
+	Items     float64 `json:"item_range"`     // m it goes for an item
+	Dodge     float64 `json:"dodge_every"`    // s between two dodges
+	ReloadAt  float64 `json:"reload_at"`      // rounds left at which it reloads in a lull
+	BowSkill  float64 `json:"bow_skill"`      // how often it uses abilities
+	BowThink  float64 `json:"bow_think"`      // s before it uses one that is ready
+	BowCombo  float64 `json:"bow_combo"`      // blows in a row
+	BowRest   float64 `json:"bow_rest"`       // s of rest after them
+	BowSpeed  float64 `json:"bow_speed"`      // part of the creature's speed
+	BowReact  float64 `json:"bow_reaction"`   // s to react
+	BowMemory float64 `json:"bow_memory"`     // s it goes on after somebody out of sight
+}
+
+// tunes are what a custom difficulty begins with, from each of ours. The same as in internal/panel/level.go.
+var tunes = []tuned{
+	{.20, .10, 22, 1.5, 12, .15, 3, 2, 1.4, 1, 1, 1},
+	{.35, .40, 29, 1.5, 12, .45, 1.6, 3, 1.2, 1, .65, 2.2},
+	{.40, .45, 36, 1.5, 12, .75, .8, 4, .6, 1, .33, 3.4},
+	{.45, .75, 43, 1.5, 12, 1, .1, 5, 0, 1, .22, 4.8},
+}
+
+// ownNumbers is a custom difficulty, whole.
+type ownNumbers struct {
+	level
+	tuned
+}
+
+func (b botPrefs) own() ownNumbers { return ownNumbers{b.level(), b.tuned} }
+
+// ours tells whether these are still the numbers of one of our difficulties.
+func (o ownNumbers) ours() bool {
+	i := slices.IndexFunc(levels, o.level.near)
+	return i >= 0 && alike(o.tuned, tunes[i])
+}
+
+func (b *botPrefs) setOwn(o ownNumbers) { b.setLevel(o.level); b.tuned = o.tuned }
 
 // prefs is the part of panel.Settings the player changes here.
 type prefs struct {
@@ -207,8 +249,10 @@ func (b botPrefs) level() level {
 }
 
 // near compares two difficulties that went through a file.
-func (l level) near(o level) bool {
-	a, b := reflect.ValueOf(l), reflect.ValueOf(o)
+func (l level) near(o level) bool { return alike(l, o) }
+
+func alike[T any](x, y T) bool {
+	a, b := reflect.ValueOf(x), reflect.ValueOf(y)
 	for i := range a.NumField() {
 		fa, fb := a.Field(i), b.Field(i)
 		if fa.Kind() == reflect.Int {
