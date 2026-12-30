@@ -825,7 +825,7 @@ func (o *Overlay) side(step int) {
 	switch r := o.rows[o.sel]; {
 	case r.id == "level":
 		o.mu.Lock()
-		busy, level := o.busy, turnLevel(o.last.Level, step, o.last.HasOwn)
+		busy, level := o.busy, turnLevel(o.last.Level, step)
 		o.mu.Unlock()
 		if !busy {
 			o.ask("level " + strconv.Itoa(level))

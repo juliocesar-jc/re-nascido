@@ -71,7 +71,8 @@ type ui struct {
 	st             status
 	known          bool // the first status came
 	set            prefs
-	saveAt         float64 // when to save what was changed, 0 = nothing to save
+	saveAt         float64      // when to save what was changed, 0 = nothing to save
+	wrote          atomic.Int32 // goes up when a save begins and when it ends
 	saving         bool
 	busy           bool
 	usingPad       bool
@@ -167,11 +168,21 @@ func (u *ui) post(f func()) {
 func (u *ui) watch() {
 	for {
 		var st status
+		before := u.wrote.Load()
 		if decode(u.h.Do("status", map[string]any{"looking": u.looking.Load()}), &st) == nil {
-			u.post(func() { u.steady(func() { u.take(st) }) })
+			u.post(func() { u.steady(func() { u.takeAsked(st, before) }) })
 		}
 		time.Sleep(time.Second)
 	}
+}
+
+// takeAsked is take for a status asked for when u.wrote was before. If something was saved since, its settings are the
+// old ones: they would undo on the screen what the player has just chosen, and the next change would save that.
+func (u *ui) takeAsked(st status, before int32) {
+	if before != u.wrote.Load() {
+		st.Settings = u.set
+	}
+	u.take(st)
 }
 
 func (u *ui) take(st status) {
@@ -245,11 +256,13 @@ func (u *ui) changed() { u.saveAt = u.t + .35 }
 
 func (u *ui) save() {
 	u.saveAt, u.saving = 0, true
+	u.wrote.Add(1)
 	body := u.set.body()
 	go func() {
 		r := u.h.Do("save", body)
 		u.post(func() {
 			u.saving = false
+			u.wrote.Add(1)
 			if e, _ := r["error"].(string); e != "" {
 				u.set = u.st.Settings
 				u.tell(u.backend(e))
@@ -264,6 +277,7 @@ func (u *ui) do(action string, body map[string]any, wait string, then func(map[s
 		return
 	}
 	u.busy = true // keep saveAt: a change made just before an action is saved after it finishes
+	u.wrote.Add(1)
 	if wait == "" {
 		wait = u.tr("wait")
 	}
@@ -274,6 +288,7 @@ func (u *ui) do(action string, body map[string]any, wait string, then func(map[s
 		fresh := decode(u.h.Do("status", nil), &st) == nil
 		u.post(func() {
 			u.busy, u.box = false, nil
+			u.wrote.Add(1)
 			if fresh {
 				u.steady(func() { u.take(st) })
 			}

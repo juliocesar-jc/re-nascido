@@ -68,13 +68,9 @@ func TestTurn(t *testing.T) {
 }
 
 func TestTurnLevel(t *testing.T) {
-	for _, c := range []struct {
-		level, step int
-		own         bool
-		want        int
-	}{{0, 1, false, 1}, {3, 1, false, 0}, {0, -1, false, 3}, {3, 1, true, OwnLevel}, {0, -1, true, OwnLevel}, {OwnLevel, 1, true, 0}, {OwnLevel, -1, false, 3}} {
-		if got := turnLevel(c.level, c.step, c.own); got != c.want {
-			t.Errorf("%+v: %d", c, got)
+	for _, c := range [][3]int{{0, 1, 1}, {3, 1, OwnLevel}, {OwnLevel, 1, 0}, {0, -1, OwnLevel}, {OwnLevel, -1, 3}} {
+		if got := turnLevel(c[0], c[1]); got != c[2] {
+			t.Errorf("%d by %d: %d, want %d", c[0], c[1], got, c[2])
 		}
 	}
 	for _, l := range lines(State{Server: true, Level: 3}, Match{}) {
