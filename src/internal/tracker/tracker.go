@@ -121,11 +121,11 @@ func (m *mem) yaw(o uint64) (float64, bool) {
 
 // look reads every body. nil = there is none. The host's is in slot 0; between two of its lives another one stands in,
 // so that the bots do not freeze.
-func (m *mem) look(slots map[int]obj) *bots.Positions {
+func (m *mem) look(slots map[int]obj, seen steady) *bots.Positions {
 	r := &bots.Positions{Slots: map[int]bots.SlotPos{}}
 	first := -1
 	for n, o := range slots {
-		p, ok := m.pos(o.addr)
+		p, ok := seen.pos(n, o.name, func() ([3]float64, bool) { return m.pos(o.addr) }, time.Sleep)
 		if !ok {
 			continue
 		}
@@ -217,7 +217,7 @@ func (t *Tracker) run() {
 		var lastItems, lastHealth time.Time
 		var items []bots.Item
 		var hasItems, itemsSaid, healthSaid, actSaid, gearSaid bool
-		bodies := map[int]*body{}
+		bodies, seen := map[int]*body{}, steady{}
 		type hp struct {
 			name     string
 			now, top int
@@ -275,7 +275,7 @@ func (t *Tracker) run() {
 					}
 				}
 			}
-			if rec := m.look(slots); rec != nil {
+			if rec := m.look(slots, seen); rec != nil {
 				rec.Items, rec.HasItems = items, hasItems
 				for n, s := range rec.Slots {
 					if v, ok := healths[n]; ok && v.name == s.Name {
