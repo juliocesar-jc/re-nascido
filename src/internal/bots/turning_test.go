@@ -90,8 +90,8 @@ func TestStillWhileDyingAndBeingBorn(t *testing.T) {
 		case at(7 + birthTime("JackBaker") - 0.2):
 			still("being born")
 		case at(12):
-			if walked < 1 {
-				t.Errorf("born, and it does not play: %.2f m", walked)
+			if walked < 1 && acted == 0 { // it may be near enough to strike from where it is
+				t.Errorf("born, and it does not play: %.2f m, acted %d times", walked, acted)
 			}
 			q := p.Slots[1]
 			q.Fallen = true
