@@ -7,7 +7,7 @@
 # RE:NASCIDO
 
 **O multiplayer do Resident Evil Re:Verse, de volta.**
-Com amigos pelo Radmin VPN ou sozinho contra bots.
+Com outras pessoas pela internet, sem VPN, ou sozinho contra bots.
 
 ![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-1a1a1a?style=for-the-badge&logo=windows&logoColor=white)
 ![Go](https://img.shields.io/badge/Go-1.27.5-1a1a1a?style=for-the-badge&logo=go&logoColor=white)
@@ -18,7 +18,7 @@ Com amigos pelo Radmin VPN ou sozinho contra bots.
 </div>
 
 <div align="center">
-<img src="docs/media/launcher.gif" alt="O launcher em uso: menu, hospedar, aceitar um amigo e entrar no jogo de alguém" width="800">
+<img src="docs/media/launcher.gif" alt="O launcher em uso: menu, lista de servidores, código, hospedar, aceitar alguém, chat e placar da noite" width="800">
 </div>
 
 ## Trailer
@@ -39,13 +39,15 @@ O servidor oficial do Resident Evil Re:Verse foi desligado, e sem ele o jogo nã
 | | |
 |---|---|
 | **Jogar com bots** | De 1 a 5 bots que andam pelo mapa, miram, atiram, recarregam, esquivam e voltam como criatura |
-| **Jogar com amigos** | O launcher acha seus amigos na mesma rede. Ninguém digita IP nem senha, e só entra quem você aceitar |
+| **Jogar com amigos** | Ligação direta entre os PCs, sem VPN nem IP: por um código curto ou pela lista pública de servidores. Você escolhe como se entra |
 | **Tudo em um programa** | Instalar, hospedar, entrar, atualizar e remover ficam no launcher |
 | **Launcher nativo** | Janela do Windows no estilo dos menus do Resident Evil Requiem. Sem navegador e sem janela preta |
 | **Painel no jogo (F8)** | Aceitar amigos, ver quem entrou e mudar a próxima partida, sem sair do jogo |
 | **Conquistas** | Ganhe jogando, com aviso dentro do jogo, ou libere todas ou só as que quiser |
 | **Desbloqueios separados** | Conta no máximo, Passe Premium e pacotes que eram vendidos à parte, cada um com a sua opção |
-| **Amigos** | Uma lista de quem você conhece: quem está hospedando, quem entra direto e quem está bloqueado |
+| **Chat e votação** | Escreva por cima do jogo com Enter e vote com F1 e F2, sem sair da partida |
+| **O grupo continua** | Se quem hospeda cair, outra pessoa do grupo pode assumir o servidor |
+| **Amigos** | A lista dos seus amigos: quem está hospedando, quem entra direto e quem está bloqueado |
 | **Bots do seu jeito** | Quatro dificuldades (Fácil a Pesadelo), 11 personagens, personalidades e fúria, nomes e ajustes finos para o bot humano e para a BOW |
 | **Três idiomas** | Português, inglês e espanhol, trocados na hora |
 | **Steam ou pasta** | Acha o jogo pela Steam ou usa a pasta que você apontar |
@@ -66,7 +68,7 @@ Resident Evil e Re:Verse são marcas da Capcom. Este é um projeto de fã não o
 
 - Windows 10 ou 11, de 64 bits.
 - O Resident Evil Re:Verse já no PC, pela Steam ou em uma pasta. A pasta certa é a que tem o arquivo `re_chunk_000.pak`.
-- Só para jogar com amigos: o [Radmin VPN](https://www.radmin-vpn.com), com todo mundo na mesma rede.
+- Para jogar com outras pessoas: internet. O [Radmin VPN](https://www.radmin-vpn.com) ou a rede de casa ficam de alternativa, para quando a ligação direta não fecha.
 
 ### Baixar
 
@@ -85,21 +87,44 @@ Na primeira vez, o launcher procura o jogo no seu PC e pergunta o seu nome. Cliq
 
 ### Com amigos
 
-Todo mundo precisa estar na mesma rede do Radmin VPN: uma pessoa cria a rede e as outras entram nela. Outra VPN ou a rede de casa também servem.
+Os PCs se ligam direto pela internet: ninguém precisa de VPN nem paga nada.
 
 **Quem hospeda**
 
-1. Clique em **Hospedar para amigos** e em **Abrir servidor e jogar**. Só na primeira vez, o Windows pede permissão para abrir o firewall.
-2. Quando alguém pedir para entrar, aceite pelo **F8**, dentro do jogo, ou no launcher. Cada pessoa só precisa ser aceita uma vez.
-3. No jogo, vá em **Partida Padrão > Organizar partida**.
+1. Clique em **Hospedar um servidor**. Em **Quem encontra**, escolha **Só com código**, para jogar entre amigos, ou **Todo mundo**, para aparecer na lista pública.
+2. Abra o servidor e mande o **código** para quem você quer que entre. Ele é curto, como `ABCDE-FGHJK`, e fica escondido na tela até você mostrar. No **Só com código**, mande também a senha.
+3. Se alguém pedir para entrar, aceite pelo **F8**, dentro do jogo, ou no launcher.
+4. No jogo, vá em **Partida Padrão > Organizar partida**.
 
 **Quem entra**
 
-1. Clique em **Entrar no jogo de um amigo** e escolha o servidor na lista.
-2. Espere a pessoa aceitar. O jogo abre sozinho.
+1. Clique em **Servidores** e escreva o código em **Tenho um código**, escolha um servidor da lista ou use **Jogar agora**, que procura um com vaga e entrada livre.
+2. Se quem hospeda precisar aceitar, espere. Depois, abra o jogo pelo launcher.
 3. No jogo, vá em **Partida Padrão > Organizar partida**.
 
-A partida começa sozinha quando quem hospeda e todos os amigos com o jogo aberto estiverem procurando. Ninguém digita senha. Se alguém demorar mais de 1 minuto, ela começa sem essa pessoa.
+A partida começa sozinha quando quem hospeda e todos os amigos com o jogo aberto estiverem procurando. Se alguém demorar mais de 1 minuto, ela começa sem essa pessoa.
+
+<details>
+<summary><b>Não conectou?</b></summary>
+
+<br>
+
+O launcher liga um PC direto ao outro, de graça, sem um servidor nosso no meio para repassar o jogo. Por isso nem toda dupla conecta: quando as duas internets são do tipo difícil, comum em 4G, 5G e em alguns provedores, a ligação pode não sair. Tente nesta ordem:
+
+1. Outra pessoa do grupo hospeda.
+2. **Servidores > Outras formas > Convite copiado à mão**: um convite vai e uma resposta volta. Serve para quando o código não é encontrado; não resolve duas internets difíceis.
+3. **Rede de casa ou Radmin VPN**: todos entram na mesma rede, quem hospeda escolhe essa rede em **Hospedar > Avançado > Conexão**, e os outros entram por **Outras formas**.
+
+</details>
+
+<details>
+<summary><b>E se quem hospeda cair?</b></summary>
+
+<br>
+
+Depois de uns 25 segundos sem resposta, outra pessoa do grupo assume o servidor, e em cerca de um minuto, em geral, todos estão ligados de novo. Precisa de pelo menos três pessoas no servidor, e quem assume começa com ele trancado e fora da lista pública. A partida em andamento se perde, e o código passa a ser outro. Vale só para quem entrou pela internet, não pela rede de casa nem pelo Radmin, e depende de as internets do grupo conseguirem se ligar entre si.
+
+</details>
 
 <details>
 <summary><b>Prefere escolher o mapa ou os times?</b></summary>
@@ -114,7 +139,7 @@ Na Partida com Senha só jogam pessoas. Bots nunca entram nela, seja qual for a 
 
 | Hospedar | Entrar |
 |---|---|
-| ![Página de hospedar, com os amigos procurando partida](docs/media/host.jpg) | ![Lista de servidores na rede](docs/media/join.jpg) |
+| ![Página de hospedar, com as opções do servidor](docs/media/host.jpg) | ![Lista pública de servidores](docs/media/join.jpg) |
 
 ## O launcher
 
@@ -126,12 +151,13 @@ No canto direito ficam o seu nome e um cardiograma, que mostra como está o serv
 
 | Item | O que faz |
 |---|---|
+| **Servidores** | A lista pública, os servidores da sua rede e o campo para o código |
+| **Hospedar um servidor** | Abre o seu servidor, público ou só com código, mostra os pedidos e quem está nele |
 | **Jogar com bots** | Quantidade, dificuldade, mapa e duração. Liga o servidor só neste PC e abre o jogo |
-| **Hospedar para amigos** | Abre o servidor para a sua rede, mostra os pedidos e quem está aqui |
-| **Entrar no jogo de um amigo** | Procura os servidores da rede e pede para entrar |
-| **Amigos** | Quem você conhece, quem está por aí e quem pode entrar |
+| **Amigos** | Seus amigos, quem está por aí e quem pode entrar |
+| **Seu perfil** | O seu nome e o que os outros veem de você |
 | **Opções** | Jogo, bots e sistema |
-| **Sair** | Fecha o launcher e desliga o servidor. Se houver amigos no servidor ou um jogo aberto com ele, pergunta antes |
+| **Sair** | Fecha o launcher e desliga o servidor. Se houver gente no servidor ou um jogo aberto com ele, pergunta antes |
 
 **Controles**
 
@@ -140,8 +166,13 @@ No canto direito ficam o seu nome e um cardiograma, que mostra como está o serv
 | Andar pelo menu | Setas ou mouse | Direcional ou analógico esquerdo | Direcional ou analógico esquerdo |
 | Confirmar | Enter ou clique | A | ✕ |
 | Voltar | Esc ou botão direito | B | ○ |
-| Trocar de aba | Q e E | LB e RB | L1 e R1 |
-| Abrir o painel dentro do jogo | F8 | Segurar View + Menu | Segurar Share/Create + Options |
+| Trocar de aba ou de filtro | Q e E | LB e RB | L1 e R1 |
+| Jogar agora, ou a outra ação escrita embaixo | R | X | □ |
+| Atualizar a lista de servidores | F5 | Menu (☰) | Options |
+| Favoritar um servidor | F | Y | △ |
+| Copiar a senha da sala, no menu inicial | C | Y | △ |
+| Escrever no chat do servidor | Tab | View | Create ou Share |
+| Abrir o painel dentro do jogo | F8 | Segurar L3 + R3 | Segurar L3 + R3 |
 
 Pode trocar entre o controle, o teclado e o mouse a qualquer momento.
 
@@ -159,21 +190,26 @@ Pode trocar entre o controle, o teclado e o mouse a qualquer momento.
 
 A quantidade de bots e o mapa valem só para o jogo com bots. A duração vale também para quem hospeda, nas partidas em que você está; na **Partida com Senha**, só se quem criou a sala foi você. Os bots entram na **Partida Padrão**, nunca em **Partida com Senha**.
 
-### Hospedar para amigos
+### Hospedar
 
 | Item | O que faz |
 |---|---|
-| **Rede** | Em qual rede o servidor abre. A VPN ligada vem escolhida; a rede de casa só é usada se você escolher |
+| **Quem encontra** | **Todo mundo**: o servidor aparece na lista pública. **Só com código**: não aparece em lista nenhuma e pede código e senha |
+| **Senha** | No servidor público ela é opcional, com 8 caracteres ou mais |
+| **Entrada** | **Com aprovação**, os amigos entram direto e os outros esperam você aceitar. **Livre**, qualquer pessoa entra |
+| **Vagas para amigos** | Lugares que só quem está nos seus Amigos pode usar |
+| **Região** | Aparece na lista, para cada um achar um servidor perto. Já vem escolhida pelo país configurado no Windows, sem consultar a internet |
+| **Avançado > Conexão** | **Internet** vem escolhida. A rede de casa e o Radmin VPN ficam aqui |
 | **Duração** | De 1 a 30 minutos; o padrão do jogo é 5. Dá para mudar com o servidor aberto, e vale a partir da próxima partida |
 | **Completar a Partida Padrão com bots** | Vale só para a Partida Padrão: os bots ocupam os lugares que sobrarem, junto com você e os seus amigos. Nenhum amigo fica de fora por causa deles. Em Partida com Senha nunca entram bots, só pessoas. Desligado, só pessoas jogam. Vem desligado, e dá para ligar e desligar a qualquer momento, mesmo com o servidor aberto. Uma partida que já começou não muda |
 | **Dificuldade** | A mesma de Jogar com bots, com os ajustes logo abaixo na Personalizada |
-| **Amigos** | Abre a lista de quem você conhece |
+| **Amigos** | Abre a lista dos seus amigos |
 
 ![Pedido para entrar](docs/media/request.jpg)
 
-### Entrar no jogo de um amigo
+### Servidores
 
-Os servidores da sua rede aparecem pelo nome, sem IP. Se nenhum aparecer em alguns segundos, a página mostra um campo para digitar o endereço, para redes que não deixam os PCs se acharem.
+A lista mostra os servidores públicos e os da sua rede, com filtros e busca. Ela não tem dono: fica em uma rede pública, pode demorar e pode não mostrar todos. Quando ela não responde, o código continua sendo um caminho. Com o servidor cheio, dá para esperar na fila.
 
 ### Amigos
 
@@ -283,7 +319,7 @@ O ajuste fino aparece logo abaixo da dificuldade quando ela está em **Personali
 - **Idioma:** português, inglês ou espanhol. Vale também para o F8.
 - **Sons do launcher:** o volume dos sons de navegar, escolher e dos avisos (amigo pedindo para entrar, quem entrou ou saiu), ou desligados. Os dos menus são lidos da sua cópia do jogo, cada um no momento em que o jogo o usa; o programa não traz nenhum deles. Onde o jogo não tem um som, ou se não der para lê-lo, toca um feito pelo próprio programa.
 - **Testar tudo:** confere o jogo, o servidor, a rede, o firewall e o painel no jogo. Não muda nada. Se o jogo não abrir, o launcher faz esse teste sozinho e mostra só o que falhou.
-- **Painel no jogo:** a tecla, de F5 a F11 ou desligada (o padrão é **F8**), os botões do controle (**View + Menu**, **L3 + R3** ou desligado), os avisos rápidos por cima do jogo e uma prévia para ver como fica.
+- **Painel no jogo:** a tecla, de F5 a F11 ou desligada (o padrão é **F8**), os botões do controle (**L3 + R3** ou desligado), os avisos rápidos por cima do jogo e uma prévia para ver como fica.
 - **Procurar atualização:** o launcher também avisa sozinho quando sai uma versão nova, e atualiza com um clique.
 - **Avançado:** o que quase ninguém precisa mexer.
 - **Relatar um bug:** abre a página de problemas do projeto no GitHub para você contar o que aconteceu.
@@ -316,13 +352,21 @@ O ajuste fino aparece logo abaixo da dificuldade quando ela está em **Personali
 <img src="docs/media/overlay.jpg" alt="O painel do F8, com um amigo pedindo para entrar" width="720">
 </div>
 
-O F8 abre o RE:NASCIDO por cima da partida, sem Alt+Tab. Use as setas e Enter, ou o mouse. No controle, segure **View + Menu** por meio segundo, ande com o direcional, confirme com A e feche com B. O jogo não pausa e continua lendo o controle, então abra o painel em um lugar seguro.
+O F8 abre o RE:NASCIDO por cima da partida, sem Alt+Tab. Use as setas ou WASD e Enter, ou o mouse. No controle, aperte os dois analógicos (**L3 + R3**) por meio segundo, ande com o direcional, confirme com A e feche com B. O jogo não pausa e continua lendo o controle, então abra o painel em um lugar seguro.
 
-- **Com bots:** troca a dificuldade na hora, até no meio da partida, muda a quantidade, o mapa (os mesmos do launcher) e a duração da próxima partida, e desliga o servidor.
-- **Quem hospeda:** aceita ou recusa pedidos, vê quem já está procurando partida, liga ou desliga os bots que completam a Partida Padrão, troca a dificuldade deles e fecha o servidor.
+- **Com bots:** troca a dificuldade na hora, até no meio da partida, muda a quantidade, o mapa (os mesmos do launcher) e a duração da próxima partida.
+- **Quem hospeda:** aceita ou recusa pedidos, vê quem já está procurando partida, liga ou desliga os bots que completam a Partida Padrão e troca a dificuldade deles.
 - **Quem entrou no jogo de alguém:** vê o que escolher no jogo e, se houver sala, a senha dela.
 
-A tecla só funciona com o jogo na frente. Fora dele, ela continua livre para os outros programas.
+### Chat e votação
+
+| ![Dentro de um servidor, com o chat ao lado](docs/media/server.jpg) | ![Ajustes do chat por cima do jogo, com o exemplo ao lado](docs/media/chat.jpg) |
+|---|---|
+
+- **Enter** abre o chat durante a partida. Nos menus do jogo, onde o Enter confirma, use **F7**. Enter manda e Esc fecha. A tecla se escolhe em **Seu perfil > Chat do jogo**. O que você escreve não chega ao jogo, mas a partida não para: escreva em um lugar seguro.
+- **F1 e F2** votam quando alguém faz uma pergunta ao grupo. No controle, vote pelo painel do F8.
+
+As teclas só funcionam com o jogo na frente. Fora dele, elas continuam livres para os outros programas.
 
 ## Algo não funciona?
 
@@ -343,13 +387,13 @@ Vá em **Opções > Jogo**. Com o jogo fora da Steam, mude para **Externo** e es
 <details>
 <summary><b>O servidor do meu amigo não aparece</b></summary>
 
-Confira se os dois estão na mesma rede do Radmin e se quem hospeda já abriu o servidor. Se ainda não aparecer, digite o endereço no campo que surge na página.
+A lista pública pode demorar, e um servidor pode não aparecer nela. Peça o código e escreva em **Servidores > Tenho um código**. Servidor **Só com código** nunca aparece na lista. Pelo Radmin ou pela rede de casa, confira se os dois estão na mesma rede.
 </details>
 
 <details>
 <summary><b>A partida com amigos não começa</b></summary>
 
-Ela espera até 1 minuto por quem está com o jogo aberto e ainda não procura. Veja quem falta em **Hospedar para amigos**: a pessoa precisa aparecer como **Procurando partida**. São necessárias pelo menos duas pessoas procurando.
+Ela espera até 1 minuto por quem está com o jogo aberto e ainda não procura. Veja quem falta em **Hospedar**: a pessoa precisa aparecer como **Procurando partida**. São necessárias pelo menos duas pessoas procurando.
 </details>
 
 <details>
@@ -372,9 +416,12 @@ Não libere nem crie exceção. Avise quem te mandou ou abra uma issue.
 
 ## Segurança
 
-- **Fechado por padrão.** Com bots, o servidor só atende o seu próprio PC. Ele só abre para os amigos quando você manda, e volta fechado quando o launcher reabre.
-- **Só entra quem você aceitou.** Cada pessoa tem uma chave própria, criada pelo launcher. Outra pessoa no mesmo endereço ou com o mesmo nome precisa pedir de novo, e a senha da sala só vai para quem foi aceito.
-- **Firewall.** O Windows pede permissão uma vez, e a regra vale só para este programa, em quatro portas (TCP 5080 e 5071, UDP 5070 e 5071), e só para redes locais e VPNs. Ela sai quando você remove o RE:NASCIDO.
+- **Fechado por padrão.** Com bots, o servidor só atende o seu próprio PC. Ele só abre para outras pessoas quando você manda, e volta fechado quando o launcher reabre.
+- **Você escolhe como se entra.** No **Só com código**, é preciso ter o código e a senha. No público, quem não é seu amigo espera você aceitar, a não ser que você coloque uma senha ou deixe a entrada livre. Cada pessoa tem uma chave própria, criada pelo launcher. Outra pessoa no mesmo endereço ou com o mesmo nome precisa pedir de novo, e a senha da sala só vai para quem está no servidor.
+- **Servidor público mostra mais.** A lista exibe o nome do servidor, quem hospeda, a região, quantas pessoas há, se está em partida e como se entra. Quem entende de rede consegue descobrir o endereço de internet do seu PC, mesmo sem entrar: a senha e o Aceitar decidem quem joga, mas não escondem o endereço. No **Só com código** isso é bem mais difícil.
+- **Quem joga junto se liga direto.** Por isso os PCs ficam sabendo o endereço de internet uns dos outros. Mande o código só para quem você conhece.
+- **Firewall.** Para hospedar na rede de casa ou em uma VPN, o Windows pede permissão uma vez, e a regra vale só para este programa, em quatro portas (TCP 5080 e 5071, UDP 5070 e 5071), e só para redes locais e VPNs. Ela sai quando você remove o RE:NASCIDO.
+- **Roteador.** Para a ligação direta, o launcher pede ao seu roteador uma porta (UPnP), que só aceita quem tem a chave certa. Se o roteador não atender, ele tenta sem ela. A porta fecha com a ligação ou, se o programa for interrompido, em até 2 horas.
 - **Atualizações conferidas.** O launcher consulta as versões na página do projeto no GitHub, sem mandar nada sobre você, e só abre um arquivo baixado se ele for idêntico ao publicado.
 - **Sem segredos nos registros.** Tíquetes da Steam e tokens não são anotados.
 - **Os arquivos do jogo ficam intactos.** Nenhum arquivo original muda. Com o jogo aberto, o programa lê a posição dos jogadores, para os bots saberem onde você está, e faz até quatro tipos de mudança pequena na memória do jogo: não deixa ele apagar o Passe Premium e os pacotes quando volta à tela de título, pula as logos de abertura (só se você ligar essa opção), usa a duração de partida que você escolheu e, durante as partidas, desliga os roteiros próprios dos mapas Tutorial e Área de treino. Isso não fica gravado em lugar nenhum: fechar o jogo desfaz.
@@ -434,8 +481,8 @@ flowchart LR
         J2["Re:Verse"]
         L2 -- abre --> J2
     end
-    L2 -- "acha e pede para entrar · 5071" --> L
-    J2 <-- "Radmin VPN" --> S
+    L2 -- "acha pelo código ou pela lista e pede para entrar" --> L
+    J2 <-- "ligação direta pela internet<br>(ou rede de casa, Radmin VPN)" --> S
 ```
 
 O jogo aceita outro servidor por uma opção de inicialização dele mesmo, `/Rebe/HjmUriStr:http://<ip>:5080`. É ela que o launcher usa.
@@ -444,7 +491,11 @@ Para ir mais fundo, veja [arquitetura](src/docs/architecture.md), [protocolo](sr
 
 ## Privacidade
 
-O programa não manda nenhuma informação sobre você. Ele só consulta a página do projeto no GitHub para saber se há versão nova, e só fala com outros PCs quando você hospeda, procura ou entra no jogo de um amigo. O que ele muda no PC, e como remover tudo, está em [Segurança](#segurança).
+Não há servidor nosso, conta nem cadastro, e nós não recebemos nada sobre você. O programa consulta a página do projeto no GitHub para saber se há versão nova.
+
+Para um PC achar o outro, ele usa serviços públicos e gratuitos: pergunta o próprio endereço de internet a servidores do Google, da Cloudflare e da Twilio, e deixa e lê recados na rede que os programas de torrent mantêm entre si, sem oferecer nem baixar arquivo nenhum. Como qualquer site, esses computadores veem o endereço de quem fala com eles. O recado de um código vai criptografado; o que um servidor público mostra na lista, qualquer pessoa pode ler.
+
+O que ele muda no PC, e como remover tudo, está em [Segurança](#segurança).
 
 ## Montar
 
@@ -484,5 +535,5 @@ Para refazer as peças da logo que vão dentro do programa (`src/internal/setup/
 ## Créditos
 
 - O código do RE:NASCIDO é aberto, com licença MIT: veja o arquivo [`LICENSE`](LICENSE).
-- As fontes Cutive, Saira, Hind e Special Elite, com as licenças em [`fonts`](src/internal/launcher/fonts).
+- As fontes Cutive, Saira, Hind e Special Elite, com as licenças em [`fonts`](src/internal/canvas/fonts).
 - Resident Evil e Re:Verse são marcas da Capcom. Este é um projeto de fã não oficial, sem ligação com a Capcom nem apoio dela.

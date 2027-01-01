@@ -7,7 +7,7 @@
 # RE:NASCIDO
 
 **The Resident Evil Re:Verse multiplayer, back again.**
-With friends over Radmin VPN or alone against bots.
+With other people over the internet, without a VPN, or alone against bots.
 
 ![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-1a1a1a?style=for-the-badge&logo=windows&logoColor=white)
 ![Go](https://img.shields.io/badge/Go-1.27.5-1a1a1a?style=for-the-badge&logo=go&logoColor=white)
@@ -18,7 +18,7 @@ With friends over Radmin VPN or alone against bots.
 </div>
 
 <div align="center">
-<img src="docs/media/launcher.gif" alt="The launcher in use: menu, hosting, accepting a friend and joining someone's game" width="800">
+<img src="docs/media/launcher.gif" alt="The launcher in use: menu, list of servers, code, hosting, accepting somebody, chat and the score of the night" width="800">
 </div>
 
 ## Trailer
@@ -39,13 +39,15 @@ The official Resident Evil Re:Verse server was shut down, and without it the gam
 | | |
 |---|---|
 | **Play with bots** | From 1 to 5 bots that walk around the map, aim, shoot, reload, dodge and come back as creatures |
-| **Play with friends** | The launcher finds your friends on the same network. No one types an IP or a password, and only those you accept get in |
+| **Play with friends** | A direct link between the PCs, with no VPN and no IP: by a short code or from the public server list. You choose how people get in |
 | **Everything in one program** | Installing, hosting, joining, updating and removing are all in the launcher |
 | **Native launcher** | A Windows window in the style of the Resident Evil Requiem menus. No browser and no black console window |
 | **In-game panel (F8)** | Accept friends, see who joined and change the next match, without leaving the game |
 | **Achievements** | Earn them by playing, with a notice inside the game, or unlock all of them or only the ones you want |
 | **Separate unlocks** | Maxed-out account, Premium Pass and the packs that were sold separately, each with its own option |
-| **Friends** | A list of the people you know: who is hosting, who joins directly and who is blocked |
+| **Chat and votes** | Write over the game with Enter and vote with F1 and F2, without leaving the match |
+| **The group goes on** | If the host drops, someone else in the group can take over the server |
+| **Friends** | The list of your friends: who is hosting, who joins directly and who is blocked |
 | **Bots your way** | Four difficulties (Easy to Nightmare), 11 characters, personalities and rage, names and fine settings for the bot as a human and as a BOW |
 | **Three languages** | Portuguese, English and Spanish, switched on the spot |
 | **Steam or folder** | Finds the game through Steam or uses the folder you point to |
@@ -64,7 +66,7 @@ Resident Evil and Re:Verse are trademarks of Capcom. This is an unofficial fan p
 
 - 64-bit Windows 10 or 11.
 - Resident Evil Re:Verse already on your PC, through Steam or in a folder. The right folder is the one that has the `re_chunk_000.pak` file.
-- Only to play with friends: [Radmin VPN](https://www.radmin-vpn.com), with everyone on the same network.
+- To play with other people: internet. [Radmin VPN](https://www.radmin-vpn.com) or the home network are the alternative, for when the direct link does not work.
 
 ### Download
 
@@ -83,21 +85,44 @@ The first time, the launcher looks for the game on your PC and asks for your nam
 
 ### With friends
 
-Everyone needs to be on the same Radmin VPN network: one person creates the network and the others join it. Another VPN or the home network also work.
+The PCs link directly over the internet: no one needs a VPN or pays anything.
 
 **Whoever hosts**
 
-1. Click **Host for friends** and **Open server and play**. Only the first time, Windows asks for permission to open the firewall.
-2. When someone asks to join, accept with **F8**, inside the game, or in the launcher. Each person only needs to be accepted once.
-3. In the game, go to **Standard Match > Start Matchmaking**.
+1. Click **Host a server**. In **Who can find it**, choose **Only with a code**, to play among friends, or **Everyone**, to show on the public list.
+2. Open the server and send the **code** to whoever you want to join. It is short, like `ABCDE-FGHJK`, and stays hidden on the screen until you show it. With **Only with a code**, send the password too.
+3. If someone asks to join, accept with **F8**, inside the game, or in the launcher.
+4. In the game, go to **Standard Match > Start Matchmaking**.
 
 **Whoever joins**
 
-1. Click **Join a friend's game** and choose the server from the list.
-2. Wait for the person to accept. The game opens by itself.
+1. Click **Servers** and write the code in **I have a code**, choose a server from the list or use **Play now**, which looks for one with a seat and free entry.
+2. If the host needs to accept you, wait. Then open the game from the launcher.
 3. In the game, go to **Standard Match > Start Matchmaking**.
 
-The match starts by itself when the host and all the friends with the game open are searching. No one types a password. If someone takes more than 1 minute, it starts without that person.
+The match starts by itself when the host and all the friends with the game open are searching. If someone takes more than 1 minute, it starts without that person.
+
+<details>
+<summary><b>It did not connect?</b></summary>
+
+<br>
+
+The launcher links one PC straight to the other, for free, with no server of ours in the middle to relay the game. So not every pair connects: when both internet connections are of the hard kind, common on 4G, 5G and some providers, the link may not work. Try in this order:
+
+1. Someone else in the group hosts.
+2. **Servers > Other ways > Invite copied by hand**: an invite goes and an answer comes back. It helps when the code is not found; it does not solve two hard connections.
+3. **Home network or Radmin VPN**: everyone joins the same network, the host chooses it in **Host > Advanced > Connection**, and the others join through **Other ways**.
+
+</details>
+
+<details>
+<summary><b>What if the host drops?</b></summary>
+
+<br>
+
+After some 25 seconds without an answer, someone else in the group takes over the server, and usually in about a minute everyone is linked again. It takes at least three people on the server, and whoever takes over starts with it locked and off the public list. The match in progress is lost, and the code changes. It only works for those who joined over the internet, not over the home network or Radmin, and it depends on the group's connections being able to reach each other.
+
+</details>
 
 <details>
 <summary><b>Would you rather choose the map or the teams?</b></summary>
@@ -112,7 +137,7 @@ Only people play in a Passcode Match. Bots never join it, whatever option is cho
 
 | Host | Join |
 |---|---|
-| ![Host page, with friends searching for a match](docs/media/host.jpg) | ![List of servers on the network](docs/media/join.jpg) |
+| ![Host page, with the options of the server](docs/media/host.jpg) | ![Public list of servers](docs/media/join.jpg) |
 
 ## The launcher
 
@@ -124,12 +149,13 @@ In the right corner are your name and a heart monitor, which shows how the serve
 
 | Item | What it does |
 |---|---|
+| **Servers** | The public list, the servers on your network and the field for the code |
+| **Host a server** | Opens your server, public or only with a code, shows the requests and who is on it |
 | **Play with bots** | Number, difficulty, map and duration. Starts the server on this PC only and opens the game |
-| **Host for friends** | Opens the server to your network, shows the requests and who is here |
-| **Join a friend's game** | Looks for servers on the network and asks to join |
-| **Friends** | Who you know, who is around and who can join |
+| **Friends** | Your friends, who is around and who can join |
+| **Your profile** | Your name and what the others see of you |
 | **Options** | Game, bots and system |
-| **Quit** | Closes the launcher and stops the server. If there are friends on the server or a game open with it, it asks first |
+| **Quit** | Closes the launcher and stops the server. If there are people on the server or a game open with it, it asks first |
 
 **Controls**
 
@@ -138,8 +164,13 @@ In the right corner are your name and a heart monitor, which shows how the serve
 | Move through the menu | Arrows or mouse | D-pad or left stick | D-pad or left stick |
 | Confirm | Enter or click | A | ✕ |
 | Back | Esc or right button | B | ○ |
-| Switch tabs | Q and E | LB and RB | L1 and R1 |
-| Open the panel inside the game | F8 | Hold View + Menu | Hold Share/Create + Options |
+| Switch tabs or filters | Q and E | LB and RB | L1 and R1 |
+| Play now, or the other action written at the bottom | R | X | □ |
+| Refresh the list of servers | F5 | Menu (☰) | Options |
+| Mark a server as a favourite | F | Y | △ |
+| Copy the room's password, on the main menu | C | Y | △ |
+| Write in the server's chat | Tab | View | Create or Share |
+| Open the panel inside the game | F8 | Hold L3 + R3 | Hold L3 + R3 |
 
 You can switch between the controller, the keyboard and the mouse at any time.
 
@@ -157,21 +188,26 @@ You can switch between the controller, the keyboard and the mouse at any time.
 
 The number of bots and the map apply only to the game with bots. The duration also applies for the host, in the matches you are in; in a **Passcode Match**, only if you were the one who created the room. Bots join the **Standard Match**, never a **Passcode Match**.
 
-### Host for friends
+### Host
 
 | Item | What it does |
 |---|---|
-| **Network** | Which network the server opens on. The connected VPN comes selected; the home network is only used if you choose it |
+| **Who can find it** | **Everyone**: the server shows on the public list. **Only with a code**: it shows on no list and asks for a code and a password |
+| **Password** | Optional on a public server, with 8 characters or more |
+| **Entry** | **With approval**, friends join directly and the others wait for you to accept. **Free**, anyone joins |
+| **Seats for friends** | Seats that only your friends can take |
+| **Region** | Shows on the list, so everyone can find a server nearby. Already chosen from the country set in Windows, without asking the internet |
+| **Advanced > Connection** | **Internet** comes selected. The home network and Radmin VPN are here |
 | **Duration** | From 1 to 30 minutes; the game's default is 5. It can be changed with the server open, and applies from the next match on |
 | **Fill the Standard Match with bots** | Applies only to the Standard Match: the bots take the spots left over, alongside you and your friends. No friend is left out because of them. Bots never join a Passcode Match, only people. When off, only people play. It comes turned off, and can be turned on and off at any time, even with the server open. A match that has already started does not change |
 | **Difficulty** | The same as in Play with bots, with the settings right below on Custom |
-| **Friends** | Opens the list of people you know |
+| **Friends** | Opens the list of your friends |
 
 ![Join request](docs/media/request.jpg)
 
-### Join a friend's game
+### Servers
 
-The servers on your network appear by name, without an IP. If none appears within a few seconds, the page shows a field to type the address, for networks that do not let PCs find each other.
+The list shows the public servers and those on your network, with filters and search. It has no owner: it lives on a public network, can take a while and may not show them all. When it does not answer, the code is still a way in. When a server is full, you can wait in the queue.
 
 ### Friends
 
@@ -281,7 +317,7 @@ The fine settings appear right below the difficulty when it is on **Custom**. Sw
 - **Language:** Portuguese, English or Spanish. It also applies to F8.
 - **Launcher sounds:** the volume of the sounds of moving around, choosing and the notices (a friend asking to join, who came in or left), or off. The menu ones are read from your own copy of the game, each at the moment the game uses it; the program carries none of them. Where the game has no sound for something, or it cannot be read, one made by the program plays.
 - **Run tests:** checks the game, the server, the network, the firewall and the in-game panel. It changes nothing. If the game does not open, the launcher runs this test by itself and shows only what failed.
-- **In-game panel:** the key, from F5 to F11 or disabled (the default is **F8**), the controller buttons (**View + Menu**, **L3 + R3** or disabled), the quick notifications on top of the game and a preview to see what it looks like.
+- **In-game panel:** the key, from F5 to F11 or disabled (the default is **F8**), the controller buttons (**L3 + R3** or disabled), the quick notifications on top of the game and a preview to see what it looks like.
 - **Check for updates:** the launcher also tells you by itself when a new version comes out, and updates with one click.
 - **Advanced:** what almost no one needs to touch.
 - **Report a bug:** opens the project's issues page on GitHub so you can tell what happened.
@@ -314,13 +350,21 @@ The fine settings appear right below the difficulty when it is on **Custom**. Sw
 <img src="docs/media/overlay.jpg" alt="The F8 panel, with a friend asking to join" width="720">
 </div>
 
-F8 opens RE:NASCIDO on top of the match, without Alt+Tab. Use the arrows and Enter, or the mouse. On the controller, hold **View + Menu** for half a second, move with the D-pad, confirm with A and close with B. The game does not pause and keeps reading the controller, so open the panel in a safe place.
+F8 opens RE:NASCIDO on top of the match, without Alt+Tab. Use the arrows or WASD and Enter, or the mouse. On the controller, press both sticks in (**L3 + R3**) for half a second, move with the D-pad, confirm with A and close with B. The game does not pause and keeps reading the controller, so open the panel in a safe place.
 
-- **With bots:** switches the difficulty at once, even in the middle of a match, changes the number, the map (the same as in the launcher) and the duration of the next match, and stops the server.
-- **Whoever hosts:** accepts or refuses requests, sees who is already searching for a match, turns the bots that fill the Standard Match on or off, switches their difficulty and closes the server.
+- **With bots:** switches the difficulty at once, even in the middle of a match, changes the number, the map (the same as in the launcher) and the duration of the next match.
+- **Whoever hosts:** accepts or refuses requests, sees who is already searching for a match, turns the bots that fill the Standard Match on or off and switches their difficulty.
 - **Whoever joined someone's game:** sees what to choose in the game and, if there is a room, its password.
 
-The key only works with the game in front. Outside it, the key stays free for other programs.
+### Chat and votes
+
+| ![Inside a server, with the chat at the side](docs/media/server.jpg) | ![Settings of the chat over the game, with the example at the side](docs/media/chat.jpg) |
+|---|---|
+
+- **Enter** opens the chat during a match. In the game menus, where Enter confirms, use **F7**. Enter sends and Esc closes. Choose the key in **Your profile > Game chat**. What you write does not reach the game, but the match does not stop: write in a safe place.
+- **F1 and F2** vote when someone asks the group a question. On the controller, vote in the F8 panel.
+
+The keys only work with the game in front. Outside it, they stay free for other programs.
 
 ## Something not working?
 
@@ -341,13 +385,13 @@ Go to **Options > Game**. With the game outside Steam, switch to **External** an
 <details>
 <summary><b>My friend's server does not appear</b></summary>
 
-Check that you are both on the same Radmin network and that the host has already opened the server. If it still does not appear, type the address in the field that shows up on the page.
+The public list can take a while, and a server may not show on it. Ask for the code and write it in **Servers > I have a code**. A server that is **Only with a code** never shows on the list. Over Radmin or the home network, check that you are both on the same network.
 </details>
 
 <details>
 <summary><b>The match with friends does not start</b></summary>
 
-It waits up to 1 minute for anyone who has the game open and is not searching yet. See who is missing in **Host for friends**: the person needs to appear as **Searching for a match**. At least two people searching are needed.
+It waits up to 1 minute for anyone who has the game open and is not searching yet. See who is missing in **Host**: the person needs to appear as **Searching for a match**. At least two people searching are needed.
 </details>
 
 <details>
@@ -370,9 +414,12 @@ Do not allow it or create an exception. Tell whoever sent it to you or open an i
 
 ## Security
 
-- **Closed by default.** With bots, the server only serves your own PC. It only opens to friends when you tell it to, and is closed again when the launcher reopens.
-- **Only those you accepted get in.** Each person has their own key, created by the launcher. Another person at the same address or with the same name has to ask again, and the room password only goes to those who were accepted.
-- **Firewall.** Windows asks for permission once, and the rule applies only to this program, on four ports (TCP 5080 and 5071, UDP 5070 and 5071), and only for local networks and VPNs. It goes away when you remove RE:NASCIDO.
+- **Closed by default.** With bots, the server only serves your own PC. It only opens to other people when you tell it to, and is closed again when the launcher reopens.
+- **You choose how people get in.** With **Only with a code**, the code and the password are needed. On a public server, whoever is not your friend waits for you to accept, unless you set a password or leave the entry free. Each person has their own key, created by the launcher. Another person at the same address or with the same name has to ask again, and the room password only goes to those on the server.
+- **A public server shows more.** The list shows the server name, the host, the region, how many people there are, whether it is in a match and how to get in. Someone who knows networks can find out your PC's internet address, even without joining: the password and Accept decide who plays, but do not hide the address. With **Only with a code** that is much harder.
+- **Those who play together are linked directly.** So the PCs learn each other's internet addresses. Send the code only to people you know.
+- **Firewall.** To host on the home network or a VPN, Windows asks for permission once, and the rule applies only to this program, on four ports (TCP 5080 and 5071, UDP 5070 and 5071), and only for local networks and VPNs. It goes away when you remove RE:NASCIDO.
+- **Router.** For the direct link, the launcher asks your router for a port (UPnP), which only accepts those with the right key. If the router does not answer, it tries without it. The port closes with the link or, if the program is interrupted, within 2 hours.
 - **Verified updates.** The launcher checks the versions on the project's GitHub page, without sending anything about you, and only opens a downloaded file if it is identical to the published one.
 - **No secrets in the logs.** Steam tickets and tokens are not recorded.
 - **The game files stay intact.** No original file changes. With the game open, the program reads the players' positions, so the bots know where you are, and makes up to four kinds of small change in the game's memory: it keeps the game from erasing the Premium Pass and the packs when it goes back to the title screen, skips the opening logos (only if you turn that option on), uses the match duration you chose and, during matches, turns off the Tutorial and Training area maps' own scripts. This is not saved anywhere: closing the game undoes it.
@@ -432,8 +479,8 @@ flowchart LR
         J2["Re:Verse"]
         L2 -- opens --> J2
     end
-    L2 -- "finds and asks to join · 5071" --> L
-    J2 <-- "Radmin VPN" --> S
+    L2 -- "finds by the code or the list and asks to join" --> L
+    J2 <-- "direct link over the internet<br>(or home network, Radmin VPN)" --> S
 ```
 
 The game accepts another server through a launch option of its own, `/Rebe/HjmUriStr:http://<ip>:5080`. That is the one the launcher uses.
@@ -442,7 +489,11 @@ To go deeper, see [architecture](src/docs/architecture.md), [protocol](src/docs/
 
 ## Privacy
 
-The program does not send any information about you. It only checks the project's GitHub page to know whether there is a new version, and only talks to other PCs when you host, search for or join a friend's game. What it changes on the PC, and how to remove everything, is in [Security](#security).
+There is no server of ours, no account and no sign-up, and we receive nothing about you. The program checks the project's GitHub page to know whether there is a new version.
+
+For one PC to find another, it uses free public services: it asks servers of Google, Cloudflare and Twilio for its own internet address, and leaves and reads notes on the network that torrent programs keep among themselves, without offering or downloading any file. Like any site, those computers see the address of whoever talks to them. The note of a code is encrypted; what a public server shows on the list can be read by anyone.
+
+What it changes on the PC, and how to remove everything, is in [Security](#security).
 
 ## Build
 
@@ -482,5 +533,5 @@ Rebuilding the logo pieces that go inside the program (`src/internal/setup/brand
 ## Credits
 
 - The RE:NASCIDO code is open, under the MIT license: see the [`LICENSE`](LICENSE) file.
-- The Cutive, Saira, Hind and Special Elite fonts, with their licenses in [`fonts`](src/internal/launcher/fonts).
+- The Cutive, Saira, Hind and Special Elite fonts, with their licenses in [`fonts`](src/internal/canvas/fonts).
 - Resident Evil and Re:Verse are trademarks of Capcom. This is an unofficial fan project, not affiliated with or endorsed by Capcom.
