@@ -231,7 +231,7 @@ func TestRoomRejoinGetsFullTime(t *testing.T) {
 // A public match while friends are invited brings together everyone who is around, with no password, and bots take
 // the seats left when this PC's player is in it.
 func TestFriendsPublic(t *testing.T) {
-	const ana, beto = "player-26-1-2-3", "player-26-1-2-4"
+	const ana, beto, link, link2 = "player-26-1-2-3", "player-26-1-2-4", "player-127-77-0-2", "player-127-77-0-3"
 	for name, c := range map[string]struct {
 		guests, bots int
 		open         []string // with the game open
@@ -242,6 +242,7 @@ func TestFriendsPublic(t *testing.T) {
 	}{
 		"two":                      {1, 0, []string{HostAccount, ana}, nil, []string{ana, HostAccount}, 2, 2, 0},
 		"with bots":                {1, 4, []string{HostAccount, ana}, nil, []string{ana, HostAccount}, 2, 6, 0},
+		"by direct link and bots":  {2, 5, []string{HostAccount, link, link2}, nil, []string{link, HostAccount, link2}, 3, 6, 0},
 		"three and some bots":      {2, 2, []string{HostAccount, ana, beto}, nil, []string{ana, HostAccount, beto}, 3, 5, 0},
 		"one is not looking yet":   {2, 0, []string{HostAccount, ana, beto}, nil, []string{ana, HostAccount}, 0, 0, 0},
 		"one has not opened yet":   {2, 0, []string{HostAccount, ana}, nil, []string{ana, HostAccount}, 0, 0, 0},

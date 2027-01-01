@@ -167,6 +167,7 @@ func (l *Lobby) HubAssign(c *Conn) {
 	l.conns[c.Account][c] = true
 	l.heard[c.Account] = time.Now()
 	delete(l.dropped, c.Account)
+	delete(l.leaving, c.Account)
 	l.mu.Unlock()
 	logx.Log("hub", "%s (%s) connected to notification hub", c.Account, l.Nickname(c.Account))
 	go l.sendNotices(c)
@@ -185,6 +186,9 @@ func (l *Lobby) HubDisconnect(c *Conn) {
 			l.dropped[c.Account] = true
 		}
 		l.disconnected(c.Account)
+		if l.leaving[c.Account] {
+			l.erase(c.Account)
+		}
 	}
 	l.mu.Unlock()
 	logx.Log("hub", "%s disconnected from notification hub", c.Account)

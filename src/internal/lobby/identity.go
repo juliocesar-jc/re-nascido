@@ -40,6 +40,15 @@ func (l *Lobby) SetBots(n int) {
 	l.mu.Unlock()
 }
 
+// SetPlayers changes how many players a public match has, for the next one.
+func (l *Lobby) SetPlayers(n int) {
+	l.mu.Lock()
+	if n = clamp(n, 2, 10); l.Guests == 0 {
+		l.MatchPlayers = n
+	}
+	l.mu.Unlock()
+}
+
 // SetInvited says how many people from other PCs were really let in, which Guests rounds up to one.
 func (l *Lobby) SetInvited(n int) {
 	l.mu.Lock()

@@ -118,10 +118,12 @@ func randHex(n int) string {
 	return strings.ToUpper(hex.EncodeToString(b))
 }
 
+func isBot(account string) bool { return strings.HasPrefix(account, "bot-") }
+
 func newPeer(a *Allocation, account string, nonce uint32, number int) *Peer {
 	psk := make([]byte, 32)
 	rand.Read(psk)
-	bot := strings.HasPrefix(account, "bot-")
+	bot := isBot(account)
 	return &Peer{Alloc: a, Account: account, Nonce: nonce, Number: number, Identity: randHex(16), PSK: psk,
 		Secret: []byte(randHex(32)), Bot: bot, Registered: bot, LastSeen: time.Now()}
 }

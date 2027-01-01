@@ -71,6 +71,7 @@ type Lobby struct {
 	hosts        map[string]string
 	heard        map[string]time.Time // people seen since the start, and when last
 	dropped      map[string]bool      // lost while in a session
+	leaving      map[string]bool      // see Forget
 	presence     map[string]Presence
 	done         chan struct{} // closed by Close
 	hostsMu      sync.Mutex    // separate from mu: HostFor is called back from signaling while mu is held
@@ -90,6 +91,7 @@ func New(root string, matchPlayers, fillWait, bots int) *Lobby {
 		hosts:        map[string]string{},
 		heard:        map[string]time.Time{},
 		dropped:      map[string]bool{},
+		leaving:      map[string]bool{},
 		presence:     map[string]Presence{},
 		done:         make(chan struct{}),
 	}

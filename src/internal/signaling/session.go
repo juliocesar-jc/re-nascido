@@ -540,6 +540,9 @@ func (w *WireSession) forward(body []byte) error {
 	if sender != p.Nonce {
 		return werr("sender nonce mismatch")
 	}
+	if p.Account == al.Representative {
+		w.srv.note(al, p, dest, block)
+	}
 	out := append(text(al.Session), binary.BigEndian.AppendUint16(nil, uint16(p.Number))...)
 	out = append(out, bytes16(block)...)
 	w.forwarded++

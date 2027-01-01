@@ -24,6 +24,33 @@ func (l *Lobby) Seen(account string) {
 	l.mu.Unlock()
 }
 
+// Where is the state of one player (see Presence), "" = not heard from since the server started. It is kept only while
+// there is a PresenceFile.
+func (l *Lobby) Where(account string) string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.presence[account].State
+}
+
+// Forget is for somebody who left the server, whose address may be of another person next: nobody waits for them any more.
+// What is still connected goes on until it closes.
+func (l *Lobby) Forget(account string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if len(l.conns[account]) > 0 {
+		l.leaving[account] = true
+		return
+	}
+	l.erase(account)
+}
+
+func (l *Lobby) erase(account string) {
+	delete(l.leaving, account)
+	delete(l.heard, account)
+	delete(l.dropped, account)
+	delete(l.presence, account)
+}
+
 // updatePresence refreshes every player's state and reports whether one changed.
 func (l *Lobby) updatePresence(t time.Time) bool {
 	changed := false

@@ -101,6 +101,10 @@ type Server struct {
 	// Address is the one opened for friends ("" = this PC only); Allow accepts the friends' own addresses.
 	Address string
 	Allow   func(net.IP) bool
+	// Hub answers everything under HubPath, for anybody who can reach this PC, and is what lets people in: with it, Allow
+	// is asked again for each request, and who it does not accept gets nothing else. nil = there is none.
+	Hub     http.Handler
+	HubPath string
 
 	mu     sync.Mutex
 	srvs   []*http.Server
@@ -376,6 +380,15 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Header.Get("Origin") != "" || r.Header.Get("Sec-Fetch-Site") != "" {
 		logf("REQUEST from a web page refused")
 		http.Error(w, "not for web pages", http.StatusForbidden)
+		return
+	}
+	if s.Hub != nil && strings.HasPrefix(r.URL.Path, s.HubPath) { // asked all the time: out of the log
+		s.toHub(w, r)
+		return
+	}
+	if s.stranger(r) {
+		w.Header().Set("Connection", "close")
+		http.Error(w, "not here", http.StatusForbidden)
 		return
 	}
 	if browserSimplePost(r) {
@@ -702,7 +715,7 @@ func (s *Server) Listen(addrs []string, ports []int) (int, error) {
 		tcfg = &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12}
 	}
 	n := 0
-	g := &gate{allow: s.Allow, open: map[string]int{}}
+	g := &gate{allow: s.Allow, hub: s.Hub != nil, open: map[string]int{}}
 	for _, addr := range addrs {
 		for _, port := range ports {
 			ln, err := net.Listen("tcp4", net.JoinHostPort(addr, strconv.Itoa(port)))
@@ -712,7 +725,7 @@ func (s *Server) Listen(addrs []string, ports []int) (int, error) {
 			}
 			n++
 			srv := &http.Server{Handler: s, ReadHeaderTimeout: 60 * time.Second,
-				ReadTimeout: 2 * time.Minute, IdleTimeout: 5 * time.Minute, MaxHeaderBytes: 64 << 10}
+				ReadTimeout: 2 * time.Minute, IdleTimeout: 5 * time.Minute, MaxHeaderBytes: 64 << 10, ConnContext: withConn}
 			s.mu.Lock()
 			s.srvs = append(s.srvs, srv)
 			s.lns = append(s.lns, ln)
@@ -747,12 +760,15 @@ func (s *Server) untrack(c net.Conn) {
 	s.mu.Unlock()
 }
 
-// Drop ends the connections of one address.
+// Drop ends the connections of one address, except the ones that only spoke to the hub: they still have to hear why.
 func (s *Server) Drop(ip string) {
 	s.mu.Lock()
 	var open []net.Conn
 	for c := range s.conns {
 		if h, _, _ := net.SplitHostPort(c.RemoteAddr().String()); h == ip {
+			if g, ok := c.(*gatedConn); ok && s.Hub != nil && !g.game.Load() {
+				continue
+			}
 			open = append(open, c)
 		}
 	}

@@ -14,8 +14,11 @@ type Server struct {
 	dir    *Directory
 	bots   BotHandler
 	allow  func(net.IP) bool // players that are not on this PC; nil = none
-	online chan packet       // from the socket opened for friends
+	online chan packet       // from the sockets opened for friends
 	done   chan struct{}     // closed when run has ended
+
+	ended   func(Ended) // nil = nobody counts the points
+	tallies map[*Allocation]*tally
 }
 
 type packet struct {
@@ -34,6 +37,27 @@ const inbox = 4 << 20
 // Start binds UDP port on this PC (and on listen, for the addresses allow accepts) and runs the server;
 // it returns the Directory for the lobby.
 func Start(root, listen string, allow func(net.IP) bool, port int, hostFor func(string) string, bots BotHandler) (*Directory, error) {
+	var at []string
+	if listen != "" {
+		at = []string{listen}
+	}
+	return Open(Options{Root: root, Listen: at, Allow: allow, Port: port, HostFor: hostFor, Bots: bots})
+}
+
+// Options says how to run the server. See Start.
+type Options struct {
+	Root    string
+	Listen  []string // addresses of this PC opened for friends
+	Allow   func(net.IP) bool
+	Port    int
+	HostFor func(string) string
+	Bots    BotHandler
+	Ended   func(Ended) // hears the result of each match between people that can be trusted. nil = nobody counts
+}
+
+// Open is Start with everything it can do.
+func Open(o Options) (*Directory, error) {
+	root, allow, port, hostFor, bots := o.Root, o.Allow, o.Port, o.HostFor, o.Bots
 	if p := os.Getenv("REBE_SIGNALING_PORT"); p != "" {
 		fmt.Sscan(p, &port)
 	}
@@ -44,19 +68,24 @@ func Start(root, listen string, allow func(net.IP) bool, port int, hostFor func(
 	if bots == nil {
 		bots = mirrorBot{}
 	}
-	s := &Server{conns: map[string]*dtlsConn{}, dir: newDirectory(root, port, hostFor, bots), bots: bots, allow: allow, done: make(chan struct{})}
+	s := &Server{conns: map[string]*dtlsConn{}, dir: newDirectory(root, port, hostFor, bots), bots: bots, allow: allow, done: make(chan struct{}),
+		ended: o.Ended, tallies: map[*Allocation]*tally{}}
 	conn.SetReadBuffer(inbox)
 	socks := []*net.UDPConn{conn}
-	if listen != "" {
+	if len(o.Listen) > 0 {
+		s.online = make(chan packet, 256)
+	}
+	for _, listen := range o.Listen {
 		// a socket of its own, so the port never exists on the PC's other networks
 		friends, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.ParseIP(listen), Port: port})
 		if err != nil {
-			conn.Close()
+			for _, c := range socks {
+				c.Close()
+			}
 			return nil, err
 		}
 		friends.SetReadBuffer(inbox)
 		socks = append(socks, friends)
-		s.online = make(chan packet, 256)
 		go s.readFriends(friends)
 		logf("listening on UDP %s:%d (DTLS-PSK, invited players only)", listen, port)
 	}
@@ -98,7 +127,7 @@ func (s *Server) drop(a *net.UDPAddr) { delete(s.conns, a.String()) }
 
 // room: a new association fits, overall and for its address.
 func (s *Server) room(ip net.IP) bool {
-	if ip.IsLoopback() {
+	if ip.Equal(net.IPv4(127, 0, 0, 1)) { // the rest of 127.x are friends on a direct link
 		return len(s.conns) < 64
 	}
 	n := 0
@@ -140,7 +169,7 @@ func (s *Server) handle(p packet) {
 func (s *Server) run(conn *net.UDPConn) {
 	defer close(s.done)
 	buf := make([]byte, 65535)
-	last := time.Now()
+	last, counted := time.Now(), time.Now()
 	for {
 		conn.SetReadDeadline(time.Now().Add(4 * time.Millisecond))
 		n, addr, err := conn.ReadFromUDP(buf)
@@ -165,6 +194,10 @@ func (s *Server) run(conn *net.UDPConn) {
 		}
 		if t := time.Now(); t.Sub(last) >= 4*time.Millisecond {
 			last = t
+			if t.Sub(counted) >= tallyEach {
+				counted = t
+				s.count(t)
+			}
 			for _, c := range s.conns {
 				func() {
 					defer func() {
