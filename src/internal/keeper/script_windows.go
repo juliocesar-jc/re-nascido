@@ -1,11 +1,14 @@
 package keeper
 
 import (
+	"path/filepath"
 	"sync"
 	"syscall"
 	"time"
+	"unsafe"
 
 	"renascido/internal/logx"
+	"renascido/internal/setup"
 )
 
 // watcher keeps the scripts off in every game open on this PC, for as long as the launcher runs. It does not belong to
@@ -47,6 +50,18 @@ func WatchScripts(exe func() string) (stop func()) {
 	}
 }
 
+var processName = kernel32.NewProc("QueryFullProcessImageNameW")
+
+// folder is where the program of a process is; "" when Windows does not say.
+func folder(h syscall.Handle) string {
+	var b [1024]uint16
+	n := uint32(len(b))
+	if ok, _, _ := processName.Call(uintptr(h), 0, uintptr(unsafe.Pointer(&b[0])), uintptr(unsafe.Pointer(&n))); ok == 0 {
+		return ""
+	}
+	return filepath.Dir(syscall.UTF16ToString(b[:n]))
+}
+
 // follow looks after one game until it closes. unknown = it is not the game we know, and it was left alone.
 func (w *watcher) follow(pid uint32) (unknown bool) {
 	const access = 0x0008 | 0x0010 | 0x0020 | 0x1000 | syscall.SYNCHRONIZE // change, read and write its memory; ask about it; know when it ends
@@ -79,6 +94,16 @@ func (w *watcher) follow(pid uint32) (unknown bool) {
 		if open() {
 			setScripts(m, base, false)
 		}
+	}()
+	closed := make(chan struct{})
+	fed := make(chan struct{})
+	go func() {
+		defer close(fed)
+		padFeed(m, base, setup.HasPadIcons(folder(h)), closed)
+	}()
+	defer func() { // before the handle goes
+		close(closed)
+		<-fed
 	}()
 	for open() {
 		if match, known := inMatch(m, base); known && setScripts(m, base, match) && match {

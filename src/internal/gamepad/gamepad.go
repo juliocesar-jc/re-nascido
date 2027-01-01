@@ -28,6 +28,10 @@ type State struct {
 	Buttons uint16
 	X, Y    int16 // the left stick; up and right are positive
 	PS      int   // 4 or 5 for a controller of PlayStation, whose buttons have other names; 0 for the others
+
+	// Only of a controller of PlayStation, for the game: the right stick, and the triggers from 0 to 255.
+	RX, RY int16
+	LT, RT uint8
 }
 
 // join puts together two controllers, or one seen two ways (Steam shows a PlayStation one also as an Xbox one):
@@ -41,6 +45,13 @@ func join(a, b State) State {
 	if far(b.Y) > far(a.Y) {
 		a.Y = b.Y
 	}
+	if far(b.RX) > far(a.RX) {
+		a.RX = b.RX
+	}
+	if far(b.RY) > far(a.RY) {
+		a.RY = b.RY
+	}
+	a.LT, a.RT = max(a.LT, b.LT), max(a.RT, b.RT)
 	a.PS = max(a.PS, b.PS)
 	return a
 }

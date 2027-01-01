@@ -48,6 +48,16 @@ func TestSony(t *testing.T) {
 			}
 		}
 	}
+	for _, c := range []struct {
+		model, long, sticks, triggers int
+		id                            byte
+	}{{4, 64, 1, 8, 1}, {4, 547, 3, 10, 0x11}, {5, 64, 1, 5, 1}, {5, 78, 1, 8, 1}, {5, 78, 2, 6, 0x31}} { // the right stick and the triggers
+		r := make([]byte, c.long)
+		r[0], r[c.sticks+2], r[c.sticks+3], r[c.triggers], r[c.triggers+1] = c.id, 255, 0, 77, 255
+		if s, ok := parseSony(c.model, r); !ok || s.RX < 32000 || s.RY < 32000 || s.LT != 77 || s.RT != 255 {
+			t.Errorf("model %d, %d bytes: %+v", c.model, c.long, s)
+		}
+	}
 	for _, r := range [][]byte{nil, {0x01}, {0x02, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}, {0x11, 0, 0}} {
 		if _, ok := parseSony(4, r); ok {
 			t.Errorf("read %v", r)

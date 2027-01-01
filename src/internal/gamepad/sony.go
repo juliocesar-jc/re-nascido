@@ -21,7 +21,7 @@ func parseSony(model int, r []byte) (State, bool) {
 	if len(r) < 2 {
 		return State{}, false
 	}
-	sticks, buttons := 1, 0 // where the left stick and the two bytes of buttons are
+	sticks, buttons := 1, 0 // where the two sticks and the two bytes of buttons are
 	switch {
 	case model == 4 && r[0] == 0x01: // by cable, or by Bluetooth before anyone asked for more
 		buttons = 5
@@ -36,10 +36,15 @@ func parseSony(model int, r []byte) (State, bool) {
 	default:
 		return State{}, false
 	}
-	if len(r) < buttons+2 {
+	triggers := buttons + 3 // the DualShock 4 has them after the buttons, the DualSense's own reports after the sticks
+	if buttons > sticks+4 {
+		triggers = sticks + 4
+	}
+	if len(r) < max(buttons+2, triggers+2) {
 		return State{}, false
 	}
-	s := State{PS: model, X: axis(r[sticks]), Y: -axis(r[sticks+1])}
+	s := State{PS: model, X: axis(r[sticks]), Y: -axis(r[sticks+1]), RX: axis(r[sticks+2]), RY: -axis(r[sticks+3]),
+		LT: r[triggers], RT: r[triggers+1]}
 	face, other := r[buttons], r[buttons+1]
 	if hat := face & 0xF; hat < 8 { // eight ways, clockwise from up
 		s.Buttons = [8]uint16{Up, Up | Right, Right, Right | Down, Down, Down | Left, Left, Left | Up}[hat]
@@ -49,7 +54,7 @@ func parseSony(model int, r []byte) (State, bool) {
 			s.Buttons |= b
 		}
 	}
-	for i, b := range []uint16{LB, RB, 0, 0, View, Menu, L3, R3} { // the triggers have nothing to do here
+	for i, b := range []uint16{LB, RB, 0, 0, View, Menu, L3, R3} { // the triggers say how far on their own
 		if other&(1<<i) != 0 {
 			s.Buttons |= b
 		}

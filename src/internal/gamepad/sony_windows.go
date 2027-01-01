@@ -17,12 +17,29 @@ var (
 type sonyPad struct {
 	state State
 	gone  bool
+	path  string
+	model int
+	shake shaker
 }
 
 var sony struct {
 	sync.Mutex
 	pads map[string]*sonyPad // by the path of the device
 	next time.Time
+}
+
+var moved = make(chan struct{}, 1)
+
+// Moved tells that something changed on a controller of PlayStation. It has room for one listener.
+func Moved() <-chan struct{} { return moved }
+
+// PlayStation is the controllers of PlayStation together, and nothing of the others; ok = false when there is none.
+func PlayStation(now time.Time) (State, bool) { return readSony(now) }
+
+// XboxFirst says whether the first controller Windows knows as of an Xbox is there. Slow when it is not.
+func XboxFirst() bool {
+	_, ok := read(0)
+	return ok
 }
 
 // readSony is the state of the PlayStation controllers together; ok = false when there is none.
@@ -36,6 +53,7 @@ func readSony(now time.Time) (s State, ok bool) {
 	for path, p := range sony.pads {
 		switch {
 		case p.gone:
+			p.shake.close()
 			delete(sony.pads, path)
 		case p.state.PS != 0:
 			if ok {
@@ -95,7 +113,7 @@ func findSony() {
 		if sony.pads == nil {
 			sony.pads = map[string]*sonyPad{}
 		}
-		p := &sonyPad{}
+		p := &sonyPad{path: path, model: model}
 		sony.pads[path] = p
 		go p.follow(open, model)
 	}
@@ -113,11 +131,18 @@ func (p *sonyPad) follow(device syscall.Handle, model int) {
 			s, ok = parseSony(model, report[:n])
 		}
 		sony.Lock()
+		news := err != nil || ok && s != p.state
 		if ok {
 			p.state = s
 		}
 		p.gone = err != nil
 		sony.Unlock()
+		if news {
+			select {
+			case moved <- struct{}{}:
+			default:
+			}
+		}
 		if err != nil {
 			return // unplugged, or out of reach
 		}

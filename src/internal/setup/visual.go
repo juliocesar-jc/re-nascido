@@ -115,11 +115,15 @@ func Refresh(game string, packs Packs) error {
 	if errors.Is(err, ErrNoLook) {
 		err = put(game, false, packs)
 	}
+	putPadIcons(game) // without them the game keeps the buttons of the Xbox
 	return err
 }
 
 // RemoveAdded takes away everything we put in the game folder.
-func RemoveAdded(game string) error { return put(game, false, Packs{}) }
+func RemoveAdded(game string) error {
+	err := put(game, false, Packs{})
+	return errors.Join(err, inFolder(dropPadIcons(game)))
+}
 
 // put makes our file in the game folder have what was asked, and nothing else.
 func put(game string, visual bool, packs Packs) error {
