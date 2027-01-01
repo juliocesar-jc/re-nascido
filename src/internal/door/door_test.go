@@ -168,3 +168,23 @@ func TestPickAndBroadcast(t *testing.T) {
 		t.Error("a network of one has nobody to ask")
 	}
 }
+
+// A hidden server does not answer who looks around, and still opens to who has the address.
+func TestHidden(t *testing.T) {
+	l, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := l.Addr().(*net.TCPAddr).Port
+	l.Close()
+	d, err := Start("127.0.0.1", port, Host{Key: NewKey(), Card: func() Card { return Card{Name: "Ana", Port: 5080} },
+		Knock: func(string, string, net.IP) Answer { return Answer{State: Waiting} }, Hidden: func() bool { return true }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(d.Close)
+	shout([]net.IP{net.IPv4(127, 0, 0, 1)}, port, []byte(`{"app":"RE-NASCIDO","ask":"servers"}`), 300*time.Millisecond, func(net.IP, []byte) { t.Error("it answered") })
+	if _, err := Hello(context.Background(), "127.0.0.1", port); err != nil {
+		t.Error(err)
+	}
+}

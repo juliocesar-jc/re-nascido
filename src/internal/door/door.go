@@ -69,6 +69,8 @@ type Host struct {
 	Key   Key
 	Card  func() Card // App, Proto and ID are filled in here
 	Knock func(id, name string, ip net.IP) Answer
+	// Hidden: whoever looks for servers gets no answer. nil = never. Who has the address can still ask to come in.
+	Hidden func() bool
 }
 
 // Door is open until Close.
@@ -141,7 +143,7 @@ func (d *Door) answer() {
 			left, second = perSecond, t
 		}
 		var q question
-		if left == 0 || json.Unmarshal(buf[:n], &q) != nil || q.App != app || q.Ask != "servers" {
+		if left == 0 || json.Unmarshal(buf[:n], &q) != nil || q.App != app || q.Ask != "servers" || d.host.Hidden != nil && d.host.Hidden() {
 			continue
 		}
 		left--
@@ -311,6 +313,12 @@ type Key struct{ private ed25519.PrivateKey }
 func (k Key) ID() string { return hex.EncodeToString(k.private.Public().(ed25519.PublicKey)) }
 
 func (k Key) sign(text []byte) []byte { return ed25519.Sign(k.private, text) }
+
+// Sign and Private are for the other ways of meeting friends (internal/hub/hubhttp and internal/direct), where a person
+// is the same key. Each text signed there begins with what it is for, so one can never pass for another.
+func (k Key) Sign(text []byte) []byte { return k.sign(text) }
+
+func (k Key) Private() ed25519.PrivateKey { return k.private }
 
 // ValidID reports whether id can be someone's key.
 func ValidID(id string) bool {
