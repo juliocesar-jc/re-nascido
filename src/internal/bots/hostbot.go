@@ -146,6 +146,8 @@ type botState struct {
 	share             share   // special weapons it is handed (armory.go)
 	bornAt            float64 // when the bot started driving this body (stream seconds)
 	wasTurning        bool    // the body was dying or being born at the previous tick
+	footing           footing // where its body is, by what can be believed
+	finish            finish  // creature: the execution it is in the middle of
 	wasDown           bool    // it was staggered or on the floor at the previous tick
 	facing            float64 // where the body was last told to face
 	killedBy          int     // who the bot blames for the death it is going through
@@ -479,8 +481,8 @@ var roundSteps = []struct {
 	{"countdown over", []byte{0xce, 0x6e, 0x51, 0x8f, 0x98, 0xce, 0x48, 0xc1, 0x45, 0xa4}},
 	{"round running", timerOn},
 	{"final step", []byte{0xce, 0x6e, 0x51, 0x8f, 0x98, 0xce, 0xf6, 0x7e, 0xf9, 0x85}},
-	{"time's up", []byte{0xce, 0x77, 0xb8, 0x11, 0x50, 0xce, 0x94, 0xf6, 0x37, 0x4b}},
-	{"result step", []byte{0xce, 0x6e, 0x51, 0x8f, 0x98, 0xce, 0x56, 0xca, 0x99, 0xc3}},
+	{timesUp, []byte{0xce, 0x77, 0xb8, 0x11, 0x50, 0xce, 0x94, 0xf6, 0x37, 0x4b}},
+	{resultStep, []byte{0xce, 0x6e, 0x51, 0x8f, 0x98, 0xce, 0x56, 0xca, 0x99, 0xc3}},
 }
 
 // A confirmation that reaches the host just before it changes step is wiped with the old step's flags, so it is
@@ -504,6 +506,9 @@ func (h *Handler) roundSync(c *Ctx, st *botState, plain []byte) {
 			continue
 		}
 		h.confirmStep(c, st, step.name, "")
+		if step.name == timesUp {
+			h.hurryResult(c, st)
+		}
 		for _, mate := range h.mates(c, st) {
 			mate.ctx.Schedule(roundSyncMates, func() []byte {
 				if time.Since(mate.syncAt[step.name]) >= roundSyncRearm {
@@ -512,6 +517,55 @@ func (h *Handler) roundSync(c *Ctx, st *botState, plain []byte) {
 				return nil
 			})
 		}
+	}
+}
+
+// The result comes a moment after the time is up. When it does not, the last minute still waits for somebody's
+// confirmation, and the match would go on forever: then every bot confirms for all the bots in it, as the message says
+// whose it is and the host takes it from anyone, and in the end for everybody.
+const (
+	timesUp    = "time's up"
+	resultStep = "result step"
+
+	resultLate  = 3.0 // s after the time is up
+	resultEach  = 3.0 // s
+	resultTries = 20
+	resultAll   = 4 // from this try on for the people too: a friend who fell holds the match as well
+)
+
+func (h *Handler) hurryResult(c *Ctx, st *botState) {
+	up := st.syncAt[timesUp]
+	over := func() bool {
+		if st.syncAt[timesUp] != up || !st.syncAt[resultStep].Before(up) {
+			return true
+		}
+		for _, mate := range h.mates(c, st) {
+			if !mate.syncAt[resultStep].Before(up) {
+				return true
+			}
+		}
+		return false
+	}
+	for i := range resultTries {
+		c.Schedule(resultLate+resultEach*float64(i), func() []byte {
+			if over() {
+				return nil
+			}
+			slots := []int{st.slot}
+			for _, mate := range h.mates(c, st) {
+				slots = append(slots, mate.slot)
+			}
+			if i >= resultAll {
+				slots = []int{0, 1, 2, 3, 4, 5}
+			}
+			h.log("hostbot", "bot %d: the time is up and there is no result: confirming for slots %v", c.BotNumber, slots)
+			var msgs []wire.Msg
+			for _, slot := range slots {
+				st.syncSerial = (st.syncSerial + 1) & 0xff
+				msgs = append(msgs, wire.Msg{Flags: 0x31, Data: wire.LZLiteral(roundSyncMsg(slot, 0x400+st.syncSerial))})
+			}
+			return st.ao.Packet(msgs)
+		})
 	}
 }
 
@@ -590,6 +644,10 @@ func (h *Handler) hostMode(c *Ctx, body []byte, script map[string]any) ([][]byte
 	var out [][]byte
 	if hb != nil {
 		out = append(out, c.Wrap(hb))
+	}
+	if again, rel := st.ao.Resend(time.Now()); again != nil {
+		h.log("hostbot", "bot %d: message %d was lost, sending it again", c.BotNumber, rel)
+		out = append(out, c.Wrap(again))
 	}
 	if v, _ := script["organic_join"].(bool); v && !wire.IsHeartbeat(body) && !st.jrStarted {
 		st.jrStarted = true
@@ -1337,7 +1395,16 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 					h.log("hostbot", "bot %d is down", c.BotNumber)
 				}
 			}
-			still := turning || down
+			at := nav.Vec{me.X, me.Y, me.Z}
+			if creature && t < st.bowAtkUntil && st.bowAtkAction != "enrage" {
+				st.finish.struck(st.bowAtkTarget, t)
+			}
+			was := st.finish.victim
+			finishing := creature && !held && !turning && have && me.Name == name && st.finish.on(at, hp.Slots, t)
+			if finishing && was == "" {
+				h.log("hostbot", "bot %d holds still to finish %s at (%.1f,%.1f,%.1f)", c.BotNumber, st.finish.victim, at[0], at[1], at[2])
+			}
+			still := turning || down || finishing
 			if !held && waiting {
 				h.log("hostbot", "bot %d is let go", c.BotNumber)
 				st.bornAt = t
@@ -1378,7 +1445,16 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 			st.brain.MeleeStop = bowFollow
 			var resolved *nav.Vec
 			if have && me.Name == name {
-				resolved = &nav.Vec{me.X, me.Y, me.Z}
+				p := st.footing.keep(st.brain.Map, name, at, t, !still)
+				if apart(p, at) > footLeap && !st.footing.said {
+					st.footing.said = true
+					h.log("hostbot", "bot %d body at (%.1f,%.1f,%.1f) is not believed, it stays at (%.1f,%.1f,%.1f)",
+						c.BotNumber, at[0], at[1], at[2], p[0], p[1], p[2])
+				}
+				if finishing {
+					p = st.finish.room(st.brain.Map, p, st.facing, 1/hz)
+				}
+				resolved = &p
 			}
 			if !creature && have && me.Name == name && me.HasHP {
 				if me.HP < st.lastHP {
@@ -1388,12 +1464,15 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 				st.lastHP = me.HP
 			}
 			foe, someone := st.brain.Choose(t, from, foes)
+			if finishing {
+				someone = false // both hands are full
+			}
 			cs := &st.combat
 			distFoe := 0.0
 			if someone {
 				distFoe = math.Hypot(foe.X-from[0], foe.Z-from[2])
 			}
-			if creature && creatureOn && !turning && have && me.Name == name {
+			if creature && creatureOn && !turning && !finishing && have && me.Name == name {
 				if st.wakeUp(t, from, distFoe, someone, bowRange) {
 					h.log("hostbot", "bot %d creature %s has not moved: walking it out", c.BotNumber, st.variant)
 				}
@@ -1885,9 +1964,7 @@ func (h *Handler) startStream(c *Ctx, st *botState, syn map[string]any) {
 			pl = append(pl, A...)
 			pl = append(pl, 0xc4, byte(len(B)))
 			pl = append(pl, B...)
-			pkt := wire.DataPacket(c.BotNonce, c.Game, st.ao.NextSeq, st.ao.Rel, st.ao.Ack, []wire.Msg{{Flags: 0x20, Data: pl}})
-			st.ao.NextSeq++
-			return pkt
+			return st.ao.Packet([]wire.Msg{{Flags: 0x20, Data: pl}})
 		}
 	}
 	c.Schedule(0.3, tick(0))

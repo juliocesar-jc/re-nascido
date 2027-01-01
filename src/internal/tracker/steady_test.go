@@ -31,7 +31,8 @@ func TestAPlaceForOneFrameIsNotBelieved(t *testing.T) {
 		"walks":                       {one, [][][3]float64{{here}, {near}}, [][3]float64{here, near}},
 		"for a moment at a wall":      {one, [][][3]float64{{here}, {wall, wall, near}, {near}}, [][3]float64{here, near, near}},
 		"between two walls":           {one, [][][3]float64{{here}, {wall}, {other}, {near}}, [][3]float64{here, here, here, near}},
-		"really taken there":          {one, [][][3]float64{{here}, {wall}, {wall}, {wall}}, [][3]float64{here, here, wall, wall}},
+		"really taken there":          {one, [][][3]float64{{here}, {wall}, {wall}, {wall}, {wall}}, [][3]float64{here, here, here, wall, wall}},
+		"back and forth at a wall":    {one, [][][3]float64{{here}, {wall}, {wall}, {near}, {wall}, {wall}, {near}}, [][3]float64{here, here, here, near, near, near, near}},
 		"born for a moment at a wall": {one, [][][3]float64{{wall, near, near}, {near}}, [][3]float64{near, near}},
 		"a new body somewhere else":   {[]string{"a", "b"}, [][][3]float64{{here}, {wall}}, [][3]float64{here, wall}},
 	} {

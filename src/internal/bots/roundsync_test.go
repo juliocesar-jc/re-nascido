@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"renascido/internal/signaling"
+	"renascido/internal/wire"
 )
 
 // Every bot must confirm each round step to the host, or the round never ends.
@@ -22,11 +23,15 @@ func TestRoundSyncConfirmsEveryStep(t *testing.T) {
 			sent = nil
 			msg := append(append([]byte{0x93}, step.pat...), 0xc3)
 			h.handleMsg(c, st, msg, map[string]any{}, 0.05)
-			if len(sent) != len(roundSyncDelays) {
-				t.Errorf("slot %d, %s: %d confirmations, want %d", slot, step.name, len(sent), len(roundSyncDelays))
+			want := len(roundSyncDelays)
+			if step.name == timesUp {
+				want += resultTries // see TestResultThatDoesNotCome
+			}
+			if len(sent) != want {
+				t.Errorf("slot %d, %s: %d confirmations, want %d", slot, step.name, len(sent), want)
 			}
 			h.handleMsg(c, st, msg, map[string]any{}, 0.05)
-			if len(sent) != len(roundSyncDelays) {
+			if len(sent) != want {
 				t.Errorf("slot %d, %s: a repeated message was confirmed again", slot, step.name)
 			}
 		}
@@ -97,5 +102,52 @@ func TestMatchLengthWithoutTheClock(t *testing.T) {
 		if n != x.sent {
 			t.Errorf("%+v: %d messages", x, n)
 		}
+	}
+}
+
+// In a match of 2027-01-01 the game no longer heard one bot: its confirmation never came, and the match went on for
+// minutes after its time. The others confirm for it, then for everybody, and say nothing once there is a result.
+func TestResultThatDoesNotCome(t *testing.T) {
+	h := NewHandler(t.TempDir(), nil, nil)
+	type later struct {
+		at float64
+		f  func() []byte
+	}
+	var queue []later
+	var st *botState
+	var c *Ctx
+	for i, slot := range []int{1, 4} {
+		n := uint32(11 + i)
+		x := &Ctx{Game: 2, BotContext: &signaling.BotContext{PlayerNonce: 5, BotNonce: n, BotNumber: slot + 1}}
+		b := newBotState(n, 2, slot)
+		b.ctx = x
+		x.Schedule = func(float64, func() []byte) {}
+		if i == 0 {
+			x.Schedule = func(d float64, f func() []byte) { queue = append(queue, later{d, f}) }
+			c, st = x, b
+		}
+		h.states[[2]uint32{5, n}] = b
+	}
+	h.confirmStep(c, st, timesUp, "")
+	queue = nil
+	h.hurryResult(c, st)
+	said := func(p []byte) map[byte]bool {
+		r := map[byte]bool{}
+		for _, m := range wire.NewStreamDecoder().Feed(p) {
+			if i := bytes.Index(m.Data, []byte{0xce, 0xe0, 0xc6, 0x14, 0xc0}); i >= 0 {
+				r[m.Data[i+5]] = true
+			}
+		}
+		return r
+	}
+	if got := said(queue[0].f()); len(got) != 2 || !got[1] || !got[4] {
+		t.Errorf("first the bots confirm for the bots: %v", got)
+	}
+	if got := said(queue[resultAll].f()); len(got) != 6 {
+		t.Errorf("and in the end for everybody: %v", got)
+	}
+	h.confirmStep(c, st, resultStep, "")
+	if p := queue[resultAll+1].f(); p != nil {
+		t.Error("they went on after the result")
 	}
 }

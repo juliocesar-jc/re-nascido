@@ -113,7 +113,23 @@ type AckOnly struct {
 	NextSeq    uint32
 	Rel        byte      // next reliable seq this bot sends
 	QuietUntil time.Time // no heartbeats while a scripted upload owns the packet seq
+	unacked    []sent    // reliable messages the game has not acknowledged, oldest first
+	moved      time.Time // when it last acknowledged one, or was sent the oldest again,
+	heard      int       // and packets that came from it since
 }
+
+type sent struct {
+	rel byte
+	at  time.Time
+	msg Msg
+}
+
+const (
+	resendAfter = time.Second     // without an acknowledgement
+	resendLate  = 3 * time.Second // the same with so many messages on the way that their numbers could be mixed up
+	resendMany  = 120
+	resendHeard = 10 // packets of the game in that time: a game that is loading says nothing, and has lost nothing
+)
 
 // NewAckOnly starts after the scripted join (packet seq 1).
 func NewAckOnly(bot, game uint32) *AckOnly { return &AckOnly{Bot: bot, Game: game, NextSeq: 2, Rel: 2} }
@@ -124,6 +140,7 @@ func NewAckOnly(bot, game uint32) *AckOnly { return &AckOnly{Bot: bot, Game: gam
 func (a *AckOnly) OnHostData(body []byte) []byte {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	a.acked(body)
 	first, n := reliables(body)
 	if n > 0 && !a.seen {
 		a.Ack, a.seen, a.early = first-1, true, map[byte]bool{}
@@ -145,6 +162,45 @@ func (a *AckOnly) OnHostData(body []byte) []byte {
 	return hb
 }
 
+// acked forgets the messages the game says it has. Its ack, like ours, never goes past a missing one.
+func (a *AckOnly) acked(body []byte) {
+	ch := ChannelPlain(body)
+	if ch == nil {
+		return
+	}
+	a.heard++
+	if len(a.unacked) == 0 {
+		return
+	}
+	if n := int(ch[6] - a.unacked[0].rel + 1); n > 0 && n <= len(a.unacked) {
+		a.unacked = append([]sent(nil), a.unacked[n:]...)
+		a.moved, a.heard = time.Now(), 0
+	}
+}
+
+// Resend returns the oldest reliable message again if the game keeps talking without acknowledging it, and its number.
+// The game holds back every later one until it has it: a bot that lost one for good could never take over its next body,
+// which stood still for the rest of the match, and never confirmed the end of the round.
+func (a *AckOnly) Resend(now time.Time) ([]byte, byte) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if len(a.unacked) == 0 || now.Before(a.QuietUntil) || a.heard < resendHeard {
+		return nil, 0
+	}
+	wait := resendAfter
+	if len(a.unacked) > resendMany {
+		wait = resendLate
+	}
+	m := a.unacked[0]
+	if now.Sub(m.at) < wait || now.Sub(a.moved) < wait {
+		return nil, 0
+	}
+	a.moved, a.heard = now, 0
+	p := DataPacket(a.Bot, a.Game, a.NextSeq, m.rel, a.Ack, []Msg{m.msg})
+	a.NextSeq++
+	return p, m.rel
+}
+
 // Packet builds a data packet with the next packet seq and reliable seq (reliable messages advance Rel).
 func (a *AckOnly) Packet(msgs []Msg) []byte {
 	a.mu.Lock()
@@ -153,6 +209,7 @@ func (a *AckOnly) Packet(msgs []Msg) []byte {
 	a.NextSeq++
 	for _, m := range msgs {
 		if m.Flags&3 != 0 {
+			a.unacked = append(a.unacked, sent{a.Rel, time.Now(), m})
 			a.Rel++
 		}
 	}
