@@ -1,5 +1,52 @@
 # Changelog
 
+## [2.0.0](https://github.com/juliocesar-jc/re-nascido/compare/v1.0.2...v2.0.0) (2027-01-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* **direct:** play with friends over the internet without a VPN
+* **direct:** everybody who plays together needs 2.0.0, and the in-game panel now opens with L3 + R3 on the controller instead of View + Menu.
+
+### Added
+
+* **direct:** ask the home router for a port by UPnP, and give it back when the link closes ([60b1a4d](https://github.com/juliocesar-jc/re-nascido/commit/60b1a4d09b26208585895d525fb6d6b1ced520cd))
+* **direct:** join by a short code, like ABCDE-FGHJK, or by an invite copied by hand when the code is not found ([60b1a4d](https://github.com/juliocesar-jc/re-nascido/commit/60b1a4d09b26208585895d525fb6d6b1ced520cd))
+* **direct:** play with friends over the internet without a VPN ([60b1a4d](https://github.com/juliocesar-jc/re-nascido/commit/60b1a4d09b26208585895d525fb6d6b1ced520cd))
+* **direct:** switch to the fastest way while playing, and link again by itself after a change of network ([60b1a4d](https://github.com/juliocesar-jc/re-nascido/commit/60b1a4d09b26208585895d525fb6d6b1ced520cd))
+* **gamepad:** PlayStation controllers work in the game, with rumble and their own buttons on the screen ([ed8d129](https://github.com/juliocesar-jc/re-nascido/commit/ed8d129853b49f01af1f2932c127685912a9a6f6))
+* **hub:** choose a helper, who accepts, mutes, disconnects, locks the server and calls everybody while the host plays ([8e41941](https://github.com/juliocesar-jc/re-nascido/commit/8e41941d44b90687c84b7a993a6a65bb90167d50))
+* **hub:** let people in freely, with a password or one by one, and keep seats for friends ([8e41941](https://github.com/juliocesar-jc/re-nascido/commit/8e41941d44b90687c84b7a993a6a65bb90167d50))
+* **hub:** manage the server and the people in it ([8e41941](https://github.com/juliocesar-jc/re-nascido/commit/8e41941d44b90687c84b7a993a6a65bb90167d50))
+* **hub:** mute, disconnect or ban somebody, for a while or for good, with a reason the person reads ([8e41941](https://github.com/juliocesar-jc/re-nascido/commit/8e41941d44b90687c84b7a993a6a65bb90167d50))
+* **hub:** ready button, call to the match, votes, a welcome message and a queue for when the server is full ([8e41941](https://github.com/juliocesar-jc/re-nascido/commit/8e41941d44b90687c84b7a993a6a65bb90167d50))
+* **hub:** text chat for the whole server, with a limit against spam ([8e41941](https://github.com/juliocesar-jc/re-nascido/commit/8e41941d44b90687c84b7a993a6a65bb90167d50))
+* **hud:** notices, achievements, votes and chat over the game in the look of the launcher ([102ee19](https://github.com/juliocesar-jc/re-nascido/commit/102ee19e6bfd173813e07735e02622c853ecd707))
+* **hud:** write in the chat over the game with Enter or F7, without the keys reaching the game ([102ee19](https://github.com/juliocesar-jc/re-nascido/commit/102ee19e6bfd173813e07735e02622c853ecd707))
+* **launcher:** chat of the server at the side of every page, and ping, variation and loss in numbers ([3a8fa92](https://github.com/juliocesar-jc/re-nascido/commit/3a8fa92dbfacbe865b73071c0fcab7e80c7a0f1a))
+* **launcher:** choose the region of the server by the country set in Windows, without asking the internet ([3a8fa92](https://github.com/juliocesar-jc/re-nascido/commit/3a8fa92dbfacbe865b73071c0fcab7e80c7a0f1a))
+* **launcher:** hide the code and the passwords until asked to show them, for who streams ([3a8fa92](https://github.com/juliocesar-jc/re-nascido/commit/3a8fa92dbfacbe865b73071c0fcab7e80c7a0f1a))
+* **launcher:** new pages for servers, hosting, friends and profile ([3a8fa92](https://github.com/juliocesar-jc/re-nascido/commit/3a8fa92dbfacbe865b73071c0fcab7e80c7a0f1a))
+* **launcher:** profile with name, colour in the chat and favourite character, and notices when a friend opens a server ([3a8fa92](https://github.com/juliocesar-jc/re-nascido/commit/3a8fa92dbfacbe865b73071c0fcab7e80c7a0f1a))
+* **launcher:** refresh the list of servers with F5, Menu or Options, and copy the room's password with the controller ([3a8fa92](https://github.com/juliocesar-jc/re-nascido/commit/3a8fa92dbfacbe865b73071c0fcab7e80c7a0f1a))
+* **launcher:** the game's own drawings of keys and buttons everywhere, for keyboard, Xbox and PlayStation ([3a8fa92](https://github.com/juliocesar-jc/re-nascido/commit/3a8fa92dbfacbe865b73071c0fcab7e80c7a0f1a))
+* **listing:** public list of servers, without a server of ours ([d873470](https://github.com/juliocesar-jc/re-nascido/commit/d87347015fb54bd9be7dfae93b6606f2b0479e57))
+* **overlay:** in-game panel rebuilt with tabs for people, chat, match and server, with sounds, WASD and the controller ([3a8fa92](https://github.com/juliocesar-jc/re-nascido/commit/3a8fa92dbfacbe865b73071c0fcab7e80c7a0f1a))
+* **score:** score of the night ([2f2e306](https://github.com/juliocesar-jc/re-nascido/commit/2f2e306102d4d44289ff0397c24a34d977f6c765))
+* **takeover:** somebody else of the group keeps the server when the host falls ([6db2dc2](https://github.com/juliocesar-jc/re-nascido/commit/6db2dc2a3c8944fad2bfdd7111cb09302e357059))
+
+
+### Fixed
+
+* **bots:** end the match on time even when a message of a bot gets lost ([ace8d1e](https://github.com/juliocesar-jc/re-nascido/commit/ace8d1e898de35ac383d05272d31b692e5e84b11))
+* **bots:** keep bodies on the map when an execution happens against a wall ([ace8d1e](https://github.com/juliocesar-jc/re-nascido/commit/ace8d1e898de35ac383d05272d31b692e5e84b11))
+* **keeper:** play executions where they happen on the tutorial map, instead of in the void ([034f3e7](https://github.com/juliocesar-jc/re-nascido/commit/034f3e708ff5db75cc00a293161a5e7eed5f66f7))
+* **keeper:** stop the spark shot from filling the memory of the game and closing it minutes later ([034f3e7](https://github.com/juliocesar-jc/re-nascido/commit/034f3e708ff5db75cc00a293161a5e7eed5f66f7))
+* **launcher:** keep the controller's notice until the opening sound is over ([3a8fa92](https://github.com/juliocesar-jc/re-nascido/commit/3a8fa92dbfacbe865b73071c0fcab7e80c7a0f1a))
+* **overlay:** no longer offer to turn off the server to who plays alone, which left the game stuck ([3a8fa92](https://github.com/juliocesar-jc/re-nascido/commit/3a8fa92dbfacbe865b73071c0fcab7e80c7a0f1a))
+* **overlay:** open the panel with L3 + R3, because View + Menu also opened the pause menu of the game ([3a8fa92](https://github.com/juliocesar-jc/re-nascido/commit/3a8fa92dbfacbe865b73071c0fcab7e80c7a0f1a))
+* **panel:** keep the list of friends when the PC turns off while saving or the file is busy ([3a8fa92](https://github.com/juliocesar-jc/re-nascido/commit/3a8fa92dbfacbe865b73071c0fcab7e80c7a0f1a))
+
 ## [1.0.2](https://github.com/juliocesar-jc/re-nascido/compare/v1.0.1...v1.0.2) (2026-12-30)
 
 
