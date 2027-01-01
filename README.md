@@ -36,16 +36,19 @@ Com outras pessoas pela internet, sem VPN, ou sozinho contra bots.
 
 O servidor oficial do Resident Evil Re:Verse foi desligado, e sem ele o jogo não passa da tela de conexão. O RE:NASCIDO é um servidor que roda no seu próprio PC, com um launcher que cuida de tudo: liga o servidor, abre o jogo apontado para ele e coloca os bots ou os seus amigos na partida.
 
-| | |
+| O que tem | Como é |
 |---|---|
 | **Jogar com bots** | De 1 a 5 bots que andam pelo mapa, miram, atiram, recarregam, esquivam e voltam como criatura |
 | **Jogar com amigos** | Ligação direta entre os PCs, sem VPN nem IP: por um código curto ou pela lista pública de servidores. Você escolhe como se entra |
 | **Tudo em um programa** | Instalar, hospedar, entrar, atualizar e remover ficam no launcher |
 | **Launcher nativo** | Janela do Windows no estilo dos menus do Resident Evil Requiem. Sem navegador e sem janela preta |
-| **Painel no jogo (F8)** | Aceitar amigos, ver quem entrou e mudar a próxima partida, sem sair do jogo |
+| **Painel no jogo (F8)** | Aceitar e gerenciar pessoas, conversar e mudar a próxima partida, sem sair do jogo |
+| **Controle de PS4 e PS5** | Funciona dentro do jogo sem a Steam, com vibração e os botões de PlayStation na tela. O de Xbox continua igual |
 | **Conquistas** | Ganhe jogando, com aviso dentro do jogo, ou libere todas ou só as que quiser |
 | **Desbloqueios separados** | Conta no máximo, Passe Premium e pacotes que eram vendidos à parte, cada um com a sua opção |
 | **Chat e votação** | Escreva por cima do jogo com Enter e vote com F1 e F2, sem sair da partida |
+| **Servidor do seu jeito** | Senha, aprovação, vagas para amigos, ajudante, silenciar, desconectar e banir |
+| **Placar da noite** | Soma vitórias e pontos das partidas entre pessoas enquanto o servidor está aberto |
 | **O grupo continua** | Se quem hospeda cair, outra pessoa do grupo pode assumir o servidor |
 | **Amigos** | A lista dos seus amigos: quem está hospedando, quem entra direto e quem está bloqueado |
 | **Bots do seu jeito** | Quatro dificuldades (Fácil a Pesadelo), 11 personagens, personalidades e fúria, nomes e ajustes finos para o bot humano e para a BOW |
@@ -87,7 +90,7 @@ Na primeira vez, o launcher procura o jogo no seu PC e pergunta o seu nome. Cliq
 
 ### Com amigos
 
-Os PCs se ligam direto pela internet: ninguém precisa de VPN nem paga nada.
+Os PCs se ligam direto pela internet: ninguém precisa de VPN nem paga nada. Todos precisam da **mesma versão** do RE:NASCIDO.
 
 **Quem hospeda**
 
@@ -174,7 +177,7 @@ No canto direito ficam o seu nome e um cardiograma, que mostra como está o serv
 | Escrever no chat do servidor | Tab | View | Create ou Share |
 | Abrir o painel dentro do jogo | F8 | Segurar L3 + R3 | Segurar L3 + R3 |
 
-Pode trocar entre o controle, o teclado e o mouse a qualquer momento.
+Pode trocar entre o controle, o teclado e o mouse a qualquer momento. Os ícones na tela mudam junto.
 
 ### Jogar com bots
 
@@ -198,6 +201,7 @@ A quantidade de bots e o mapa valem só para o jogo com bots. A duração vale t
 | **Senha** | No servidor público ela é opcional, com 8 caracteres ou mais |
 | **Entrada** | **Com aprovação**, os amigos entram direto e os outros esperam você aceitar. **Livre**, qualquer pessoa entra |
 | **Vagas para amigos** | Lugares que só quem está nos seus Amigos pode usar |
+| **Boas-vindas** | Uma mensagem para quem entra, como as regras do servidor |
 | **Região** | Aparece na lista, para cada um achar um servidor perto. Já vem escolhida pelo país configurado no Windows, sem consultar a internet |
 | **Avançado > Conexão** | **Internet** vem escolhida. A rede de casa e o Radmin VPN ficam aqui |
 | **Duração** | De 1 a 30 minutos; o padrão do jogo é 5. Dá para mudar com o servidor aberto, e vale a partir da próxima partida |
@@ -206,6 +210,13 @@ A quantidade de bots e o mapa valem só para o jogo com bots. A duração vale t
 | **Amigos** | Abre a lista dos seus amigos |
 
 ![Pedido para entrar](docs/media/request.jpg)
+
+Com o servidor aberto, dá para **trancar** a entrada, **chamar todos** para a partida e ver quem está **Pronto** e o **placar da noite**. Em cada pessoa, dá para:
+
+- **silenciar** no chat;
+- **desconectar**: ela pode voltar depois de 5 minutos;
+- **banir** por 1 hora, por 1 dia ou para sempre, com um motivo que ela lê. Dá para desfazer;
+- escolher como **ajudante**: aceita pedidos, silencia, desconecta, tranca e chama todos. Não pode banir.
 
 ### Servidores
 
@@ -222,6 +233,10 @@ A lista se preenche sozinha, com quem você já aceitou e com quem já recebeu v
 - **entrar no servidor** dela, se estiver aberto;
 - **tirar do seu servidor**, se estiver nele;
 - **tirar da lista**.
+
+### Seu perfil
+
+O seu nome, a cor dele no chat e o seu personagem favorito. Aqui também se escolhe se você recebe um aviso quando um amigo abre servidor, se os seus amigos são avisados quando você abre um público, e como é o **Chat do jogo**: estilo, posição, tamanho da letra, tempo na tela e tecla, com um exemplo que muda na hora.
 
 ### Opções > Jogo
 
@@ -352,11 +367,11 @@ O ajuste fino aparece logo abaixo da dificuldade quando ela está em **Personali
 <img src="docs/media/overlay.jpg" alt="O painel do F8, com um amigo pedindo para entrar" width="720">
 </div>
 
-O F8 abre o RE:NASCIDO por cima da partida, sem Alt+Tab. Use as setas ou WASD e Enter, ou o mouse. No controle, aperte os dois analógicos (**L3 + R3**) por meio segundo, ande com o direcional, confirme com A e feche com B. O jogo não pausa e continua lendo o controle, então abra o painel em um lugar seguro.
+O F8 abre o RE:NASCIDO por cima da partida, sem Alt+Tab. Use as setas ou WASD e Enter, ou o mouse. No controle, aperte os dois analógicos (**L3 + R3**) por meio segundo, ande com o direcional, confirme com A (✕) e feche com B (○). O jogo não pausa e continua lendo o controle, então abra o painel em um lugar seguro.
 
 - **Com bots:** troca a dificuldade na hora, até no meio da partida, muda a quantidade, o mapa (os mesmos do launcher) e a duração da próxima partida.
-- **Quem hospeda:** aceita ou recusa pedidos, vê quem já está procurando partida, liga ou desliga os bots que completam a Partida Padrão e troca a dificuldade deles.
-- **Quem entrou no jogo de alguém:** vê o que escolher no jogo e, se houver sala, a senha dela.
+- **Quem hospeda:** aceita ou recusa pedidos, gerencia quem está no servidor, chama todos, faz uma votação, vê quem já está procurando partida, liga ou desliga os bots que completam a Partida Padrão e troca a dificuldade deles.
+- **Quem entrou no jogo de alguém:** marca **Pronto**, conversa, vota e vê o que escolher no jogo e, se houver sala, a senha dela.
 
 ### Chat e votação
 
@@ -368,6 +383,12 @@ O F8 abre o RE:NASCIDO por cima da partida, sem Alt+Tab. Use as setas ou WASD e 
 
 As teclas só funcionam com o jogo na frente. Fora dele, elas continuam livres para os outros programas.
 
+### Controle de PS4 e PS5
+
+O Re:Verse de PC só procura controle de Xbox. Com o jogo aberto pelo launcher, o controle de PlayStation também funciona, com vibração e os botões dele na tela. Não precisa da Steam nem instala driver. Conecte o controle e abra o jogo pelo RE:NASCIDO.
+
+O de PS5 por cabo foi testado no jogo. O de PS4 e o Bluetooth ainda não: se algo falhar, [conte para a gente](https://github.com/juliocesar-jc/re-nascido/issues).
+
 ## Algo não funciona?
 
 Comece por **Opções > Sistema > Testar tudo**.
@@ -376,6 +397,12 @@ Comece por **Opções > Sistema > Testar tudo**.
 <summary><b>O F8 não aparece</b></summary>
 
 Nas opções de vídeo do jogo, use o modo janela sem bordas. Em tela cheia exclusiva, nenhuma janela aparece por cima. Confira também a tecla em **Opções > Sistema**.
+</details>
+
+<details>
+<summary><b>O controle de PS4 ou PS5 não funciona no jogo</b></summary>
+
+Abra o jogo pelo launcher: aberto por fora, ele só reconhece controle de Xbox. Se houver um controle de Xbox ligado junto, é ele que vale.
 </details>
 
 <details>
@@ -424,7 +451,16 @@ Não libere nem crie exceção. Avise quem te mandou ou abra uma issue.
 - **Roteador.** Para a ligação direta, o launcher pede ao seu roteador uma porta (UPnP), que só aceita quem tem a chave certa. Se o roteador não atender, ele tenta sem ela. A porta fecha com a ligação ou, se o programa for interrompido, em até 2 horas.
 - **Atualizações conferidas.** O launcher consulta as versões na página do projeto no GitHub, sem mandar nada sobre você, e só abre um arquivo baixado se ele for idêntico ao publicado.
 - **Sem segredos nos registros.** Tíquetes da Steam e tokens não são anotados.
-- **Os arquivos do jogo ficam intactos.** Nenhum arquivo original muda. Com o jogo aberto, o programa lê a posição dos jogadores, para os bots saberem onde você está, e faz até quatro tipos de mudança pequena na memória do jogo: não deixa ele apagar o Passe Premium e os pacotes quando volta à tela de título, pula as logos de abertura (só se você ligar essa opção), usa a duração de partida que você escolheu e, durante as partidas, desliga os roteiros próprios dos mapas Tutorial e Área de treino. Isso não fica gravado em lugar nenhum: fechar o jogo desfaz.
+- **Os arquivos do jogo ficam intactos.** Nenhum arquivo original muda. Com o jogo aberto, o programa lê a posição dos jogadores, para os bots saberem onde você está, e faz algumas mudanças pequenas na memória do jogo:
+  - não deixa ele apagar o Passe Premium e os pacotes quando volta à tela de título;
+  - pula as logos de abertura, só se você ligar essa opção;
+  - usa a duração de partida que você escolheu;
+  - durante as partidas, desliga os roteiros próprios dos mapas Tutorial e Área de treino;
+  - mostra as execuções no lugar em que acontecem, e não fora do mapa;
+  - corrige a arma de choque, que enchia a memória e fechava o jogo;
+  - entrega ao jogo o que lê do controle de PS4 ou PS5, e pede os botões de PlayStation na tela.
+
+  Nada disso fica gravado: fechar o jogo desfaz.
 
 <details>
 <summary><b>O que o programa muda no seu PC</b></summary>
@@ -432,7 +468,7 @@ Não libere nem crie exceção. Avise quem te mandou ou abra uma issue.
 <br>
 
 - Fica em `%LOCALAPPDATA%\Programs\RE-Nascido`, com os ajustes ao lado, e cria dois atalhos e a entrada em **Aplicativos instalados**.
-- Coloca dois arquivos novos na pasta do jogo, com imagens, textos e a liberação do Passe Premium e dos pacotes que você deixar ligados. Tudo é montado no seu PC, a partir do seu jogo: o programa só traz a logo e as frases do RE:NASCIDO. Nenhum arquivo original muda.
+- Coloca até três arquivos novos na pasta do jogo, com imagens, textos, os botões de PlayStation e a liberação do Passe Premium e dos pacotes que você deixar ligados. Tudo é montado no seu PC, a partir do seu jogo: o programa só traz a logo, as frases do RE:NASCIDO e os desenhos dos botões de PlayStation, feitos por nós. Nenhum arquivo original muda.
 - **Origem Steam:** se uma versão antiga deixou um endereço nas opções de inicialização do jogo, ele sai. A Steam só fecha com a sua permissão, e uma cópia do arquivo dela é guardada ao lado, em `localconfig.vdf.antes-do-RE-NASCIDO`.
 - **Só para quem hospeda:** a regra do Firewall do Windows. É o único momento que pede administrador, além de tirar essa regra.
 - **Origem Externo, com emulação de terceiros e outros:** coloca a lista de conquistas em `steam_settings`, se não houver uma, e desliga só o aviso de conquista da emulação, para não aparecerem dois. O arquivo de antes fica ao lado, e tudo volta quando você remove o programa.
@@ -450,6 +486,8 @@ Quem já usava "Hospedar" e "Instalar Mod" só precisa abrir o arquivo novo: ele
 | **Navegação dos bots** | Grades de caminho com busca A*, montadas no PC de cada pessoa a partir das colisões dos mapas do jogo instalado |
 | **Launcher** | Go com Win32, Direct2D e DirectWrite, sem navegador nem biblioteca de interface |
 | **Controle** | XInput (Xbox) e HID (PS4 e PS5, por cabo ou Bluetooth) |
+| **Ligação direta** | UDP com a rede DHT dos programas de torrent, STUN e UPnP, sem servidor nosso |
+| **Ícones de teclas e botões** | Lidos do jogo instalado; os de PlayStation são desenhados pelo programa |
 | **Sons** | Os dos menus, lidos do `re_chunk_000.pak` do jogo instalado e convertidos com [jfreymuth/vorbis](https://github.com/jfreymuth/vorbis) e a tabela do [ww2ogg](https://github.com/hcs64/ww2ogg); os demais, sintetizados pelo programa. Tocados com a API de áudio do Windows |
 | **Painel no jogo** | Janela Win32 comum, por cima do jogo |
 | **Fundos do launcher** | Lidos do `re_chunk_000.pak` do jogo instalado, com [klauspost/compress](https://github.com/klauspost/compress) (zstd) |

@@ -36,16 +36,19 @@ With other people over the internet, without a VPN, or alone against bots.
 
 The official Resident Evil Re:Verse server was shut down, and without it the game does not get past the connection screen. RE:NASCIDO is a server that runs on your own PC, with a launcher that takes care of everything: it starts the server, opens the game pointed at it and puts the bots or your friends in the match.
 
-| | |
+| What it has | What it is like |
 |---|---|
 | **Play with bots** | From 1 to 5 bots that walk around the map, aim, shoot, reload, dodge and come back as creatures |
 | **Play with friends** | A direct link between the PCs, with no VPN and no IP: by a short code or from the public server list. You choose how people get in |
 | **Everything in one program** | Installing, hosting, joining, updating and removing are all in the launcher |
 | **Native launcher** | A Windows window in the style of the Resident Evil Requiem menus. No browser and no black console window |
-| **In-game panel (F8)** | Accept friends, see who joined and change the next match, without leaving the game |
+| **In-game panel (F8)** | Accept and manage people, chat and change the next match, without leaving the game |
+| **PS4 and PS5 controllers** | They work inside the game without Steam, with rumble and the PlayStation buttons on the screen. Xbox ones stay the same |
 | **Achievements** | Earn them by playing, with a notice inside the game, or unlock all of them or only the ones you want |
 | **Separate unlocks** | Maxed-out account, Premium Pass and the packs that were sold separately, each with its own option |
 | **Chat and votes** | Write over the game with Enter and vote with F1 and F2, without leaving the match |
+| **A server your way** | Password, approval, seats for friends, a helper, mute, disconnect and ban |
+| **Tonight's score** | Adds up wins and points of the matches between people while the server is open |
 | **The group goes on** | If the host drops, someone else in the group can take over the server |
 | **Friends** | The list of your friends: who is hosting, who joins directly and who is blocked |
 | **Bots your way** | Four difficulties (Easy to Nightmare), 11 characters, personalities and rage, names and fine settings for the bot as a human and as a BOW |
@@ -85,7 +88,7 @@ The first time, the launcher looks for the game on your PC and asks for your nam
 
 ### With friends
 
-The PCs link directly over the internet: no one needs a VPN or pays anything.
+The PCs link directly over the internet: no one needs a VPN or pays anything. Everybody needs the **same version** of RE:NASCIDO.
 
 **Whoever hosts**
 
@@ -172,7 +175,7 @@ In the right corner are your name and a heart monitor, which shows how the serve
 | Write in the server's chat | Tab | View | Create or Share |
 | Open the panel inside the game | F8 | Hold L3 + R3 | Hold L3 + R3 |
 
-You can switch between the controller, the keyboard and the mouse at any time.
+You can switch between the controller, the keyboard and the mouse at any time. The icons on the screen change along.
 
 ### Play with bots
 
@@ -196,6 +199,7 @@ The number of bots and the map apply only to the game with bots. The duration al
 | **Password** | Optional on a public server, with 8 characters or more |
 | **Entry** | **With approval**, friends join directly and the others wait for you to accept. **Free**, anyone joins |
 | **Seats for friends** | Seats that only your friends can take |
+| **Welcome message** | A message for whoever joins, such as the rules of the server |
 | **Region** | Shows on the list, so everyone can find a server nearby. Already chosen from the country set in Windows, without asking the internet |
 | **Advanced > Connection** | **Internet** comes selected. The home network and Radmin VPN are here |
 | **Duration** | From 1 to 30 minutes; the game's default is 5. It can be changed with the server open, and applies from the next match on |
@@ -204,6 +208,13 @@ The number of bots and the map apply only to the game with bots. The duration al
 | **Friends** | Opens the list of your friends |
 
 ![Join request](docs/media/request.jpg)
+
+With the server open, you can **lock** the entrance, **call everyone** to the match and see who is **Ready** and **tonight's score**. For each person, you can:
+
+- **mute** them in the chat;
+- **disconnect** them: they can come back after 5 minutes;
+- **ban** them for 1 hour, for 1 day or forever, with a reason they read. It can be undone;
+- make them a **helper**, who accepts requests, mutes, disconnects, locks and calls everyone. Helpers cannot ban.
 
 ### Servers
 
@@ -220,6 +231,10 @@ The list fills itself in, with those you have already accepted and those who hav
 - **join their server**, if it is open;
 - **remove them from your server**, if they are on it;
 - **remove them from the list**.
+
+### Your profile
+
+Your name, its colour in the chat and your favourite character. Here you also choose whether you are told when a friend opens a server, whether your friends are told when you open a public one, and what the **Game chat** is like: style, position, letter size, time on the screen and key, with an example that changes at once.
 
 ### Options > Game
 
@@ -350,11 +365,11 @@ The fine settings appear right below the difficulty when it is on **Custom**. Sw
 <img src="docs/media/overlay.jpg" alt="The F8 panel, with a friend asking to join" width="720">
 </div>
 
-F8 opens RE:NASCIDO on top of the match, without Alt+Tab. Use the arrows or WASD and Enter, or the mouse. On the controller, press both sticks in (**L3 + R3**) for half a second, move with the D-pad, confirm with A and close with B. The game does not pause and keeps reading the controller, so open the panel in a safe place.
+F8 opens RE:NASCIDO on top of the match, without Alt+Tab. Use the arrows or WASD and Enter, or the mouse. On the controller, press both sticks in (**L3 + R3**) for half a second, move with the D-pad, confirm with A (✕) and close with B (○). The game does not pause and keeps reading the controller, so open the panel in a safe place.
 
 - **With bots:** switches the difficulty at once, even in the middle of a match, changes the number, the map (the same as in the launcher) and the duration of the next match.
-- **Whoever hosts:** accepts or refuses requests, sees who is already searching for a match, turns the bots that fill the Standard Match on or off and switches their difficulty.
-- **Whoever joined someone's game:** sees what to choose in the game and, if there is a room, its password.
+- **Whoever hosts:** accepts or refuses requests, manages who is on the server, calls everyone, starts a vote, sees who is already searching for a match, turns the bots that fill the Standard Match on or off and switches their difficulty.
+- **Whoever joined someone's game:** marks **Ready**, chats, votes and sees what to choose in the game and, if there is a room, its password.
 
 ### Chat and votes
 
@@ -366,6 +381,12 @@ F8 opens RE:NASCIDO on top of the match, without Alt+Tab. Use the arrows or WASD
 
 The keys only work with the game in front. Outside it, they stay free for other programs.
 
+### PS4 and PS5 controllers
+
+Re:Verse on the PC only looks for Xbox controllers. With the game opened from the launcher, a PlayStation controller works too, with rumble and its own buttons on the screen. It does not need Steam and installs no driver. Connect the controller and open the game from RE:NASCIDO.
+
+A PS5 one by cable was tested in the game. A PS4 one and Bluetooth were not yet: if something fails, [tell us](https://github.com/juliocesar-jc/re-nascido/issues).
+
 ## Something not working?
 
 Start with **Options > System > Run tests**.
@@ -374,6 +395,12 @@ Start with **Options > System > Run tests**.
 <summary><b>F8 does not show up</b></summary>
 
 In the game's video options, use borderless window mode. In exclusive full screen, no window appears on top. Also check the key in **Options > System**.
+</details>
+
+<details>
+<summary><b>The PS4 or PS5 controller does not work in the game</b></summary>
+
+Open the game from the launcher: opened any other way, it only recognizes Xbox controllers. If an Xbox controller is connected too, that is the one that counts.
 </details>
 
 <details>
@@ -422,7 +449,16 @@ Do not allow it or create an exception. Tell whoever sent it to you or open an i
 - **Router.** For the direct link, the launcher asks your router for a port (UPnP), which only accepts those with the right key. If the router does not answer, it tries without it. The port closes with the link or, if the program is interrupted, within 2 hours.
 - **Verified updates.** The launcher checks the versions on the project's GitHub page, without sending anything about you, and only opens a downloaded file if it is identical to the published one.
 - **No secrets in the logs.** Steam tickets and tokens are not recorded.
-- **The game files stay intact.** No original file changes. With the game open, the program reads the players' positions, so the bots know where you are, and makes up to four kinds of small change in the game's memory: it keeps the game from erasing the Premium Pass and the packs when it goes back to the title screen, skips the opening logos (only if you turn that option on), uses the match duration you chose and, during matches, turns off the Tutorial and Training area maps' own scripts. This is not saved anywhere: closing the game undoes it.
+- **The game files stay intact.** No original file changes. With the game open, the program reads the players' positions, so the bots know where you are, and makes some small changes in the game's memory:
+  - it keeps the game from erasing the Premium Pass and the packs when it goes back to the title screen;
+  - skips the opening logos, only if you turn that option on;
+  - uses the match duration you chose;
+  - during matches, turns off the Tutorial and Training area maps' own scripts;
+  - shows executions where they happen, and not outside the map;
+  - mends the spark shot, which filled the memory and closed the game;
+  - hands the game what it reads from a PS4 or PS5 controller, and asks for the PlayStation buttons on the screen.
+
+  None of this is saved: closing the game undoes it.
 
 <details>
 <summary><b>What the program changes on your PC</b></summary>
@@ -430,7 +466,7 @@ Do not allow it or create an exception. Tell whoever sent it to you or open an i
 <br>
 
 - It lives in `%LOCALAPPDATA%\Programs\RE-Nascido`, with the settings next to it, and creates two shortcuts and the entry in **Installed apps**.
-- It puts two new files in the game folder, with images, texts and the unlock of the Premium Pass and the packs you leave turned on. Everything is built on your PC, from your game: the program only brings the RE:NASCIDO logo and phrases. No original file changes.
+- It puts up to three new files in the game folder, with images, texts, the PlayStation buttons and the unlock of the Premium Pass and the packs you leave turned on. Everything is built on your PC, from your game: the program only brings the RE:NASCIDO logo and phrases and the drawings of the PlayStation buttons, made by us. No original file changes.
 - **Steam source:** if an old version left an address in the game's launch options, it is removed. Steam is only closed with your permission, and a copy of its file is kept next to it, as `localconfig.vdf.antes-do-RE-NASCIDO`.
 - **Only for whoever hosts:** the Windows Firewall rule. It is the only moment that asks for administrator, besides removing that rule.
 - **External source, with third-party emulation and others:** puts the achievement list in `steam_settings`, if there is none, and turns off only the emulation's achievement notice, so two do not appear. The previous file is kept next to it, and everything goes back when you remove the program.
@@ -448,6 +484,8 @@ Anyone who already used "Hospedar" and "Instalar Mod" only needs to open the new
 | **Bot navigation** | Path grids with A* search, built on each person's PC from the collisions of the installed game's maps |
 | **Launcher** | Go with Win32, Direct2D and DirectWrite, without a browser or UI library |
 | **Controller** | XInput (Xbox) and HID (PS4 and PS5, by cable or Bluetooth) |
+| **Direct link** | UDP with the DHT network of torrent programs, STUN and UPnP, with no server of ours |
+| **Key and button icons** | Read from the installed game; the PlayStation ones are drawn by the program |
 | **Sounds** | The menu ones, read from the installed game's `re_chunk_000.pak` and converted with [jfreymuth/vorbis](https://github.com/jfreymuth/vorbis) and the table from [ww2ogg](https://github.com/hcs64/ww2ogg); the rest, synthesized by the program. Played with the Windows audio API |
 | **In-game panel** | A regular Win32 window, on top of the game |
 | **Launcher backgrounds** | Read from the installed game's `re_chunk_000.pak`, with [klauspost/compress](https://github.com/klauspost/compress) (zstd) |
