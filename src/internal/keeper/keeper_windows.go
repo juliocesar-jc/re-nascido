@@ -58,6 +58,7 @@ func watch(exe func() string) {
 			msg, ok := keep(pid)
 			if ok || tries[pid] == 15 {
 				logx.Log("packs", "game %d: %s", pid, msg)
+				logx.Log("needle", "game %d: %s", pid, needle(pid))
 			}
 			done[pid] = ok
 		}
@@ -155,6 +156,35 @@ func keep(pid uint32) (msg string, ok bool) {
 		return "the change did not hold", false
 	}
 	return "keeps its packs when it goes back to the title", true
+}
+
+// needle stops the spark shot of one open game from filling its memory.
+func needle(pid uint32) string {
+	h, err := syscall.OpenProcess(0x0008|0x0010|0x0020|0x1000, false, pid)
+	if err != nil {
+		return "could not open it: " + err.Error()
+	}
+	defer syscall.CloseHandle(h)
+	base, _ := module(pid)
+	if base == 0 {
+		return "not loaded"
+	}
+	at := base + needleRVA
+	switch needleLook(read(h, at, len(needleHead))) {
+	case keeping:
+		return "the spark shot is already mended"
+	case other:
+		return "this is not the game we know: the spark shot is left as it is"
+	}
+	var wrote uintptr
+	r, _, e := pWriteMemory.Call(uintptr(h), at+needleAt, uintptr(unsafe.Pointer(&needleAsks[0])), uintptr(len(needleAsks)), uintptr(unsafe.Pointer(&wrote)))
+	if r == 0 || int(wrote) != len(needleAsks) {
+		return "could not write to its memory: " + e.Error()
+	}
+	if needleLook(read(h, at, len(needleHead))) != keeping {
+		return "the change to the spark shot did not hold"
+	}
+	return "the spark shot no longer fills its memory"
 }
 
 // SkipLogos makes one open game go past its opening logos without showing them. ok is false when it is worth

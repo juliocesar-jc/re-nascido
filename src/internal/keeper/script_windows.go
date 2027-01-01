@@ -109,6 +109,9 @@ func (w *watcher) follow(pid uint32) (unknown bool) {
 		if match, known := inMatch(m, base); known && setScripts(m, base, match) && match {
 			logx.Log("scripts", "the tutorial and the training scripts stay off in matches")
 		}
+		if stayPut(m, base) {
+			logx.Log("scene", "executions play where they happen on this map")
+		}
 		if !w.wait(250 * time.Millisecond) {
 			break
 		}
