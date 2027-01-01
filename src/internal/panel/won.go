@@ -10,7 +10,6 @@ import (
 	"renascido/internal/art"
 	"renascido/internal/overlay"
 	"renascido/internal/save"
-	"renascido/internal/tracker"
 )
 
 // What is won in a match with a game from a chosen folder: the launcher sees it at once, tells about it over the game
@@ -78,7 +77,7 @@ func (p *Panel) setGameWon(want map[string]bool) error {
 	if err != nil || !changed {
 		return nil // this save has no achievement record, or already says so
 	}
-	if tracker.GameRunning() {
+	if playing() {
 		return nil // the game started meanwhile: its save belongs to it
 	}
 	return save.Write(m.path, s.Encode())
@@ -158,7 +157,7 @@ func (p *Panel) syncWonLocked(dir string) error {
 			return err
 		}
 	}
-	if !tracker.GameRunning() { // the save is only touched with the game closed
+	if !playing() { // the save is only touched with the game closed
 		want := map[string]bool{}
 		for i := range achievements.Count {
 			earned := i < len(gl) && gl[i].Earned || i < len(kl) && kl[i].Earned || i < len(bits) && bits[i]
@@ -182,7 +181,7 @@ func (p *Panel) watchWon() {
 	for ; ; time.Sleep(wonEach) {
 		src := p.source()
 		dir, err := src.Dir()
-		if err != nil || !src.External || !tracker.GameRunning() {
+		if err != nil || !src.External || !playing() {
 			if before != nil && err == nil && src.External { // last look after the game closed and wrote its save
 				_ = p.syncWon(dir)
 			}

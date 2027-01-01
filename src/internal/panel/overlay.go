@@ -4,14 +4,15 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"renascido/internal/door"
+	"renascido/internal/hub"
 	"renascido/internal/lobby"
 	"renascido/internal/overlay"
-	"renascido/internal/tracker"
 )
 
 // The panel's side of the overlay (internal/overlay): what it shows, and the actions it may ask for.
@@ -27,17 +28,34 @@ func (p *Panel) room() lobby.Room {
 	return srv.Room()
 }
 
-// inMatch: the tracker saw players' bodies in the game a moment ago.
+// inMatch tells whether the player of this PC is moving in a match. The bodies stay in the game through the pages of the
+// result, where Enter confirms: there the lobby has already closed the match.
 func (p *Panel) inMatch() bool {
+	srv := p.server()
+	return srv != nil && matchOn(srv.Presence(lobby.HostAccount)) && p.onMap()
+}
+
+// matchOn: the lobby says the player is in a match, or knows nothing of them.
+func matchOn(where string) bool { return where == "match" || where == "" || where == "silent" }
+
+// onMap: the tracker saw players' bodies in the game a moment ago.
+func (p *Panel) onMap() bool {
 	fi, err := os.Stat(p.r().Logs("host_pos.json"))
 	return err == nil && time.Since(fi.ModTime()) < 3*time.Second
 }
 
+// playsIn tells whether the server of somebody else has this player in a match: here nothing looks into the game, as the
+// tracker of who hosts does. While that one sees nobody on the map, they are choosing who to play with, and Enter confirms.
+func playsIn(v *hub.View) bool {
+	return !v.Loading && slices.ContainsFunc(v.Members, func(m hub.Someone) bool { return m.ID == v.You && m.Dropped == 0 && m.Where == "match" })
+}
+
 func (p *Panel) overlayState() overlay.State {
 	s, room := p.load(), p.room()
-	st := overlay.State{Lang: p.Language(), Server: p.running(), Online: p.onlineIP() != "", Game: tracker.GameRunning(), Recorded: s.Mode == "joiner",
+	st := overlay.State{Lang: p.Language(), Server: p.running(), Online: p.onlineIP() != "", Game: playing(), Recorded: s.Mode == "joiner",
 		Room: room.Code, RoomPlayers: room.Players, Key: s.OverlayKey, Pad: s.OverlayPad, Quiet: s.OverlayQuiet, SkipIntro: s.SkipIntro, InMatch: p.inMatch(),
-		Match: overlay.Match{Bots: s.Bots, Stage: s.Stage, Minutes: s.MatchMin}, FillBots: s.FriendBots, Level: s.level()}
+		Match: overlay.Match{Bots: s.Bots, Stage: s.Stage, Minutes: s.MatchMin}, FillBots: s.FriendBots, Level: s.level(),
+		Chat: s.Together.Chat.overlay(), SoundCut: s.SoundCut}
 	if st.Online {
 		for _, g := range p.guests() {
 			name, _ := g["name"].(string)
@@ -51,6 +69,10 @@ func (p *Panel) overlayState() overlay.State {
 	if j := p.joined(); j["state"] == door.Open {
 		st.Host, _ = j["name"].(string)
 		st.Room, _ = j["room"].(string)
+	}
+	if f := p.Friends(); !f.Hosting && f.View != nil {
+		st.Host, st.Room = p.roster.shown(f.Host.ID, f.Host.Name), f.View.Room
+		st.InMatch = st.InMatch || playsIn(f.View)
 	}
 	return st
 }
@@ -86,7 +108,7 @@ func (p *Panel) overlayDo(action string, m overlay.Match) string {
 			return overlay.Tr(p.Language(), "Bots completam a Partida Padrão, nunca a sala com senha.")
 		}
 		return overlay.Tr(p.Language(), "Bots desligados.")
-	case "start", "stop":
+	case "start": // never "stop": with the server off, who is in the game could not get past its menu
 	default:
 		return ""
 	}
@@ -102,7 +124,7 @@ func needsRestart(used, now Settings) bool {
 	for _, s := range []*Settings{&used, &now} {
 		s.OverlayKey, s.OverlayQuiet, s.Source, s.GameExe, s.Lang = "", false, "", "", ""
 		s.OverlayPad, s.WonQuiet, s.SkipIntro, s.NoPass, s.NoPacks = "", false, false, false, false
-		s.SoundCut = 0
+		s.SoundCut, s.Together = 0, FriendSettings{}
 		s.Friends, s.Prepared = nil, false
 		s.Bot, s.BotNames, s.BotChars, s.OwnLevel, s.OwnBot = nil, nil, nil, false, nil // the bots read these when a match begins
 	}

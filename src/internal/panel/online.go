@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"renascido/internal/door"
+	"renascido/internal/hub"
 	"renascido/internal/lobby"
 )
 
@@ -56,6 +57,9 @@ func (p *Panel) key() door.Key {
 
 // knocked is asked by the door for each person who wants to come in, every few seconds for as long as they are there.
 func (p *Panel) knocked(id, name string, ip net.IP) door.Answer {
+	if h := p.hosting(); h != nil {
+		return h.knocked(id, name, ip)
+	}
 	addr := ip.String()
 	p.mu.Lock()
 	t, no := p.friends.refused[id]
@@ -140,6 +144,15 @@ func (p *Panel) accepted(id string) bool {
 
 // requests is who waits for an answer, the first to ask first.
 func (p *Panel) requests() []asker {
+	if p.hosting() != nil {
+		var r []asker
+		if v := p.Friends().View; v != nil {
+			for _, a := range v.Asking {
+				r = append(r, asker{Friend: Friend{ID: a.ID, Name: a.Name}, since: time.Unix(a.Since, 0)})
+			}
+		}
+		return r
+	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	var r []asker
@@ -159,6 +172,12 @@ func (p *Panel) requests() []asker {
 
 // reply answers a request.
 func (p *Panel) reply(id string, yes bool) error {
+	if h := p.hosting(); h != nil {
+		if yes {
+			return h.act(hub.Accept, id)
+		}
+		return h.act(hub.Refuse, id)
+	}
 	p.mu.Lock()
 	a := p.friends.asking[id]
 	delete(p.friends.asking, id)
@@ -190,6 +209,9 @@ var errGone = errors.New("Essa pessoa não está mais na lista")
 
 // kick takes someone out of the server, without changing the list. They may ask again in a while.
 func (p *Panel) kick(id string) error {
+	if h := p.hosting(); h != nil {
+		return h.act(hub.Kick, id)
+	}
 	if !p.accepted(id) {
 		return errors.New("Essa pessoa não está no seu servidor")
 	}
@@ -220,6 +242,10 @@ func (p *Panel) setFriend(id, name string, nick, access *string) error {
 
 // sendOut ends the connections of someone who may no longer be here.
 func (p *Panel) sendOut(id string) {
+	if h := p.hosting(); h != nil {
+		h.act(hub.Kick, id)
+		return
+	}
 	p.mu.Lock()
 	var gone []string
 	for ip, x := range p.friends.in {
@@ -238,21 +264,21 @@ func (p *Panel) sendOut(id string) {
 	}
 }
 
-// openOnline restarts the server open to a network, after the firewall is ready.
-func (p *Panel) openOnline(s Settings) error {
+// network is this PC's address on the network the player chose, after the firewall is ready for it.
+func (p *Panel) network(s Settings) (string, error) {
 	if runtime.GOOS != "windows" {
-		return errors.New("O modo online só funciona no Windows")
+		return "", errors.New("O modo online só funciona no Windows")
 	}
 	net, ok := door.Pick(door.Networks(), s.Network)
 	if !ok {
-		return errors.New("Nenhuma VPN está ligada neste PC. Ligue o Radmin VPN, ou escolha a rede de casa, e tente de novo")
+		return "", errors.New("Nenhuma VPN está ligada neste PC. Ligue o Radmin VPN, ou escolha a rede de casa, e tente de novo")
 	}
 	if !firewallOn() {
-		return errors.New("O Firewall do Windows está desligado ou liberado em alguma rede. Por segurança, o servidor não foi aberto")
+		return "", errors.New("O Firewall do Windows está desligado ou liberado em alguma rede. Por segurança, o servidor não foi aberto")
 	}
 	if !firewallReady(p.Exe, s.Port) {
 		if err := allowFirewall(p.Exe, s.Port); err != nil {
-			return errors.New("O Windows não recebeu a sua permissão, então nada foi aberto")
+			return "", errors.New("O Windows não recebeu a sua permissão, então nada foi aberto")
 		}
 		ready := false
 		for i := 0; i < 120 && !ready; i++ { // up to a minute: netsh is slow on a busy PC
@@ -260,15 +286,25 @@ func (p *Panel) openOnline(s Settings) error {
 			ready = firewallReady(p.Exe, s.Port)
 		}
 		if !ready {
-			return errors.New("As regras do firewall não ficaram prontas, então o servidor não foi aberto")
+			return "", errors.New("As regras do firewall não ficaram prontas, então o servidor não foi aberto")
 		}
 	}
-	if err := p.apply(s); err != nil {
+	return net.IP, nil
+}
+
+// openOnline restarts the server open to a network.
+func (p *Panel) openOnline(s Settings) error {
+	ip, err := p.network(s)
+	if err != nil {
 		return err
 	}
+	if err := p.put(s); err != nil {
+		return err
+	}
+	p.endHosting()
 	p.leave()
 	p.stop()
-	p.setOnline(net.IP)
+	p.setOnline(ip)
 	if res := p.start(s); res != started {
 		p.setOnline("")
 		return errors.New("Servidor " + res)
@@ -280,8 +316,11 @@ func (p *Panel) openOnline(s Settings) error {
 func (p *Panel) openDoor(ip string) error {
 	d, err := door.Start(ip, door.Port, door.Host{Key: p.key(), Knock: p.knocked, Card: func() door.Card {
 		s, room := p.load(), p.room()
+		if p.hidden() {
+			return door.Card{Name: s.PlayerName, Port: s.Port}
+		}
 		return door.Card{Name: s.PlayerName, Port: s.Port, Room: room.Code != "", Players: room.Players}
-	}})
+	}, Hidden: p.hidden})
 	if err != nil {
 		return err
 	}
@@ -289,6 +328,12 @@ func (p *Panel) openDoor(ip string) error {
 	p.friends.door = d
 	p.mu.Unlock()
 	return nil
+}
+
+// hidden: a private server is on no list.
+func (p *Panel) hidden() bool {
+	h := p.hosting()
+	return h != nil && !h.hub.Card().Public
 }
 
 func (p *Panel) closeDoor() {
@@ -303,6 +348,17 @@ func (p *Panel) closeDoor() {
 
 // guests is who was let in, with where each one is, as the server last saw them.
 func (p *Panel) guests() []map[string]any {
+	if p.hosting() != nil {
+		out := []map[string]any{}
+		if v := p.Friends().View; v != nil {
+			for _, m := range v.Members {
+				if m.Role != hub.Host {
+					out = append(out, map[string]any{"id": m.ID, "name": p.roster.shown(m.ID, m.Name), "state": m.Where, "since": m.Since})
+				}
+			}
+		}
+		return out
+	}
 	var seen map[string]lobby.Presence
 	if b, err := os.ReadFile(p.r().Presence()); err == nil {
 		json.Unmarshal(b, &seen)

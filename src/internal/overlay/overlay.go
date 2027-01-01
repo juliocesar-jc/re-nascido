@@ -1,18 +1,36 @@
-// Package overlay is the small window over the game: a key opens it, so the player does not need to leave the game to
-// see the room code, who is connected, or to change the next match.
+// Package overlay is everything of RE:NASCIDO that shows over the game: the panel that a key opens at the right side, so
+// the player does not need to leave the game to accept a friend, talk or change the next match, and what comes by itself
+// (internal/hud): the chat, the notices, the votes and the achievements.
 //
-// It is an ordinary window of this program that stays on top. Nothing is put inside the game, its memory is not
-// touched. A room's password is typed in it with key presses (password.go). The key is caught with a low-level
-// keyboard hook, because the game swallows RegisterHotKey keys, and the key is only taken while the game is open.
+// They are ordinary windows of this program that stay on top. Nothing is put inside the game, its memory is not
+// touched. A room's password is typed in it with key presses (password.go). The keys are caught with a low-level
+// keyboard hook, because the game swallows RegisterHotKey keys, and only while the game is open and in front
+// (internal/typing).
 //
-//   - overlay.go          what it shows and what each line does (no Windows in it, so it can be tested)
-//   - overlay_windows.go  the windows themselves
+//   - overlay.go          what the launcher tells the overlay, and the news worth a notice
+//   - friends.go          the same for the server of friends (internal/hub)
+//   - panel.go            the panel: its tabs, where the player is and what each key does
+//   - rows.go             the lines of each tab
+//   - pad.go              the controller
+//   - draw_windows.go     how the panel looks
+//   - panel_windows.go    its window
+//   - overlay_windows.go  following the game, and the threads
+//
+// Everything without "windows" in the name has no Windows in it, so it can be tested.
 package overlay
 
 import (
+	"context"
 	"fmt"
 	"image"
+	"slices"
 	"strings"
+
+	"renascido/internal/canvas"
+	"renascido/internal/hub"
+	"renascido/internal/hud"
+	"renascido/internal/sfx"
+	"renascido/internal/typing"
 )
 
 // Keys the player can choose, with their Windows codes. F12 is kept by Windows for debuggers.
@@ -54,9 +72,12 @@ type State struct {
 	Key                  string // one of Keys, or Off
 	Pad                  string // one of Chords, or Off
 	HasPad               bool   // there is a controller; the overlay finds out by itself
+	PadPS                int    // 4 or 5 if it is one of PlayStation; the same
 	Quiet                bool   // no notices over the game
 	SkipIntro            bool   // skip the logos the game opens with
 	InMatch              bool
+	Chat                 Chat // how the player wants the chat
+	SoundCut             int  // how much quieter than full the sounds are: 0 = full, 100 = off
 }
 
 // Won is an achievement to tell about: its name, what it asked for, a picture (nil = none) and how many were won.
@@ -74,38 +95,62 @@ const OwnLevel = 4
 
 var levelNames = []string{"Fácil", "Médio", "Difícil", "Pesadelo", "Personalizada"}
 
-// turnLevel is the difficulty a step to a side.
-func turnLevel(level, step int) int {
-	n := len(levelNames)
-	return ((level+step)%n + n) % n
-}
-
-// Source connects the overlay to the panel.
+// Source connects the overlay to the panel. State, Do and Logo are always there. The others may be nil, and then what
+// depends on them does not show. They are called one at a time, away from the windows, and may take their time.
 type Source struct {
 	State func() State
-	// Do runs a panel action ("start", "stop", "restart", "panel", "level " with a number, or "accept " and "refuse " with a Request's ID) and returns the message to show.
+	// Do runs a panel action ("start", "restart", "panel", "fbots", "level " with a number, or "accept " and "refuse " with a Request's ID) and returns the message to show.
 	Do   func(action string, m Match) string
 	Logo []byte // PNG
+
+	Friends func(ctx context.Context, mark uint64) Friends // waits until something is not as it was at mark; 0 = now
+	Act     func(hub.Act) error                            // on the server the player hosts or is on
+	Mute    func(id string, on bool)                       // only for this player
+	Bans    func() []hub.Ban
+	Next    func(m Match, fill bool) error // changes the next match without touching the one going on
+	Save    func(c Chat, quiet bool) error // the settings of what shows over the game
+	Open    func(page string)              // brings the launcher to the front at a page: "host", "join", "code", "won" or "place " with a Place's ID
+	Won     func() []Trophy                // all the achievements
+	Places  func() []Place                 // the servers this player was on, the best first
 }
+
+// Trophy is an achievement in the list of the panel.
+type Trophy struct {
+	Title, About string
+	Earned       bool
+}
+
+// Place is a server the player was on.
+type Place struct{ ID, Name, Server string }
 
 // stageNames are the maps of the launcher, in its order: the number of a map is its place here.
 var stageNames = []string{"Aleatório", "Delegacia", "Casa dos Baker", "Vilarejo", "Tutorial", "Área de treino"}
 var minutes = []int{0, 1, 2, 3, 4, 7, 10, 15, 20, 30} // the panel's list; 0 = the game's 5
 
-func (m Match) text(id, lang string) string {
+// values are the choices of one line and which one is in use.
+func (m Match) values(id, lang string) (l []string, at int) {
 	switch id {
 	case "bots":
-		return fmt.Sprint(m.Bots)
+		return []string{"1", "2", "3", "4", "5"}, max(0, min(m.Bots, 5)-1)
 	case "stage":
-		if m.Stage >= 0 && m.Stage < len(stageNames) {
-			return tr(lang, stageNames[m.Stage])
+		for _, n := range stageNames {
+			l = append(l, tr(lang, n))
 		}
-		return tr(lang, "Outro")
+		if m.Stage < 0 || m.Stage >= len(stageNames) {
+			return append(l, tr(lang, "Outro")), len(l)
+		}
+		return l, m.Stage
 	}
-	if m.Minutes == 0 {
-		return "5 min"
+	for i, n := range minutes {
+		if n == m.Minutes {
+			at = i
+		}
+		if n == 0 {
+			n = 5
+		}
+		l = append(l, fmt.Sprintf("%d min", n))
 	}
-	return fmt.Sprintf("%d min", m.Minutes)
+	return l, at
 }
 
 // turn moves one choice a step to a side, going around at the ends.
@@ -131,110 +176,77 @@ func (m Match) turn(id string, step int) Match {
 	return m
 }
 
-// line is one row the player can pick.
-type line struct {
-	id, label string
-	value     string // shown between arrows; "" = a button
-	confirm   string // what the row says after the first press; "" = acts at once
-}
-
-// lines is the menu for a state. m is what the player has picked for the next match, not applied yet.
-func lines(s State, m Match) []line {
-	var l []line
-	t := func(text string, args ...any) string { return tr(s.Lang, text, args...) }
-	for _, q := range s.Requests { // first of all: someone is waiting
-		l = append(l, line{id: "accept " + q.ID, label: t("Aceitar %s", short(q.Name, 16))}, line{id: "refuse " + q.ID, label: t("Recusar %s", short(q.Name, 16))})
-	}
-	l = append(l, line{id: "back", label: t("Voltar ao jogo")})
-	if s.Room != "" {
-		if !s.InMatch {
-			l = append(l, line{id: "type", label: t("Digitar a senha no jogo")})
-		}
-		l = append(l, line{id: "copy", label: t("Copiar senha da sala")})
-	}
-	if s.Server && !s.Online && !s.Recorded {
-		for _, x := range [][2]string{{"bots", "Bots"}, {"stage", "Mapa"}, {"minutes", "Duração"}} {
-			l = append(l, line{id: x[0], label: t(x[1]), value: m.text(x[0], s.Lang)})
-		}
-		if m != s.Match {
-			l = append(l, line{id: "restart", label: t("Aplicar mudanças"), confirm: t("Reinicia o servidor e sai da partida. Confirmar?")})
-		}
-	}
-	if s.Host == "" && s.Server && !s.Recorded && (!s.Online || s.FillBots) && s.Level >= 0 && s.Level < len(levelNames) { // changed at once
-		l = append(l, line{id: "level", label: t("Dificuldade"), value: t(levelNames[s.Level])})
-	}
-	switch {
-	case s.Host != "": // their server, not ours
-	case s.Online:
-		if s.FillBots { // changed at once, with the server open
-			l = append(l, line{id: "fbots", label: t("Completar Partida Padrão com bots: ligado")})
-		} else {
-			l = append(l, line{id: "fbots", label: t("Completar Partida Padrão com bots: desligado")})
-		}
-		l = append(l, line{id: "stop", label: t("Fechar para os amigos"), confirm: t("Encerra a partida de todos. Confirmar?")})
-	case s.Server:
-		l = append(l, line{id: "stop", label: t("Desligar servidor"), confirm: t("Tira você da partida. Confirmar?")})
-	default:
-		l = append(l, line{id: "start", label: t("Ligar o servidor só neste PC")})
-	}
-	return append(l, line{id: "panel", label: t("Abrir o RE:NASCIDO")})
-}
-
-// headline is the title and the text under it.
-func headline(s State) (title, text string) {
+// hint is what the player should know now, for the lines that explain nothing by themselves.
+func hint(s State) string {
 	t := func(text string, args ...any) string { return tr(s.Lang, text, args...) }
 	switch {
 	case s.Host != "" && s.Room == "":
-		return t("No servidor de %s", short(s.Host, 16)), t("Partida Padrão > Organizar partida. Sem senha.")
+		return t("Partida Padrão > Organizar partida. Sem senha.")
 	case s.Host != "":
-		return t("Sala %s", s.Room), t("Entrar na Sala: %s digita a senha.", passwordKey)
+		return t("Entrar na Sala: %s digita a senha.", passwordKey)
 	case !s.Server:
-		return t("Servidor desligado"), t("O jogo só conecta com ele ligado.")
-	case len(s.Requests) == 1:
-		return t("%s quer entrar", short(s.Requests[0].Name, 16)), t("Você só precisa aceitar uma vez.")
-	case len(s.Requests) > 1:
-		return t("%d pessoas querem entrar", len(s.Requests)), t("Você só precisa aceitar cada uma vez.")
+		return t("O jogo só conecta com ele ligado.")
+	case s.Room != "" && s.RoomPlayers != 1:
+		return t("%d pessoas. Aqui não entram bots.", s.RoomPlayers)
 	case s.Room != "":
-		if s.RoomPlayers != 1 {
-			return t("Sala %s", s.Room), t("%d pessoas. Aqui não entram bots.", s.RoomPlayers)
-		}
-		return t("Sala %s", s.Room), t("1 pessoa. Aqui não entram bots: chame um amigo.")
+		return t("1 pessoa. Aqui não entram bots: chame um amigo.")
 	case s.Online:
 		for _, g := range s.Guests {
 			if g.State == "queue" {
-				return t("Aberto para os amigos"), t("%s já está procurando. Só falta você.", short(g.Name, 16))
+				return t("%s já está procurando. Só falta você.", short(g.Name, 16))
 			}
 		}
-		return t("Aberto para os amigos"), t("Todos: Partida Padrão > Organizar partida. Sem senha.")
+		return t("Todos: Partida Padrão > Organizar partida. Sem senha.")
 	}
-	return t("Servidor ligado"), t("No jogo: Partida Padrão > Organizar partida.")
+	return t("No jogo: Partida Padrão > Organizar partida.")
 }
 
-// where is how a guest's state reads in the list.
-var where = map[string]string{"": "ainda não entrou", "menu": "com o jogo aberto", "queue": "procurando partida", "room": "na sala", "match": "na partida",
-	"silent": "sem resposta", "left": "saiu do jogo", "dropped": "a conexão caiu"}
+// where is how the place of a player reads in the list.
+var where = map[string]string{"": "Fora do jogo", "menu": "No menu", "queue": "Procurando partida", "room": "Na sala", "match": "Na partida",
+	"silent": "Sem resposta", "left": "Saiu do jogo", "dropped": "A conexão caiu", "title": "Na tela inicial"}
 
-// news compares two looks at the state and says what is worth a notice over the game.
-func news(old, now State) []string {
+// toOpen is what opens the panel, for a notice that asks for something: the key, or the buttons if there is no key.
+func toOpen(s State) string {
+	if s.Key != Off && s.Key != "" {
+		return s.Key
+	}
+	if s.HasPad {
+		return chordName(s.Pad, s.PadPS)
+	}
+	return ""
+}
+
+// asks adds to a notice the key of the panel and what it does.
+func asks(s State, n hud.Notice, does string) hud.Notice {
+	if n.Key = toOpen(s); n.Key != "" {
+		n.Does = does
+	}
+	return n
+}
+
+// greeting is the notice of a game that opened: which key opens the panel.
+func greeting(now State) (n []hud.Notice) {
+	if o := opens(now); now.Game && o != "" {
+		n = append(n, hud.Notice{Tone: hud.Good, Title: "RE:NASCIDO", Text: o})
+	}
+	return n
+}
+
+// news compares two looks at the state and says what is worth a notice over the game. The password of a room is never in
+// one: a stream would show it to everybody.
+func news(old, now State) (n []hud.Notice) {
 	if !now.Game {
 		return nil
 	}
 	t := func(text string, args ...any) string { return tr(now.Lang, text, args...) }
-	key := func(text, more string) string { // more is what the key does about it
-		if now.Key != Off {
-			text += t(more, now.Key)
-		}
-		return text
-	}
-	var n []string
-	if !old.Game && now.Key != Off {
-		n = append(n, opens(now))
+	say := func(tone hud.Tone, title, text string) {
+		n = append(n, hud.Notice{Tone: tone, Title: title, Text: text})
 	}
 	if old.Game && old.Server && !now.Server {
-		n = append(n, t("O servidor foi desligado"))
+		say(hud.Bad, t("O servidor foi desligado"), "")
 	}
 	if now.Room != "" && now.Room != old.Room {
-		n = append(n, roomNews(now))
+		say(hud.Calm, t("A sala com senha foi aberta"), t("Na caixa da senha, aperte %s", passwordKey))
 	}
 	asked := map[string]bool{}
 	for _, q := range old.Requests {
@@ -242,7 +254,7 @@ func news(old, now State) []string {
 	}
 	for _, q := range now.Requests {
 		if !asked[q.ID] {
-			n = append(n, key(t("%s quer entrar", short(q.Name, 16)), ". %s para aceitar"))
+			n = append(n, asks(now, hud.Notice{Tone: hud.Wait, Title: t("%s quer entrar", short(q.Name, 14))}, t("Responder")))
 		}
 	}
 	before := map[string]string{}
@@ -254,38 +266,57 @@ func news(old, now State) []string {
 		if !known || was == g.State {
 			continue
 		}
-		switch g.State {
+		switch name := short(g.Name, 16); g.State {
 		case "menu":
 			if was == "" || was == "left" || was == "dropped" {
-				n = append(n, t("%s entrou no jogo", g.Name))
+				say(hud.Good, t("%s entrou no jogo", name), "")
 			}
 		case "queue":
-			n = append(n, t("%s já está procurando partida", g.Name))
+			say(hud.Good, t("%s já está procurando partida", name), "")
 		case "room":
-			n = append(n, t("%s: na sala", g.Name))
+			say(hud.Good, t("%s: na sala", name), "")
 		case "left":
-			n = append(n, t("%s: saiu do jogo", g.Name))
+			say(hud.Calm, t("%s: saiu do jogo", name), "")
 		case "dropped":
-			n = append(n, t("%s: a conexão caiu", g.Name))
+			say(hud.Wait, t("%s: a conexão caiu", name), "")
 		}
 	}
 	return n
 }
 
-// roomNews tells the password of the room that opened. On a friend's server it is there to be typed.
-func roomNews(s State) string {
-	if s.Host != "" && s.Key != Off {
-		return tr(s.Lang, "Senha da sala: %s. Na caixa da senha, aperte %s", s.Room, passwordKey)
+// newsSound is what there is to hear in the same changes as news.
+func newsSound(old, now State) (id sfx.ID, ok bool) {
+	if !now.Game {
+		return 0, false
 	}
-	return tr(s.Lang, "Senha da sala: %s", s.Room)
+	for _, q := range now.Requests {
+		if !slices.ContainsFunc(old.Requests, func(o Request) bool { return o.ID == q.ID }) {
+			return sfx.Request, true // nothing here matters more
+		}
+	}
+	gone := func(state string) bool { return state == "" || state == "left" || state == "dropped" }
+	for _, g := range now.Guests {
+		i := slices.IndexFunc(old.Guests, func(o Guest) bool { return o.Name == g.Name })
+		switch {
+		case i < 0 || gone(old.Guests[i].State) == gone(g.State):
+		case !gone(g.State):
+			return sfx.Joined, true
+		case g.State != "":
+			id, ok = sfx.Left, true
+		}
+	}
+	return id, ok
 }
 
-// opens tells what opens this window.
+// opens tells what opens the panel, "" = nothing does.
 func opens(s State) string {
-	if c := chordName(s.Pad); c != "" && s.HasPad {
-		return tr(s.Lang, "Segure %s para abrir o RE:NASCIDO", c)
+	if c := chordName(s.Pad, s.PadPS); c != "" && s.HasPad {
+		return tr(s.Lang, "Segure %s para abrir o painel", c)
 	}
-	return tr(s.Lang, "%s abre o RE:NASCIDO por cima do jogo", s.Key)
+	if s.Key == Off || s.Key == "" {
+		return ""
+	}
+	return tr(s.Lang, "%s abre o painel por cima do jogo", canvas.KeyMark(s.Key))
 }
 
 // short keeps a name from pushing the rest of its row out.
@@ -295,4 +326,26 @@ func short(s string, n int) string {
 		return string(r[:n-1]) + "…"
 	}
 	return string(r)
+}
+
+// off tells that the player wants nothing of ours to answer: then the keyboard is not looked at, and neither the chat nor
+// the votes show over the game. The notices and the achievements have their own settings.
+func off(s State) bool { return Keys[s.Key] == 0 && Chords[s.Pad] == 0 }
+
+// shortcuts are the keys to look for while the game is in front.
+func shortcuts(s State, f Friends) (k hud.Keys) {
+	if !s.Game || off(s) {
+		return k
+	}
+	if k.Panel = Keys[s.Key]; k.Panel != 0 && !s.InMatch {
+		// The game must not get this V: its password box would write it in front of the password. In a match there is
+		// nothing to type, and the key goes on to the game as it is.
+		k.Others = []uint32{typing.Ctrl | 'V'}
+	}
+	if f.View != nil {
+		if k.Write = writeKey(s); k.Write != 0 && k.Write == k.Panel { // the panel keeps its key
+			k.Write = writeKeys[Fallback(s.Key)]
+		}
+	}
+	return k
 }

@@ -1,8 +1,10 @@
 package launcher
 
 import (
+	"cmp"
 	"os/exec"
 
+	"renascido/internal/panel"
 	"renascido/internal/sfx"
 )
 
@@ -33,7 +35,7 @@ func (u *ui) playBots() {
 	}
 	play := func() { u.do("play", u.set.body(), "", nil) }
 	switch {
-	case u.st.Online:
+	case u.sight.Hosting || u.st.Online:
 		u.ask(u.tr("confirm_friends"), func() {
 			u.do("stop", nil, "", func(r map[string]any) {
 				if u.answer(r) {
@@ -47,47 +49,17 @@ func (u *ui) playBots() {
 				play()
 			}
 		})
+	case u.sight.Phase != panel.PhaseNone && u.sight.Phase != panel.PhaseOver:
+		u.askTo(u.tr("join_leave_first", u.serverName()), u.tr("btn_play_bots"), func() {
+			u.work(u.tr("wait"), func() error { u.p.LeaveServer(); return nil }, func(error) { play() })
+		})
 	default:
 		play()
 	}
 }
 
-// playFriends opens the server to the network, and the game with it.
-func (u *ui) playFriends() {
-	switch {
-	case u.noGame():
-	case u.st.Online:
-		u.do("play", u.set.body(), "", nil)
-	default:
-		u.sure("confirm_online", func() {
-			body := u.set.body()
-			body["play"] = true
-			u.do("online", body, u.tr("fw_wait"), nil)
-		})
-	}
-}
-
-func (u *ui) reply(q request, yes bool) {
-	u.do("reply", map[string]any{"id": q.ID, "yes": yes}, "", func(r map[string]any) {
-		if u.answer(r) && yes {
-			u.note(u.tr("accepted", q.Name))
-		}
-	})
-}
-
 func (u *ui) stopServer() {
-	q := "confirm_stop"
-	online := u.st.Online
-	if online {
-		q = "confirm_stop_online"
-	}
-	u.sure(q, func() {
-		u.do("stop", nil, "", func(r map[string]any) {
-			if u.answer(r) && online {
-				u.note(u.tr("closed_friends"))
-			}
-		})
-	})
+	u.sure("confirm_stop", func() { u.do("stop", nil, "", nil) })
 }
 
 func (u *ui) restart() {
@@ -113,14 +85,17 @@ func (u *ui) source(external, pick bool) {
 }
 
 func (u *ui) copy(s string) {
-	if s != "" && u.w.copyText(s) {
+	if s != "" && u.clip(s) {
 		u.cue(sfx.Copy)
 		u.note(u.tr("copied"))
 	}
 }
 
 // copyRoom copies the password and nothing else, so that it can be pasted anywhere.
-func (u *ui) copyRoom() { u.copy(u.st.Room) }
+func (u *ui) copyRoom() { u.copy(u.room()) }
+
+// room is the password of the room open in the game, whoever hosts it.
+func (u *ui) room() string { return cmp.Or(u.st.Room, u.sight.room(), u.st.Joined.Room) }
 
 type results struct {
 	Error   string

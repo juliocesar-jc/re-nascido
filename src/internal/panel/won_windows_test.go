@@ -67,6 +67,8 @@ func TestWonInAMatch(t *testing.T) {
 			t.Fatal("the game was not seen")
 		}
 	}
+	playing = tracker.GameRunning
+	defer func() { playing = func() bool { return false } }()
 	go p.watchWon()
 	time.Sleep(3 * wonEach) // it learns what was already won: nothing
 	if _, err := (achievements.Steam{Exe: os.Args[0], Dir: dir}).Set(map[string]bool{"9": true}); err != nil {

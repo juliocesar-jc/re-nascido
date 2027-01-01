@@ -36,7 +36,7 @@ func (o *Overlay) watchIntro() {
 				continue
 			}
 			seen[pid] = true
-			if s, _, _ := o.state(); s.SkipIntro {
+			if o.state().SkipIntro {
 				go o.skipIntro(pid)
 			}
 		}
@@ -78,7 +78,7 @@ func (o *Overlay) skipIntro(pid uint32) {
 		if past {
 			return
 		}
-		if front, _, _ := pGetForeground.Call(); !known || front != game || o.open.Load() {
+		if front, _, _ := pGetForeground.Call(); !known || front != game || o.side.open.Load() {
 			continue // nothing to go by, or the player is somewhere else and the key would go there
 		}
 		if press(vkSpace, scan, false) {

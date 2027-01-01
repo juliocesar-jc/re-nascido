@@ -122,3 +122,6 @@ func run() {
 
 // Use takes the sounds read from the game in place of ours, for those it has. nil goes back to ours.
 func Use(sounds map[ID][]int16) { out.use(sounds) }
+
+// Long is how many seconds a sound is heard for.
+func Long(id ID) float64 { return out.long(id) }

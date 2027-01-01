@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"renascido/internal/art"
+	"renascido/internal/canvas"
+	"renascido/internal/overlay"
 	"renascido/internal/sfx"
 )
 
@@ -18,16 +20,17 @@ const (
 
 var tabNames = []string{"tb_game", "mn_bots", "tb_system"}
 
-type kind int
+type kind = canvas.Kind
 
 const (
-	kSection kind = iota
-	kChoice       // one of values, ‹ ›
-	kSlider       // the same, along a line
-	kText         // something to write
-	kButton
-	kAsk  // someone to let in or not
-	kNote // nothing to do, only something to know
+	kSection = canvas.Section
+	kChoice  = canvas.Choice // one of values, ‹ ›
+	kSlider  = canvas.Slider // the same, along a line
+	kText    = canvas.Write  // something to write
+	kButton  = canvas.Button
+	kAsk     = canvas.Ask  // someone to let in or not
+	kNote    = canvas.Note // nothing to do, only something to know
+	kFact    = canvas.Fact // the same, with text at the other side
 )
 
 // row is one line of a page of settings. The rows are made again on every frame, from how things are.
@@ -48,13 +51,21 @@ type row struct {
 	off    bool
 	wait   bool // a kNote that is waiting for something
 	sub    bool // belongs to the row above
+
+	secret   bool              // what is written shows as dots
+	theirs   bool              // the text is of somebody else: cutting it is no fault of the page
+	swatch   bool              // each value is a colour of the chat
+	live     func(canvas.Rect) // instead of pic: shows what the choice does
+	big      bool              // drawn as a button under the description, out of the list. Only the last row may be
+	more     func()            // what the extra key does here
+	moreText string
 }
 
 var chars = []string{"Random", "Leon", "Claire", "Hunk", "Jill", "Ada", "Chris", "Umber Eyes", "Canine", "Lobo", "Night Howl", "Tundra"}
 var minutes = []int{0, 1, 2, 3, 4, 7, 10, 15, 20, 30}
 var stages = []string{"map_random", "map_rpd", "map_baker", "map_village", "map_tutorial", "map_training"}
 var stagePics = []string{art.Heroes, art.Precinct, art.Baker, art.Village, art.Street, art.Hall}
-var overlayPads = []string{"view_menu", "sticks", "off"}
+var overlayPads = []string{"sticks", "off"}
 
 var overlayKeys = []string{"F5", "F6", "F7", "F8", "F9", "F10", "F11", "off"}
 
@@ -354,9 +365,11 @@ func (u *ui) overlayRows() []row {
 	for _, k := range overlayKeys {
 		switch k {
 		case "F8":
-			k += u.tr("key_default")
+			k = canvas.KeyMark(k) + u.tr("key_default")
 		case "off":
 			k = u.tr("key_off")
+		default:
+			k = canvas.KeyMark(k)
 		}
 		names = append(names, k)
 	}
@@ -365,9 +378,17 @@ func (u *ui) overlayRows() []row {
 	quiet.set = func(i int) { s.OverlayQuiet = i == 0; u.changed() }
 	return []row{{label: u.tr("h_overlay")},
 		{kind: kChoice, id: "okey", label: u.tr("lbl_hotkey"), desc: u.tr("hint_overlay"), extra: strings.TrimSpace(u.tr("hint_hotkey") + "\n\n" + u.backend(u.st.OverlayProblem)),
-			pic: art.Heroes, values: names, at: max(0, slices.Index(overlayKeys, s.OverlayKey)), set: func(i int) { s.OverlayKey = overlayKeys[i]; u.changed() }},
-		{kind: kChoice, id: "opad", label: u.tr("lbl_pad"), desc: u.tr("ds_pad"), extra: u.tr("hint_hotkey"), pic: art.Heroes,
-			values: []string{"View + Menu" + u.tr("key_default"), "L3 + R3", u.tr("key_off")}, at: max(0, slices.Index(overlayPads, s.OverlayPad)),
+			pic: art.Heroes, values: names, at: max(0, slices.Index(overlayKeys, s.OverlayKey)), set: func(i int) {
+				s.OverlayKey = overlayKeys[i]
+				u.changed()
+				if k := s.OverlayKey; k != "off" && k == u.fs.Chat.WriteKey { // one key cannot open both
+					u.fs.Chat.WriteKey = overlay.Fallback(k)
+					u.kept()
+					u.note(u.tr("key_set", canvas.KeyMark(u.fs.Chat.WriteKey)))
+				}
+			}},
+		{kind: kChoice, id: "opad", label: u.tr("lbl_pad"), desc: u.tr("ds_pad", canvas.OnPad(u.psPad, "View", "Share")+" + "+canvas.OnPad(u.psPad, "Menu", "Options")), extra: u.tr("hint_hotkey"), pic: art.Heroes,
+			values: []string{canvas.Sticks(u.psPad) + u.tr("key_default"), u.tr("key_off")}, at: max(0, slices.Index(overlayPads, s.OverlayPad)),
 			set: func(i int) { s.OverlayPad = overlayPads[i]; u.changed() }},
 		quiet,
 		{kind: kButton, id: "preview", label: u.tr("btn_preview"), desc: u.tr("ds_preview"), act: func() { u.do("overlay", nil, "", nil) }}}
@@ -381,7 +402,8 @@ func (u *ui) systemRows() []row {
 		{kind: kButton, id: "test", label: u.tr("btn_test"), desc: u.tr("hint_test"), act: u.test}}
 	r = append(r, u.soundRow())
 	r = append(r, u.overlayRows()...)
-	return append(r, row{label: u.tr("h_program")},
+	return append(r, row{kind: kButton, id: "chatlook", label: u.tr("h_chat_look"), desc: u.tr("ds_chat_look"), pic: art.Fight, act: func() { u.enterFrom("chatlook", "options") }},
+		row{label: u.tr("h_program")},
 		row{kind: kButton, id: "update", label: u.tr("btn_check_update"), desc: u.tr("ds_check_update"), text: u.st.Version, act: u.checkUpdate},
 		row{kind: kButton, id: "advanced", label: u.tr("h_advanced"), desc: u.tr("ds_advanced"), act: func() { u.firewall(); u.enter("advanced", "") }},
 		row{kind: kButton, id: "bug", label: u.tr("btn_report_bug"), desc: u.tr("ds_report_bug"), pic: art.Hall, act: func() { openSite(issuesSite) }},
@@ -457,7 +479,10 @@ func (u *ui) rowKey(k int) {
 			if u.page == "options" {
 				u.page, u.behind = u.behind, ""
 			} else {
-				u.page = parents[u.page]
+				u.page = u.parents[u.page]
+			}
+			if u.page == "server" && !u.sight.inside() { // it ended meanwhile
+				u.page = "join"
 			}
 			u.scroll, u.reveal = 0, true
 		})
@@ -551,7 +576,7 @@ func (u *ui) editKey(vk int, ctrl bool) {
 		u.buf = u.buf[:len(u.buf)-1]
 		u.cue(sfx.Type)
 	case vk == 'V' && ctrl:
-		s := u.w.pasted()
+		s := u.paste()
 		if ip := address(s); ip != "" && u.edit == "hostip" { // from a whole message
 			u.buf = []rune(ip)
 			return
@@ -564,6 +589,10 @@ func (u *ui) editKey(vk int, ctrl bool) {
 }
 
 func (u *ui) typed(c rune) {
+	if u.field != nil {
+		u.fieldLetter(uint16(c))
+		return
+	}
 	if u.edit == "" || u.box != nil || c < 32 || c >= 127 && c < 160 || c >= 0xD800 && c < 0xE000 {
 		return
 	}
@@ -577,13 +606,15 @@ func (u *ui) typed(c rune) {
 
 // The measures of the options of the game, for a window of 1280 x 720.
 const (
-	rowHeight     = 45.33
-	sectionHeight = 26.7
+	rowHeight     = canvas.RowHeight
+	sectionHeight = canvas.SectionHeight
 	listWidth     = 599.0
 	pageWidth     = 1138.6
 	tabLine       = 98.7
 	listTop       = 130.0
+	pulseSteps    = 150   // of the line of the heart monitor
 	partLine      = 171.3 // under the second row of tabs
+	bigHeight     = 52.0
 )
 
 func height(rows []row, i int) float64 {
@@ -601,47 +632,44 @@ func (u *ui) margin() float64 { return max(56, (u.c.W-pageWidth)/2) }
 
 func (u *ui) drawHead(title string) float64 {
 	c, lx := u.c, u.margin()
-	c.fill(box(0, 0, c.W, c.H), colour{0, 0, 0, 1})
+	c.Fill(canvas.Box(0, 0, c.W, c.H), canvas.RGB(0, 0, 0))
 	letters := []rune(strings.ToUpper(title)) // written one by one
 	letters = letters[:max(0, min(len(letters), int(float64(len(letters))*(u.t-u.pageAt)/.25)+1))]
-	c.text(u.font("tech", 25, false), string(letters), lx, 41.3, grey(.97), left)
-	c.line(lx, tabLine, c.W-lx, tabLine, grey(.23), 1.3)
+	c.Text(u.font("tech", 25, false), string(letters), lx, 41.3, canvas.Grey(.97), canvas.Left)
+	c.Line(lx, tabLine, c.W-lx, tabLine, canvas.Grey(.23), 1.3)
 	return lx
 }
 
 func (u *ui) drawOptions() {
 	c := u.c
-	title := u.tr("tab_set")
-	if t := pageTitles[u.page]; t != "" {
-		title = u.tr(t)
-	}
-	if u.page == "friend" {
-		title = u.friend.shown()
-	}
-	lx := u.drawHead(title)
-
-	// how the server is, small, in the empty corner
-	st, _, k, beat := u.state()
-	w := c.text(u.font("tech", 14, false), strings.ToUpper(st), c.W-lx, 47, grey(.62), right)
-	u.drawPulse(box(c.W-lx-w-104, 35, 92, 24), k, beat)
+	lx := u.drawPageHead(u.title())
 
 	if u.page == "options" {
 		u.drawTabs(lx)
 	}
 	rows := u.rows()
 	sel := u.chosen(rows)
-	bottom := c.H - 83
-	in := ease((u.t - u.tabAt) / .25)
-	fade := c.fade
-	c.fade = fade * in
+	bottom, side := c.H-83, c.H-83 // of the list, and of what is at its side
+	list := rows
+	if last := len(rows) - 1; rows[last].big {
+		list, side = rows[:last], bottom-bigHeight-18
+	}
+	if _, y, _, _ := u.dockAt(); u.chatOpen() {
+		side = y - 14
+	} else if u.hasChat() {
+		side = min(side, c.H-88-36-14)
+	}
+	in := canvas.Ease((u.t - u.tabAt) / .25)
+	fade := c.Fade
+	c.Fade = fade * in
 
 	lw := min(c.W*.5, listWidth)
 	total, selTop := 0.0, 0.0
-	for i := range rows {
+	for i := range list {
 		if i == sel {
 			selTop = total
 		}
-		total += height(rows, i)
+		total += height(list, i)
 	}
 	room := bottom - listTop
 	if u.reveal {
@@ -653,81 +681,181 @@ func (u *ui) drawOptions() {
 		}
 		u.scroll += (want - u.scroll) * min(1, u.dt*18)
 	}
+	if sel >= len(list) {
+		selTop = total - rowHeight
+	}
 	u.scroll = max(0, min(u.scroll, total-room))
-	open := ease((u.t - max(u.tabAt, u.pageAt)) / .3) // the list unfolds from the left
-	c.clip(box(lx-6, listTop-2, (lw+12)*open, room+4), func() {
+	open := canvas.Ease((u.t - max(u.tabAt, u.pageAt)) / .3) // the list unfolds from the left
+	before := len(u.hits)
+	c.Clip(canvas.Box(lx-6, listTop-2, (lw+12)*open, room+4), func() {
 		y := listTop - u.scroll
-		for i, r := range rows {
-			h := height(rows, i)
+		for i, r := range list {
+			h := height(list, i)
 			if y+h > listTop-40 && y < bottom+40 {
 				u.drawRow(r, i, i == sel, lx, y+h-map[bool]float64{true: sectionHeight, false: rowHeight}[r.kind == kSection], lw)
 			}
 			y += h
 		}
 	})
+	shown := u.hits[:before] // what is scrolled out of sight is not to be clicked
+	for _, h := range u.hits[before:] {
+		if h.r.T, h.r.B = max(h.r.T, float32(listTop)), min(h.r.B, float32(bottom)); h.r.B > h.r.T {
+			shown = append(shown, h)
+		}
+	}
+	u.hits = shown
 	if total > room { // where in the list we are
 		x := lx + lw + 25
-		c.line(x, listTop, x, bottom, grey(.29), 1.2)
+		c.Line(x, listTop, x, bottom, canvas.Grey(.29), 1.2)
 		h := room * room / total
-		c.fill(box(x-2, listTop+(room-h)*u.scroll/(total-room), 4, h), grey(.51))
+		c.Fill(canvas.Box(x-2, listTop+(room-h)*u.scroll/(total-room), 4, h), canvas.Grey(.51))
 	}
 
 	r := rows[sel]
 	rx := lx + lw + 72.7
 	rw := c.W - lx - rx
 	y := listTop - .5
-	y += c.para(u.font("sans", 17.5, false), r.desc, rx, y, rw, grey(.78), left) + 16
+	df := u.font("sans", 17.5, false)
+	if side < listTop+220 { // the chat is open under it
+		df = u.font("sans", 16, false)
+	}
+	c.Clip(canvas.Box(rx, y, rw, side-y), func() { y += c.Para(df, r.desc, rx, y, rw, canvas.Grey(.78), canvas.Left) + 14 })
+	if y-14 > side+1 && c.Cut != nil && !r.theirs {
+		c.Cut(r.desc)
+	}
 	p := u.preview(r.pic)
+	if side < listTop+220 {
+		p = nil
+	}
 	if r.extra != "" {
-		limit := bottom - y
+		limit := side - y
 		if p != nil {
-			limit = max(60, limit-(rw-40)*float64(p.src.H)/float64(p.src.W)-14)
+			pW, pH := p.Size()
+			if fit := limit - (rw-40)*pH/pW - 14; fit >= c.Tall(u.font("sans", 16, false), r.extra, rw) {
+				limit = fit // the whole picture
+			}
 		}
 		f := u.font("sans", 16, false)
-		h := min(limit, c.layout(f, r.extra, rw, left).h)
-		c.clip(box(rx, y, rw, h+2), func() { c.para(f, r.extra, rx, y, rw, grey(.60), left) })
+		if p == nil && side < listTop+220 {
+			f = u.font("sans", 14.5, false)
+		}
+		h := c.Tall(f, r.extra, rw)
+		if h > limit+1 && c.Cut != nil && !r.theirs {
+			c.Cut(r.extra)
+		}
+		h = max(0, min(limit, h))
+		c.Clip(canvas.Box(rx, y, rw, h+2), func() { c.Para(f, r.extra, rx, y, rw, canvas.Grey(.60), canvas.Left) })
 		y += h + 14
+	}
+	if r.live != nil && side-y >= 110 {
+		ph := min(side-y, 240)
+		r.live(canvas.Box(rx+20, y, min(rw-40, 427), ph))
+		p = nil
 	}
 	if p != nil {
 		y = max(y, listTop+66)
 		pw := rw - 40
-		ph := pw * float64(p.src.H) / float64(p.src.W)
-		if ph > bottom-y {
-			ph = max(0, bottom-y)
-			pw = ph * float64(p.src.W) / float64(p.src.H)
+		pW, pH := p.Size()
+		ph := pw * pH / pW
+		if ph > side-y {
+			ph = max(0, side-y)
+			pw = ph * pW / pH
 		}
-		pw, ph = min(pw, 427), min(ph, 427*float64(p.src.H)/float64(p.src.W))
-		sw, sh := float64(p.src.W), float64(p.src.H) // without its dark edge
-		c.draw(p, box(rx+20, y, pw, ph), ease((u.t-u.selAt)/.3), &rectf{float32(sw * .1), float32(sh * .1), float32(sw * .9), float32(sh * .9)})
+		pw, ph = min(pw, 427), min(ph, 427*pH/pW)
+		if ph < 70 { // a stamp is no picture
+			ph, pw = 0, 0
+		}
+		c.Picture(p, canvas.Box(rx+20, y, pw, ph), canvas.Ease((u.t-u.selAt)/.3), &canvas.Rect{L: float32(pW * .1), T: float32(pH * .1), R: float32(pW * .9), B: float32(pH * .9)}) // without its dark edge
 	}
-	c.fade = fade
+	if big := rows[len(rows)-1]; big.big {
+		u.drawBig(big, len(rows)-1, sel == len(rows)-1, canvas.Box(rx+20, bottom-bigHeight, min(rw-40, 427), bigHeight)) // it ends where the list ends
+	}
+	c.Fade = fade
 
 	// the keys that work here
 	var keys []prompt
 	switch {
 	case u.edit != "":
-		keys = []prompt{{keyOK, u.tr("pr_done")}, {keyBack, u.tr("pr_cancel")}}
+		keys = []prompt{{Key: keyOK, Text: u.tr("pr_done")}, {Key: keyBack, Text: u.tr("pr_cancel")}}
 	default:
 		ok := map[kind]string{kChoice: "pr_change", kSlider: "pr_change", kText: "pr_write", kButton: "pr_ok", kAsk: "pr_ok"}[r.kind]
-		keys = []prompt{{keyOK, u.tr(ok)}}
-		if r.kind == kSlider || r.kind == kNote || r.off {
+		keys = []prompt{{Key: keyOK, Text: u.tr(ok)}}
+		if r.kind == kSlider || r.kind == kNote || r.kind == kFact || r.off {
 			keys = nil
 		}
-		if u.st.Server && u.st.RestartNeeded {
-			keys = append(keys, prompt{keyExtra, u.tr("btn_restart")})
+		if f := u.extra(); f.text != "" && !r.big {
+			keys = append(keys, prompt{Key: keyExtra, Text: f.text})
 		}
 		if u.page == "setup" {
-			keys = append(keys, prompt{keyBack, u.tr("mn_quit")})
+			keys = append(keys, prompt{Key: keyBack, Text: u.tr("mn_quit")})
 		} else {
-			keys = append(keys, prompt{keyBack, u.tr("pr_back")})
+			keys = append(keys, prompt{Key: keyBack, Text: u.tr("pr_back")})
 		}
 	}
+	if u.field != nil && u.box == nil {
+		keys = u.writingPrompts()
+	}
+	u.drawFoot(keys)
+}
+
+// drawFoot is the bottom of a page: the keys, and over them what there is to tell.
+func (u *ui) drawFoot(keys []prompt) {
+	c := u.c
 	u.prompts(keys, c.W/2, c.H-19.3, true)
 	if u.t-u.noteAt < 7 && u.notice != "" {
-		u.drawNotice(c.W/2, c.H-55, centre)
+		u.drawNotice(c.W/2, c.H-55, canvas.Centre)
 	} else if u.st.Server && u.st.RestartNeeded {
-		c.text(u.font("sans", 15, false), u.tr("bar_restart"), c.W/2, c.H-55, colour{.93, .76, .32, 1}, centre)
+		c.Text(u.font("sans", 15, false), u.tr("bar_restart"), c.W/2, c.H-55, canvas.RGB(.93, .76, .32), canvas.Centre)
 	}
+}
+
+// drawPageHead is the title of a page and, small in the corner, how the server is.
+func (u *ui) drawPageHead(title string) float64 {
+	c, lx := u.c, u.margin()
+	st, _, k, beat := u.state()
+	st = strings.ToUpper(st)
+	f := u.font("tech", 14, false)
+	begin := c.W - lx - c.Width(f, st) - 104
+	strip := u.stripNow() != nil
+	room := begin - lx - 30
+	if strip {
+		room = u.stripLeft() - lx - 20
+	}
+	u.drawHead(u.cutFit(u.font("tech", 25, false), strings.ToUpper(title), room, pageTitles[u.page] == "" || u.page == "server"))
+	if strip && begin < c.W-u.stripLeft()+8 {
+		return lx
+	}
+	c.Text(f, st, c.W-lx, 47, canvas.Grey(.62), canvas.Right)
+	u.kit.Pulse(canvas.Box(begin, 35, 92, 24), k, beat, pulseSteps)
+	return lx
+}
+
+// drawBig is the button of what the page is for.
+func (u *ui) drawBig(r row, i int, on bool, at canvas.Rect) {
+	c := u.c
+	k := canvas.Grey(map[bool]float64{true: 1, false: .84}[on])
+	if r.off {
+		k = k.Alpha(.4)
+	}
+	c.Fill(at, k)
+	if on {
+		c.Outline(at.Grow(4), canvas.Grey(1).Alpha(.7), 1.3)
+	}
+	x, y := float64(at.L+at.R)/2, float64(at.T+at.B)/2
+	f := u.font("sans", 18, true)
+	w := c.Text(f, r.label, x-10, y, canvas.Grey(.04), canvas.Centre)
+	u.kit.Cap(keyExtra, x+w/2+4, y)
+	u.touch(hit{r: at, pointer: pointHand, hover: func() {
+		if u.sel[u.place()] != i && u.edit == "" {
+			u.sel[u.place()], u.selAt = i, u.t
+			u.cue(sfx.Move)
+		}
+	}, click: func() {
+		if u.endEdit(true); u.edit == "" {
+			u.sel[u.place()] = i
+			u.use(r)
+		}
+	}})
 }
 
 func (u *ui) drawTabs(lx float64) {
@@ -739,54 +867,55 @@ func (u *ui) drawTabs(lx float64) {
 		if i == 1 {
 			x = c.W - lx - side
 		}
-		u.cap(k, x+(side-u.capWidth(k))/2, y)
-		u.touch(hit{r: box(x, y-16, side, 32), pointer: pointHand, click: func() { u.key(k) }})
+		u.kit.Cap(k, x+(side-u.kit.CapWidth(k))/2, y)
+		u.touch(hit{r: canvas.Box(x, y-16, side, 32), pointer: pointHand, click: func() { u.key(k) }})
 	}
-	c.line(lx+side, 66.7, lx+side, 93.3, grey(.30), 1.3)
+	c.Line(lx+side, 66.7, lx+side, 93.3, canvas.Grey(.30), 1.3)
 	for i, n := range tabNames {
 		x := lx + side + each*float64(i)
-		r, k := box(x, y-16, each, 34), grey(.63)
+		r, k := canvas.Box(x, y-16, each, 34), canvas.Grey(.63)
 		mid := x + each/2
 		if i == u.tab { // light that rises from the line
-			k = grey(1)
-			t := ease((u.t - u.tabAt) / .3)
-			c.draw(u.rise, box(mid-59*t, tabLine-17, 118*t, 17), 1, nil)
-			c.draw(u.shine, box(mid-59*t, tabLine-.7, 118*t, 1.4), 1, nil)
+			k = canvas.Grey(1)
+			t := canvas.Ease((u.t - u.tabAt) / .3)
+			c.Picture(u.kit.Rise, canvas.Box(mid-59*t, tabLine-17, 118*t, 17), 1, nil)
+			c.Picture(u.kit.Shine, canvas.Box(mid-59*t, tabLine-.7, 118*t, 1.4), 1, nil)
 		} else if u.over(r) {
-			k = grey(.85)
+			k = canvas.Grey(.85)
 		}
 		f := u.font("tech", 17.5, false)
 		s := strings.ToUpper(u.tr(n))
-		c.text(f, c.fit(f, s, each-8), mid, y, k, centre)
-		c.line(x+each, 66.7, x+each, 93.3, grey(.30), 1.3)
+		c.Text(f, c.Fit(f, s, each-8), mid, y, k, canvas.Centre)
+		c.Line(x+each, 66.7, x+each, 93.3, canvas.Grey(.30), 1.3)
 		u.touch(hit{r: r, pointer: pointHand, click: func() { u.setTab(i) }})
 	}
 }
 
-// drawRow draws a line of the list, with its top left corner at x, y.
+// drawRow draws a line of the list, with its top left corner at x, y, and makes it answer to the mouse.
 func (u *ui) drawRow(r row, i int, on bool, x, y, w float64) {
-	c := u.c
-	indent := 20.0
-	if r.sub {
-		indent = 44
-		c.line(x+27, y, x+27, y+rowHeight, grey(.27), 1.3)
+	writing := r.kind == kText && u.edit == r.id
+	d := canvas.Row{Kind: r.kind, Label: r.label, Text: r.text, Empty: u.tr("empty"), Values: r.values, At: r.at, On: on, Off: r.off, Wait: r.wait, Sub: r.sub,
+		Writing: writing, Caret: math.Mod(u.t-u.selAt, 1) < .55}
+	if writing {
+		d.Text = string(u.buf)
+	}
+	if r.kind == kAsk {
+		d.At = u.askAt
+	}
+	if r.secret {
+		d.Text = dotted(d.Text)
+	}
+	keep := u.c.Cut
+	if r.theirs {
+		u.c.Cut = nil
+	}
+	spots := u.kit.Row(d, x, y, w)
+	u.c.Cut = keep
+	if r.swatch {
+		u.c.Disc(x+20+u.c.Width(u.font("sans", 16.3, true), r.label)+15, y+rowHeight/2, 5.5, tint(r.at))
 	}
 	if r.kind == kSection {
-		c.draw(u.section, box(x, y, 271.4, sectionHeight), 1, nil)
-		c.line(x, y+sectionHeight, x+w, y+sectionHeight, grey(.14), 1)
-		c.text(u.font("tech", 16.4, false), r.label, x+8, y+sectionHeight/2+.5, grey(.55), left)
 		return
-	}
-	area := box(x, y, w, rowHeight)
-	mid := y + rowHeight/2
-	c.line(x, y+rowHeight, x+w, y+rowHeight, grey(.145), 1)
-	k := grey(.75)
-	if on {
-		u.focusRow(area)
-		k = grey(1)
-	}
-	if r.off {
-		k = k.alpha(.45)
 	}
 	choose := func() {
 		if u.sel[u.place()] != i {
@@ -794,7 +923,7 @@ func (u *ui) drawRow(r row, i int, on bool, x, y, w float64) {
 			u.cue(sfx.Move)
 		}
 	}
-	u.touch(hit{r: area, pointer: pointHand, hover: func() {
+	u.touch(hit{r: canvas.Box(x, y, w, rowHeight), pointer: pointHand, hover: func() {
 		if u.edit == "" {
 			choose()
 		}
@@ -811,135 +940,37 @@ func (u *ui) drawRow(r row, i int, on bool, x, y, w float64) {
 			u.use(r)
 		}
 	}})
-	f := u.font("sans", 16.3, true)
-	label := func(room float64) { c.text(f, c.fit(f, r.label, room-indent+20), x+indent, mid, k, left) }
-	arrow := func(ax, d float64, step int) {
-		ak := grey(.64)
-		if live := r.kind == kChoice || step < 0 && r.at > 0 || step > 0 && r.at < len(r.values)-1; !live {
-			ak = grey(.25)
-		}
-		c.line(ax-d, mid-4.35, ax+d, mid+.3, ak, 1.35)
-		c.line(ax+d, mid-.3, ax-d, mid+4.35, ak, 1.35)
-		if !r.off {
-			u.touch(hit{r: box(ax-17, y, 34, rowHeight), pointer: pointHand, hover: choose, click: func() {
+	for _, s := range spots {
+		h := hit{r: s.R, pointer: pointHand, hover: choose}
+		switch s.What {
+		case canvas.SpotStep:
+			h.click = func() {
 				u.endEdit(true)
 				choose()
-				u.turn(r, step)
-			}})
-		}
-	}
-	centreX := x + w*.7665
-	switch r.kind {
-	case kNote:
-		c.text(f, c.fit(f, r.label, w-90), x+indent, mid, grey(.6), left)
-		if r.wait {
-			u.dots(x+w-38, mid)
-		}
-		return
-	case kAsk:
-		label(w - 270)
-		for i, s := range r.values {
-			b := box(x+w-236+float64(i)*114, y+8, 106, rowHeight-16)
-			ink := grey(.7)
-			if on && i == u.askAt {
-				ink = grey(.04)
-				c.fill(b, grey(.9))
-			} else {
-				c.outline(b, grey(1).alpha(.28), 1)
+				u.turn(r, s.N)
 			}
-			c.text(u.font("sans", 15, true), s, float64(b.L+b.R)/2, mid, ink, centre)
-			u.touch(hit{r: b, pointer: pointHand, hover: func() { choose(); u.askAt = i }, click: func() {
+		case canvas.SpotAnswer:
+			h.hover = func() { choose(); u.askAt = s.N }
+			h.click = func() {
 				choose()
 				u.askAt = 0
-				u.cue(map[bool]sfx.ID{true: sfx.Select, false: sfx.Back}[i == 0])
-				r.set(i)
-			}})
-		}
-		return
-	case kButton:
-		label(w * .68)
-		if r.text != "" {
-			c.text(f, c.fit(f, r.text, w-50-indent-24-c.width(f, r.label)), x+w-50, mid, k, right)
-		}
-		// a frame with an arrow going out of it
-		a, b := x+w-35.6, mid-7.4
-		for _, l := range [][4]float64{{7.3, 1.5, 0, 1.5}, {1, 1.5, 1, 16}, {0, 16, 15, 16}, {15, 16.9, 15, 9.5}, {8, 8, 15.6, .9}, {9.6, 0, 16.7, 0}, {16, 0, 16, 7}} {
-			c.line(a+l[0], b+l[1]-1, a+l[2], b+l[3]-1, k, 1.9)
-		}
-		return
-	case kText:
-		label(w * .50)
-		s, tk := r.text, k
-		if u.edit == r.id {
-			field := box(centreX-118, y+7, 236, rowHeight-14)
-			c.fill(field, grey(0).alpha(.85))
-			c.outline(field, grey(1).alpha(.6), 1)
-			tw := c.text(f, string(u.buf), centreX, mid, grey(1), centre)
-			if math.Mod(u.t-u.selAt, 1) < .55 {
-				c.line(centreX+tw/2+1.5, mid-8, centreX+tw/2+1.5, mid+8, grey(1), 1.2)
+				u.cue(map[bool]sfx.ID{true: sfx.Select, false: sfx.Back}[s.N == 0])
+				r.set(s.N)
 			}
-			u.touch(hit{r: area, pointer: pointText})
-			return
-		}
-		if s == "" {
-			s, tk = u.tr("empty"), k.alpha(.5)
-		}
-		c.text(f, s, centreX, mid, tk, centre)
-		return
-	case kSlider:
-		nf := u.font("tech", 15.5, false)
-		const over = 44 // the values here have units, and need more room than those of the game
-		label(w*.505 - over)
-		a, b := x+338.7-over, x+539.3-over
-		n := len(r.values) - 1
-		c.line(a, mid, b, mid, grey(.32), 1)
-		marks := n
-		if n > 25 {
-			marks = 20
-		}
-		for i := 0; i <= marks; i++ {
-			tx, h, g := a+(b-a)*float64(i)/float64(marks), 3.75, .32
-			if i == 0 || i == marks || 2*i == marks {
-				h, g = 4.5, .54
-			}
-			c.line(tx, mid-h, tx, mid+h, grey(g), 1)
-		}
-		at := a + (b-a)*float64(r.at)/float64(n)
-		c.line(at, mid-10, at, mid+10, grey(.96), 1.2)
-		sign := grey(.76)
-		arrow(a-20.2, -2.3, -1)
-		c.line(a-11.8, mid, a-6.8, mid, sign, 1.9)
-		c.line(b+4.2, mid, b+13.2, mid, sign, 1.8)
-		c.line(b+8.7, mid-4.25, b+8.7, mid+4.25, sign, 1.8)
-		arrow(b+19.2, 2.3, 1)
-		v := r.values[r.at]
-		c.text(nf, v, max(x+w-46, b+31+c.width(nf, v)/2), mid, grey(.70), centre) // clear of the arrow
-		if !r.off {
-			u.touch(hit{r: box(a-5, y+8, b-a+10, rowHeight-16), pointer: pointHand, hover: choose, drag: func(mx float64) {
+		case canvas.SpotTrack:
+			n := len(r.values) - 1
+			h.drag = func(mx float64) {
 				choose()
-				if to := max(0, min(n, int(math.Round((mx-a)/(b-a)*float64(n))))); to != r.at {
+				if to := max(0, min(n, int(math.Round((mx-s.A)/(s.B-s.A)*float64(n))))); to != r.at {
 					u.cue(sfx.Turn)
 					r.set(to)
 				}
-			}})
+			}
+		case canvas.SpotLetters:
+			h.pointer, h.hover = pointText, nil
 		}
-		return
+		u.touch(h)
 	}
-	label(w * .50)
-	c.text(f, c.fit(f, r.values[r.at], 216), centreX, mid-3.7, k, centre)
-	// one mark for each value, the one in use lit
-	n := float64(len(r.values))
-	each := min(26.4, 213/n)
-	gap := min(2.4, each*.2)
-	for i := 0; i < len(r.values) && len(r.values) > 1; i++ {
-		m := grey(.29)
-		if i == r.at {
-			m = grey(.69)
-		}
-		c.fill(box(centreX-each*n/2+each*float64(i)+gap/2, mid+9.7, each-gap, 2.6), m)
-	}
-	arrow(x+w*.5655, -2.3, -1)
-	arrow(x+w*.9665, 2.3, 1)
 }
 
 func (u *ui) drawRead() {
@@ -948,23 +979,23 @@ func (u *ui) drawRead() {
 	bottom := c.H - 60
 	w := c.W - 2*lx
 	total := 0.0
-	c.clip(box(0, tabLine+6, c.W, bottom-tabLine-6), func() {
+	c.Clip(canvas.Box(0, tabLine+6, c.W, bottom-tabLine-6), func() {
 		y := 116 - u.scroll
 		for _, l := range u.lines {
 			x, tw := lx, w
 			h := 0.0
 			if l.name != "" {
-				k := map[string]colour{"ok": {.45, .86, .55, 1}, "warn": {.93, .76, .32, 1}, "bad": {.9, .3, .3, 1}}[l.mark]
-				c.disc(lx+7, y+13, 4, k)
-				h = c.para(u.font("sans", 16, true), l.name, lx+28, y+4, 230, grey(.96), left)
+				k := map[string]canvas.Colour{"ok": canvas.RGB(.45, .86, .55), "warn": canvas.RGB(.93, .76, .32), "bad": canvas.RGB(.9, .3, .3)}[l.mark]
+				c.Disc(lx+7, y+13, 4, k)
+				h = c.Para(u.font("sans", 16, true), l.name, lx+28, y+4, 230, canvas.Grey(.96), canvas.Left)
 				x, tw = lx+280, w-280
 			}
-			h = max(h, c.para(u.font("sans", 16, false), l.text, x, y+4, tw, grey(.78), left)) + 14
+			h = max(h, c.Para(u.font("sans", 16, false), l.text, x, y+4, tw, canvas.Grey(.78), canvas.Left)) + 14
 			if l.name != "" {
 				h = max(h, rowHeight-8)
 			}
 			if l.name != "" {
-				c.line(lx, y+h, lx+w, y+h, grey(.145), 1)
+				c.Line(lx, y+h, lx+w, y+h, canvas.Grey(.145), 1)
 				h += 8
 			}
 			y += h
@@ -972,5 +1003,5 @@ func (u *ui) drawRead() {
 		}
 	})
 	u.scroll = max(0, min(u.scroll, total+30-(bottom-tabLine-6)))
-	u.prompts([]prompt{{keyBack, u.tr("pr_back")}}, c.W/2, c.H-19.5, true)
+	u.prompts([]prompt{{Key: keyBack, Text: u.tr("pr_back")}}, c.W/2, c.H-19.5, true)
 }

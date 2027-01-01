@@ -5,7 +5,6 @@ import (
 
 	"renascido/internal/achievements"
 	"renascido/internal/setup"
-	"renascido/internal/tracker"
 )
 
 // The achievements page: with the game from Steam it shows and changes the player's own profile; with a chosen folder,
@@ -33,7 +32,7 @@ func (p *Panel) describeLocked() {
 			achievements.Describe(settings, p.Language())
 			setup.QuietEmulator(settings)
 		}
-		if !tracker.GameRunning() {
+		if !playing() {
 			_ = p.syncWonLocked(dir)
 		}
 	}
@@ -48,7 +47,7 @@ func (p *Panel) achievements(want map[string]bool) ([]achievements.State, error)
 	if err != nil {
 		return nil, err
 	}
-	if len(want) > 0 && tracker.GameRunning() { // it would write its own list over this one
+	if len(want) > 0 && playing() { // it would write its own list over this one
 		return nil, errGameOpen
 	}
 	if !src.External {

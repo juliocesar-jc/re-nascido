@@ -3,13 +3,15 @@ package launcher
 import (
 	"strconv"
 	"strings"
+
+	"renascido/internal/canvas"
 )
 
 var langs = map[string]int{"pt": 0, "en": 1, "es": 2}
 
 // say is a text in a language, with its blanks filled in.
 func say(lang, key string, args ...string) string {
-	s := words[key][langs[lang]]
+	s := canvas.Marks(words[key][langs[lang]])
 	for i, a := range args {
 		s = strings.ReplaceAll(s, "{"+strconv.Itoa(i)+"}", a)
 	}
@@ -30,7 +32,52 @@ func Translate(lang, text string) string { return translate(lang, text) }
 // answers are what internal/panel says, which is in Portuguese, in English and Spanish. A sentence may be made of
 // several of these.
 var answers = [][3]string{
-	{"Feche o jogo antes. Ele abre de novo sozinho, já no servidor do seu amigo", "Close the game first. It opens again by itself, on your friend's server", "Cierra el juego antes. Se abre de nuevo solo, ya en el servidor de tu amigo"},
+	// the server of friends
+	{"O servidor parou de responder. Quem entra pela rede de casa ou pelo Radmin não segue para outro PC: peça o código novo a quem continuou", "The server stopped answering. Those who join through the home network or Radmin do not follow to another PC: ask for the new code", "El servidor dejó de responder. Quien entra por la red de casa o por Radmin no sigue a otro PC: pide el código nuevo a quien continuó"},
+	{"Quem hospedava caiu, e não havia ninguém que pudesse assumir o servidor", "The host dropped, and there was nobody who could take over the server", "Quien alojaba se desconectó, y no había nadie que pudiera asumir el servidor"},
+	{"Ninguém aqui pode assumir o servidor. Escolha um sucessor, ou feche o servidor para todos", "Nobody here can take over the server. Choose who takes over, or close the server for everyone", "Nadie aquí puede asumir el servidor. Elige quién asume, o cierra el servidor para todos"},
+	{"Quem hospedava caiu, e este PC não conseguiu assumir o servidor. ", "The host dropped, and this PC could not take over the server. ", "Quien alojaba se desconectó, y este PC no pudo asumir el servidor. "},
+	{"Quem hospedava caiu, e este PC não conseguiu assumir: o servidor ", "The host dropped, and this PC could not take over: the server ", "Quien alojaba se desconectó, y este PC no pudo asumir: el servidor "},
+	{"As escolhas foram salvas, mas só valem depois de reiniciar o servidor", "The choices were saved, but they only hold after the server is restarted", "Las opciones se guardaron, pero solo valen después de reiniciar el servidor"},
+	{"Outra ação ainda está em andamento. Tente de novo em instantes", "Another action is still running. Try again in a moment", "Otra acción sigue en curso. Inténtalo de nuevo en un momento"},
+	{"As portas do jogo estão em uso por outro programa neste PC", "The game's ports are in use by another program on this PC", "Los puertos del juego están en uso por otro programa en este PC"},
+	{"Você ainda não está dentro do servidor", "You are not inside the server yet", "Aún no estás dentro del servidor"},
+	{"Você não está em nenhum servidor", "You are not on any server", "No estás en ningún servidor"},
+	{"Ninguém respondeu ao seu pedido", "Nobody answered your request", "Nadie respondió a tu pedido"},
+	{"Quem hospeda não provou quem é, então a ligação foi desfeita", "The host did not prove who they are, so the connection was dropped", "Quien aloja no demostró quién es, así que la conexión se deshizo"},
+	{"Os dois PCs não se ligaram. Peça um convite novo e tente de novo", "The two PCs did not connect. Ask for a new invite and try again", "Los dos PC no se conectaron. Pide una invitación nueva e inténtalo de nuevo"},
+	{"O Windows não deixou abrir a ligação direta", "Windows did not let the direct connection open", "Windows no dejó abrir la conexión directa"},
+	{"A ligação funciona, mas o servidor não respondeu", "The connection works, but the server did not answer", "La conexión funciona, pero el servidor no respondió"},
+	{"Este PC está sem rede", "This PC has no network", "Este PC no tiene red"},
+	{"Esse é um convite. Aqui entra a resposta de quem recebeu o convite", "That is an invite. What goes here is the answer of who got the invite", "Eso es una invitación. Aquí va la respuesta de quien la recibió"},
+	{"Essa é uma resposta. Aqui entra o convite de quem está hospedando", "That is an answer. What goes here is the invite of who is hosting", "Eso es una respuesta. Aquí va la invitación de quien aloja"},
+	{"Esse código não tem nenhum endereço. A outra pessoa está sem internet?", "That code has no address in it. Is the other person offline?", "Ese código no tiene ninguna dirección. ¿La otra persona no tiene internet?"},
+	{"O servidor não respondeu", "The server did not answer", "El servidor no respondió"},
+	{"Esse convite já foi usado", "That invite was already used", "Esa invitación ya se usó"},
+	{"O servidor mudou e não dá mais para falar com ele", "The server changed and can no longer be reached", "El servidor cambió y ya no se puede hablar con él"},
+	{"Não achei nenhum jogo com esse código. Confira o código e se o servidor ainda está aberto", "No game was found with that code. Check the code and whether the server is still open", "No se encontró ningún juego con ese código. Revisa el código y si el servidor sigue abierto"},
+	{"Esse servidor não está mais na lista", "That server is no longer on the list", "Ese servidor ya no está en la lista"},
+	{"O pedido não foi aceito", "The request was not accepted", "El pedido no fue aceptado"},
+	{"O servidor parou de responder", "The server stopped answering", "El servidor dejó de responder"},
+	{"O servidor desse código já foi fechado", "The server of that code was already closed", "El servidor de ese código ya se cerró"},
+	{"Vocês se acharam, mas a internet de vocês não deixou os dois PCs se ligarem direto", "You found each other, but your internet did not let the two PCs connect directly", "Se encontraron, pero su internet no dejó que los dos PC se conectaran directamente"},
+	{"Feche o jogo antes. Ele precisa abrir já no servidor de quem hospeda", "Close the game first. It has to open already on the host's server", "Cierra el juego antes. Tiene que abrirse ya en el servidor de quien aloja"},
+	{"O código tem 10 letras e números, como ABCDE-FGHJK. Confira e digite de novo", "The code has 10 letters and numbers, like ABCDE-FGHJK. Check it and type it again", "El código tiene 10 letras y números, como ABCDE-FGHJK. Revísalo y escríbelo de nuevo"},
+	{"O quadro público não respondeu. Confira se este PC está com internet", "The public board did not answer. Check that this PC is online", "El tablón público no respondió. Comprueba que este PC tiene internet"},
+	{"Muita gente usou esse código agora há pouco. Espere uns minutos e tente de novo", "Many people used that code just now. Wait a few minutes and try again", "Mucha gente usó ese código hace poco. Espera unos minutos e inténtalo de nuevo"},
+	{"Alguém bloqueou a entrada desse servidor. Espere um minuto e tente de novo, com a lista atualizada ou com um código novo", "Somebody blocked the entrance of that server. Wait a minute and try again, with the list refreshed or with a new code", "Alguien bloqueó la entrada de ese servidor. Espera un minuto e inténtalo de nuevo, con la lista actualizada o con un código nuevo"},
+	{"Esse servidor tem senha", "That server has a password", "Ese servidor tiene contraseña"},
+	{"Esse código agora é do servidor de outra pessoa", "That code now belongs to somebody else's server", "Ese código ahora es del servidor de otra persona"},
+	{"Faça um convite novo e mande para quem vai entrar", "Make a new invite and send it to who is going to join", "Crea una invitación nueva y envíala a quien va a entrar"},
+	{"Esse código não está completo. Copie de novo, do começo ao fim", "That code is not complete. Copy it again, from beginning to end", "Ese código no está completo. Cópialo de nuevo, de principio a fin"},
+	{"Esse código é de outra versão do teste. Os dois precisam do mesmo arquivo", "That code is of another version. Both need the same version of RE:NASCIDO", "Ese código es de otra versión. Los dos necesitan la misma versión de RE:NASCIDO"},
+	{"Essa pessoa não está mais aqui", "That person is no longer here", "Esa persona ya no está aquí"},
+	{"Não consegui ler a lista de banidos, então o servidor não foi aberto", "The list of banned people could not be read, so the server was not opened", "No se pudo leer la lista de vetados, así que el servidor no se abrió"},
+	{"Não achei o servidor com essa senha. Confira a senha. Se ela estiver certa, o servidor pode ter acabado de fechar", "The server was not found with that password. Check the password. If it is right, the server may have just closed", "No se encontró el servidor con esa contraseña. Revísala. Si es correcta, puede que el servidor acabe de cerrarse"},
+	{"Vale a partir da próxima partida", "It holds from the next match on", "Vale a partir de la próxima partida"},
+	{"Não consegui falar com o painel. Feche o RE:NASCIDO e abra de novo", "The panel could not be reached. Close RE:NASCIDO and open it again", "No se pudo hablar con el panel. Cierra RE:NASCIDO y ábrelo de nuevo"},
+
+	{"Feche o jogo antes. Ele abre de novo sozinho, já no servidor de quem hospeda", "Close the game first. It opens again by itself, on the host's server", "Cierra el juego antes. Se abre de nuevo solo, ya en el servidor de quien aloja"},
 	{"Feche o jogo antes", "Close the game first", "Cierra el juego antes"},
 	{"Ninguém respondeu nesse endereço. Veja se vocês estão na mesma rede e se o servidor já está aberto", "Nobody answered at that address. Check that you are on the same network and that the server is already open", "Nadie respondió en esa dirección. Comprueba que estén en la misma red y que el servidor ya esté abierto"},
 	{"Esse servidor não está mais na rede", "That server is no longer on the network", "Ese servidor ya no está en la red"},
@@ -79,6 +126,7 @@ var answers = [][3]string{
 	{"Tem um jogo da Steam aberto. Feche o jogo e tente de novo", "A Steam game is open. Close it and try again", "Hay un juego de Steam abierto. Ciérralo e inténtalo de nuevo"},
 	{"A Steam não fechou. Feche pelo menu Steam, Sair, e tente de novo", "Steam did not close. Close it from the Steam menu, Exit, and try again", "Steam no se cerró. Ciérralo desde el menú Steam, Salir, e inténtalo de nuevo"},
 	{"A Steam não fechou: ", "Steam did not close: ", "Steam no se cerró: "},
+	{"Achei esse servidor, mas o PC de quem hospeda não responde. Ele deve ter sido desligado ou ficado sem internet", "Found that server, but the PC hosting it does not answer. It was probably turned off or lost its internet", "Encontré ese servidor, pero el PC del anfitrión no responde. Probablemente se apagó o se quedó sin internet"},
 	{"O arquivo da Steam está em um formato que não conheço, então não mexi nele", "Steam's file is in an unknown format, so it was left alone", "El archivo de Steam tiene un formato desconocido, así que no se tocó"},
 	{"Não está no jogo. Dá para jogar sem ele. Para colocar, use Opções, Jogo.", "Not in the game. You can play without it. To add it, use Options, Game.", "No está en el juego. Se puede jugar sin él. Para ponerlo, usa Opciones, Juego."},
 	{"). Feche a Steam e o RE:NASCIDO, abra o RE:NASCIDO de novo e repita o teste.", "). Close Steam and RE:NASCIDO, open RE:NASCIDO again and repeat the test.", "). Cierra Steam y RE:NASCIDO, abre RE:NASCIDO de nuevo y repite la prueba."},

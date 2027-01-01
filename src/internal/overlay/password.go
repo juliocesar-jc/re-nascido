@@ -4,13 +4,14 @@ import (
 	"regexp"
 	"strings"
 
+	"renascido/internal/canvas"
 	"renascido/internal/lobby"
 )
 
 // The game's password box does not take a paste. Ctrl+V over the game types the password instead, as a keyboard would.
 
 // passwordKey is what the player presses for it.
-const passwordKey = "Ctrl+V"
+var passwordKey = canvas.Marks("{Ctrl} + {V}")
 
 var passwordShape = regexp.MustCompile(`(?i)(?:^|[^0-9A-Z])([0-9]{4})([A-Z])(?:$|[^0-9A-Z])`)
 

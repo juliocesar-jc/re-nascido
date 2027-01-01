@@ -9,12 +9,8 @@ import (
 // The sounds of the launcher (internal/sfx). Whatever happens asks for its sound with cue, and only the one that
 // matters most in each frame is heard: a button that opens a question sounds like the question.
 
-// weight puts the sounds in order, from the least to the most important.
-var weight = []sfx.ID{sfx.Move, sfx.Type, sfx.Turn, sfx.PadOff, sfx.PadOn, sfx.Found, sfx.Select, sfx.Back, sfx.Tab, sfx.Copy, sfx.Popup,
-	sfx.Left, sfx.Offline, sfx.Online, sfx.Joined, sfx.Unlock, sfx.Request, sfx.Refused, sfx.Error, sfx.Start, sfx.Intro}
-
 func (u *ui) cue(id sfx.ID) {
-	if u.next == 0 || slices.Index(weight, id) >= slices.Index(weight, u.next-1) {
+	if u.next == 0 || sfx.Weight(id) >= sfx.Weight(u.next-1) {
 		u.next = id + 1
 	}
 }
@@ -22,7 +18,7 @@ func (u *ui) cue(id sfx.ID) {
 // sounds is called once a frame, after everything that could ask for one.
 func (u *ui) sounds() {
 	if d := u.box; d != u.heard {
-		if u.heard = d; d != nil && !d.waiting && d.id != "knock" {
+		if u.heard = d; d != nil && !d.waiting {
 			u.cue(sfx.Popup)
 		}
 	}
@@ -37,15 +33,6 @@ func (u *ui) sounds() {
 		u.ticked = u.t
 	}
 	u.play(id, 100-u.set.SoundCut)
-}
-
-// here says whether a player is in a guest state that counts as being on the server.
-func here(state string) bool {
-	switch state {
-	case "menu", "queue", "room", "match", "silent":
-		return true
-	}
-	return false
 }
 
 // news is what there is to hear in what changed between two looks at the status.
@@ -64,33 +51,7 @@ func (u *ui) news(was, now status) {
 	case was.Online && !now.Online, was.Server && !now.Server:
 		u.cue(sfx.Offline)
 	}
-	for _, q := range now.Requests {
-		if !slices.ContainsFunc(was.Requests, func(o request) bool { return o.ID == q.ID }) {
-			u.cue(sfx.Request)
-		}
-	}
-	if now.Joined.State != was.Joined.State {
-		switch now.Joined.State {
-		case "open":
-			u.cue(sfx.Joined)
-		case "refused", "lost":
-			u.cue(sfx.Refused)
-		}
-	}
-	on := func(list []guest, id string) bool {
-		return slices.ContainsFunc(list, func(g guest) bool { return g.ID == id && here(g.State) })
-	}
-	for _, g := range now.Guests {
-		if here(g.State) && !on(was.Guests, g.ID) {
-			u.cue(sfx.Joined)
-		}
-	}
-	for _, g := range was.Guests {
-		if here(g.State) && !on(now.Guests, g.ID) {
-			u.cue(sfx.Left)
-		}
-	}
-	if u.page == "join" {
+	if u.page == "join" || u.page == "ways" {
 		for _, h := range now.Hosts {
 			if !slices.ContainsFunc(was.Hosts, func(o found) bool { return o.ID == h.ID }) {
 				u.cue(sfx.Found)

@@ -196,10 +196,10 @@ func main() {
 		fmt.Fprintln(os.Stderr, p.Serve(port))
 		os.Exit(1)
 	}
-	p.Front, p.Quit = launcher.Focus, launcher.Quit
+	p.Front, p.Quit, p.Page = launcher.Focus, launcher.Quit, launcher.Page
 	p.Prepare()
 	go p.Serve(port) // if something else has the port, only "open it twice" stops working
-	err := launcher.Run(launcher.Host{Do: p.Do, Logo: panel.Logo})
+	err := launcher.Run(launcher.Host{Do: p.Do, Logo: panel.Logo, Party: p})
 	spoken = p.Language()
 	p.Close()
 	if err != nil {

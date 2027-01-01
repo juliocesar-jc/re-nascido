@@ -17,4 +17,6 @@ func Notice(string) {}
 
 func systemLanguage() string { return "pt" }
 
+func Page(string) {}
+
 func Quit() {}

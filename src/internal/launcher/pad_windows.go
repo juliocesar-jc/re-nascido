@@ -25,6 +25,12 @@ func (p *pad) poll(u *ui) {
 
 // plugged tells when a controller arrives or goes. One of PlayStation may first be seen as an Xbox one, by Steam.
 func (p *pad) plugged(u *ui, on bool, model int) {
+	if on {
+		u.psPad = model
+	}
+	if on && !p.on && (!u.known || u.t < u.quietAt) {
+		return // it was already there: told after the launcher has opened, not over its sound
+	}
 	switch {
 	case on && (!p.on || model > p.model):
 		if !p.on {
@@ -37,9 +43,6 @@ func (p *pad) plugged(u *ui, on bool, model int) {
 		u.note(u.tr("pad_off"))
 	}
 	p.on, p.model = on, model
-	if on {
-		u.psPad = model
-	}
 }
 
 // padKey is the launcher key for what is held down.
@@ -47,7 +50,7 @@ func padKey(s gamepad.State) int {
 	if k := map[int]int{gamepad.Up: keyUp, gamepad.Down: keyDown, gamepad.Left: keyLeft, gamepad.Right: keyRight}[s.Way()]; k != 0 {
 		return k
 	}
-	for _, x := range [][2]int{{gamepad.A, keyOK}, {gamepad.B, keyBack}, {gamepad.LB, keyPrev}, {gamepad.RB, keyNext}, {gamepad.X, keyExtra}} {
+	for _, x := range [][2]int{{gamepad.A, keyOK}, {gamepad.B, keyBack}, {gamepad.LB, keyPrev}, {gamepad.RB, keyNext}, {gamepad.X, keyExtra}, {gamepad.Y, keyStar}, {gamepad.View, keyChat}, {gamepad.Menu, keyReload}} {
 		if int(s.Buttons)&x[0] != 0 {
 			return x[1]
 		}

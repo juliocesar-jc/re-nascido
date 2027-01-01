@@ -79,18 +79,6 @@ func TestPrefs(t *testing.T) {
 	}
 }
 
-// Leaving asks first only when a friend would be cut off.
-func TestAnyoneHere(t *testing.T) {
-	for state, want := range map[string]bool{"menu": true, "queue": true, "room": true, "match": true, "silent": true, "left": false, "dropped": false, "": false} {
-		if anyoneHere([]guest{{Name: "Leon", State: "left"}, {Name: "Claire", State: state}}) != want {
-			t.Errorf("%q: want %v", state, want)
-		}
-	}
-	if anyoneHere(nil) {
-		t.Error("nobody is somebody")
-	}
-}
-
 func TestNightmareLevel(t *testing.T) {
 	if len(levels) != 4 || levels[3].AI != 3 {
 		t.Fatalf("level table: %+v", levels)

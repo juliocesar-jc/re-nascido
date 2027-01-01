@@ -6,6 +6,7 @@ import (
 	"image/draw"
 	"image/png"
 	"math"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -13,20 +14,27 @@ import (
 
 	"renascido/internal/achievements"
 	"renascido/internal/art"
+	"renascido/internal/canvas"
+	"renascido/internal/hub"
+	"renascido/internal/panel"
+	"renascido/internal/setup"
 	"renascido/internal/sfx"
 )
 
 const (
-	keyUp = iota + 1
-	keyDown
-	keyLeft
-	keyRight
-	keyOK
-	keyBack
-	keyPrev
-	keyNext
-	keyExtra
-	keyCopy
+	keyUp     = canvas.KeyUp
+	keyDown   = canvas.KeyDown
+	keyLeft   = canvas.KeyLeft
+	keyRight  = canvas.KeyRight
+	keyOK     = canvas.KeyOK
+	keyBack   = canvas.KeyBack
+	keyPrev   = canvas.KeyPrev
+	keyNext   = canvas.KeyNext
+	keyExtra  = canvas.KeyExtra
+	keyCopy   = canvas.KeyCopy
+	keyStar   = canvas.KeyStar
+	keyChat   = canvas.KeyChat
+	keyReload = canvas.KeyReload
 )
 
 const (
@@ -37,11 +45,12 @@ const (
 
 // hit is a place that answers to the mouse. The list is made again on every frame.
 type hit struct {
-	r       rectf
+	r       canvas.Rect
 	pointer int
 	hover   func()
 	click   func()
 	drag    func(x float64)
+	wheel   func(n float64)
 }
 
 type dialog struct {
@@ -50,24 +59,28 @@ type dialog struct {
 	acts    []func()
 	sel     int
 	since   float64
-	waiting bool // no buttons: something is being done
-	dots    bool // waits for someone, with a way to give up
-	id      string
+	waiting bool                // no buttons: something is being done
+	dots    bool                // waits for someone, with a way to give up
+	field   *field              // something to write, above the buttons
+	hint    string              // in it while it is empty
+	key     func(vk int) string // waits for a key of the keyboard, any but Esc: why it will not do, or "" to close
 }
 
 type readLine struct{ mark, name, text string }
 
 // ui is what is on the screen. It lives on the window's thread; goroutines leave functions in inbox.
 type ui struct {
-	h     Host
-	w     *window
-	c     *canvas
-	pad   pad
-	play  func(sfx.ID, int) // nil = silent
-	next  sfx.ID            // the sound asked for in this frame, plus one
-	heard *dialog           // the box already sounded
-	inbox chan func()
-	quit  bool
+	h       Host
+	w       *window
+	p       Party
+	c       *canvas.Canvas
+	pad     pad
+	play    func(sfx.ID, int) // nil = silent
+	next    sfx.ID            // the sound asked for in this frame, plus one
+	quietAt float64           // when the sound of the launcher opening is over
+	heard   *dialog           // the box already sounded
+	inbox   chan func()
+	quit    bool
 
 	start          time.Time
 	t, dt          float64
@@ -96,25 +109,69 @@ type ui struct {
 	pointer int
 	under   bool // drawing below a dialog: nothing there answers to the mouse
 
-	page   string // "" = the title, "options", "read" or one of pageTitles
-	sel    map[string]int
-	menuAt float64 // when the menu changed
-	selAt  float64 // when another item was chosen
-	tab    int
-	tabAt  float64
-	behind string // the page Options was opened from
-	scroll float64
-	reveal bool // scroll to the chosen row
-	box    *dialog
-	notice string
-	noteAt float64
-	back   string
-	lines  []readLine
-	head   string
+	page     string // "" = the title, "options", "read" or one of pageTitles
+	sel      map[string]int
+	menuAt   float64           // when the menu changed
+	selAt    float64           // when another item was chosen
+	parents  map[string]string // where "back" goes, see homes
+	repeat   bool              // the key being told is held down
+	missedAt time.Time         // of sight.Missed, when it was told
+	sampleAt float64           // when a choice with a live picture changed
+	tab      int
+	tabAt    float64
+	behind   string // the page Options was opened from
+	scroll   float64
+	reveal   bool // scroll to the chosen row
+	box      *dialog
+	notice   string
+	noteAt   float64
+	back     string
+	lines    []readLine
+	head     string
 
 	leave  float64 // when the page began to fade out, 0 = it is not
 	after  func()
 	pageAt float64
+
+	// the server of friends: see feed_windows.go
+	sight      *sight
+	sighted    bool // the first one came
+	fresh      atomic.Pointer[sight]
+	fs         panel.FriendSettings
+	calmAt     float64 // until then OK does nothing: what it was meant for has just gone away
+	fsAt       float64 // when to save them, 0 = nothing to save
+	fsSaving   bool
+	running    map[string]bool   // what is being done now
+	chose      map[string]wanted // what was chosen and is on its way
+	metServers map[string]bool   // already told about
+	wasIn      bool
+	overTold   bool // why the player is out was already shown
+	toAsk      question
+	lastJoin   panel.Join
+	lastName   string
+	called     string // who called for the match, and when
+	calledAt   float64
+	opened     entry // the server somebody known has just opened, and when
+	openedAt   float64
+	readAt     float64 // when the list of servers was last asked for
+	knownAt    float64 // and when only those of friends were
+	habits     habits
+	habitsRead bool
+	toldPublic int // see habits.Told
+	table      table
+	chat       chat
+	field      *field // the one being written in, nil = none
+	password   string // of the server, never saved
+	shown      map[string]bool
+	who        string // the person whose page is open
+	ban        ban
+	ask4       []string // a new vote: the question and the answers
+	askFor     int
+	invited    bool             // a long code was made and waits for its answer
+	clock      func() time.Time // nil = the one of Windows
+	paste      func() string    // the clipboard
+	clip       func(string) bool
+	skipLetter bool // the key that is down opened a field: its letter is still to come
 
 	edit    string // the row being written in
 	buf     []rune
@@ -129,22 +186,20 @@ type ui struct {
 
 	scene    string
 	sceneAt  float64
-	scenes   map[string]*picture
+	scenes   map[string]*canvas.Picture
 	asked    map[string]bool
 	sceneDir string
 
-	logo, stroke, scratchV, scratchH, strip *picture
-	side, foot, glow, focus, section, grain *picture
-	rise, shine                             *picture
+	kit *canvas.Kit // the pieces it shares with what shows over the game
 
-	serif, worn, sans, tech string
+	logo, stroke, scratchV, scratchH, strip *canvas.Picture
+	side, foot, grain                       *canvas.Picture
 }
 
 func newUI(h Host, w *window) *ui {
-	u := &ui{h: h, w: w, c: w.c, inbox: make(chan func(), 64), start: time.Now(), sel: map[string]int{},
-		scenes: map[string]*picture{}, asked: map[string]bool{}, scene: art.Heroes, mx: -1, my: -1, lang: systemLanguage(), pageAt: .15}
-	u.serif, u.worn = u.c.family(menuFont, "Cambria"), u.c.family(wornFont, "Cambria")
-	u.tech, u.sans = u.c.family(titleFont, "Bahnschrift"), u.c.family(bodyFont, "Segoe UI")
+	u := &ui{h: h, w: w, c: w.c, kit: canvas.NewKit(w.c), inbox: make(chan func(), 64), start: time.Now(), sel: map[string]int{},
+		scenes: map[string]*canvas.Picture{}, asked: map[string]bool{}, scene: art.Heroes, mx: -1, my: -1, lang: systemLanguage(), pageAt: .15}
+	u.together()
 	if m, err := png.Decode(bytes.NewReader(h.Logo)); err == nil {
 		b := m.Bounds()
 		rgba := image.NewRGBA(image.Rect(0, 0, b.Dx(), b.Dy()))
@@ -153,22 +208,35 @@ func newUI(h Host, w *window) *ui {
 		for i := 0; i < len(o.Pix); i += 4 {
 			o.Pix[i], o.Pix[i+1], o.Pix[i+2], o.Pix[i+3] = rgba.Pix[i+2], rgba.Pix[i+1], rgba.Pix[i], rgba.Pix[i+3]
 		}
-		u.logo = newPicture(o.Half())
+		u.logo = canvas.NewPicture(o.Half())
 	}
-	u.stroke = newPicture(art.Stroke(760, 88, [3]float64{.012, .012, .015}, 1, 11))
-	u.strip = newPicture(art.Stroke(760, 110, [3]float64{.93, .93, .91}, .35, 4))
-	u.scratchV, u.scratchH = newPicture(art.Rail(92, 1360, 3)), newPicture(art.Dashes(1000, 44, 8))
-	u.rise, u.shine = newPicture(art.Rise(236, 34, false)), newPicture(art.Rise(236, 2, true))
-	u.side, u.foot = newPicture(art.Ramp(false)), newPicture(art.Ramp(true))
-	u.glow, u.focus = newPicture(art.Glow(128)), newPicture(art.Focus(1196, 90, 2))
-	u.section, u.grain = newPicture(art.Section(543, 53, 2)), newPicture(art.Grain(256))
+	u.stroke = canvas.NewPicture(art.Stroke(760, 88, [3]float64{.012, .012, .015}, 1, 11))
+	u.strip = canvas.NewPicture(art.Stroke(760, 110, [3]float64{.93, .93, .91}, .35, 4))
+	u.scratchV, u.scratchH = canvas.NewPicture(art.Rail(92, 1360, 3)), canvas.NewPicture(art.Dashes(1000, 44, 8))
+	u.side, u.foot = canvas.NewPicture(art.Ramp(false)), canvas.NewPicture(art.Ramp(true))
+	u.grain = canvas.NewPicture(art.Grain(256))
 	u.play = func(id sfx.ID, volume int) {
 		if !u.gameOpen() || w.inFront() { // the game has its own sounds
 			sfx.Play(id, volume)
 		}
 	}
 	go u.watch()
+	go u.feed()
 	return u
+}
+
+// together makes what the pages of the server of friends begin with.
+func (u *ui) together() {
+	u.parents = homes()
+	if u.p = u.h.Party; u.p == nil {
+		u.p = nobody{}
+	}
+	u.sight, u.fs = &sight{}, u.p.FriendSettings()
+	u.running, u.chose, u.metServers, u.shown = map[string]bool{}, map[string]wanted{}, map[string]bool{}, map[string]bool{}
+	u.table, u.chat.field, u.askFor = newTable(), newField(hub.MaxChat, false), 1
+	u.paste, u.clip = u.w.pasted, u.w.copyText
+	u.readAt = -300 + 3 // a moment after the launcher opens
+	u.knownAt = u.readAt
 }
 
 func (u *ui) post(f func()) {
@@ -198,8 +266,8 @@ func (u *ui) takeAsked(st status, before int32) {
 }
 
 func (u *ui) take(st status) {
-	before := u.st
-	was, launching := before.Joined, before.Launching
+	from, before := time.Now(), u.st
+	launching := before.Launching
 	u.st = st
 	if u.saveAt == 0 && !u.saving {
 		if st.Settings.OwnBot != nil {
@@ -219,9 +287,9 @@ func (u *ui) take(st status) {
 		u.news(before, st)
 	} else {
 		u.cue(sfx.Intro)
+		defer func() { u.quietAt = u.t + time.Since(from).Seconds() + sfx.Long(sfx.Intro) + .2 }() // reading the sounds takes a moment
 	}
 	u.known = true
-	u.follow(was)
 	u.offer()
 	u.tryExplain()
 	if st.Launching != launching {
@@ -236,6 +304,7 @@ func (u *ui) take(st status) {
 	}
 	if g := st.Setup.Game; g != u.sceneDir { // another copy of the game: look for the pictures there
 		u.sceneDir, u.asked = g, map[string]bool{}
+		go func() { canvas.UseButtons(setup.Buttons(g)); u.w.wake() }()
 		sounds, _ := sfx.FromGame(g) // the menu sounds of this copy; ours where it has none
 		sfx.Use(sounds)
 	}
@@ -255,8 +324,9 @@ func (u *ui) tick() {
 		}
 	}
 	defer u.sounds()
-	u.looking.Store(u.page == "join" || u.page == "friends" || u.page == "friend")
-	if u.saveAt > 0 && u.t > u.saveAt && !u.busy && !u.saving {
+	u.looking.Store(u.page == "join" || u.page == "ways" || u.page == "friends" || u.page == "friend")
+	u.partyTick()
+	if u.saveAt > 0 && u.t > u.saveAt && !u.busy && !u.saving && !u.fsSaving {
 		u.save()
 	}
 	if u.leave > 0 && u.t-u.leave > .16 {
@@ -279,8 +349,15 @@ func (u *ui) save() {
 	u.saveAt, u.saving = 0, true
 	u.wrote.Add(1)
 	body := u.set.body()
+	now, was := u.set, u.st.Settings
+	match := u.sight.Hosting && (now.MatchMin != was.MatchMin || now.FriendBots != was.FriendBots)
 	go func() {
 		r := u.h.Do("save", body)
+		if r["error"] == nil && match { // it holds for the next one, with the server open
+			if err := u.p.NextMatch(panel.MatchChoices{Minutes: now.MatchMin, Stage: now.Stage, Bots: now.Bots, Fill: now.FriendBots}); err != nil {
+				u.post(func() { u.wrong(err) })
+			}
+		}
 		u.post(func() {
 			u.saving = false
 			u.wrote.Add(1)
@@ -354,6 +431,12 @@ func (u *ui) choose(i int) {
 	if d == nil || d.waiting {
 		return
 	}
+	if d.field != nil && u.field == d.field {
+		u.field = nil
+	}
+	if f := u.field; f != u.chat.field && f != u.table.find && f != u.table.code { // of a question that this one took the place of
+		u.field = nil
+	}
 	u.box = nil
 	if i > 0 && i == len(d.labels)-1 { // no, later, back
 		u.cue(sfx.Back)
@@ -377,11 +460,23 @@ func (u *ui) flushSave() {
 		u.saveAt = 0
 		u.h.Do("save", u.set.body())
 	}
+	if u.fsAt > 0 {
+		u.fsAt = 0
+		u.p.SaveFriendSettings(u.fs)
+	}
 }
 
 func (u *ui) askQuit() {
 	leave := func() {
 		u.flushSave()
+		if u.sight.Hosting {
+			u.work(u.tr("sv_closing"), u.p.CloseServer, func(error) { u.w.quit = true })
+			return
+		}
+		if u.sight.Phase != panel.PhaseNone {
+			u.work(u.tr("wait"), func() error { u.p.LeaveServer(); return nil }, func(error) { u.w.quit = true })
+			return
+		}
 		if !u.st.Server {
 			u.w.quit = true
 			return
@@ -392,10 +487,12 @@ func (u *ui) askQuit() {
 	case u.busy:
 		u.quitPending = true
 		u.note(u.tr("wait_quit"))
-	case u.st.Online && anyoneHere(u.st.Guests):
+	case u.sight.Hosting && u.sight.View != nil && len(u.sight.View.Members) > 1:
 		u.ask(u.tr("confirm_quit_friends"), leave)
 	case u.st.Server && u.st.Game:
 		u.ask(u.tr("confirm_quit"), leave)
+	case u.sight.inside() && u.st.Game:
+		u.ask(u.tr("confirm_leave"), leave)
 	default:
 		leave()
 	}
@@ -403,16 +500,107 @@ func (u *ui) askQuit() {
 
 // ---- input
 
+// askingKey tells that the next key is the answer, whatever it usually does.
+func (u *ui) askingKey() bool {
+	return u.box != nil && u.box.key != nil && u.field == nil && u.edit == ""
+}
+
 func (u *ui) keyDown(vk int, ctrl bool) {
 	u.usingPad = false
+	if vk == 0x74 && !u.askingKey() { // F5
+		u.key(keyReload)
+		return
+	}
+	was := u.field
+	defer func() { u.skipLetter = u.field != nil && u.field != was }()
+	if u.field != nil {
+		u.writeKey(vk, ctrl)
+		return
+	}
 	if u.edit != "" {
 		u.editKey(vk, ctrl)
 		return
 	}
+	if d := u.box; d != nil && d.key != nil && vk != 0x1B {
+		if u.repeat { // the one that opened the question, still held
+			return
+		}
+		if why := d.key(vk); why != "" {
+			u.cue(sfx.Refused)
+			d.text = why
+			return
+		}
+		u.box = nil
+		u.cue(sfx.Select)
+		return
+	}
 	k := map[int]int{0x26: keyUp, 0x28: keyDown, 0x25: keyLeft, 0x27: keyRight, 0x0D: keyOK, 0x20: keyOK, 0x1B: keyBack, 0x08: keyBack,
-		'Q': keyPrev, 0x21: keyPrev, 'E': keyNext, 0x22: keyNext, 'W': keyUp, 'S': keyDown, 'A': keyLeft, 'D': keyRight, 'R': keyExtra, 'C': keyCopy}[vk]
+		'Q': keyPrev, 0x21: keyPrev, 'E': keyNext, 0x22: keyNext, 'W': keyUp, 'S': keyDown, 'A': keyLeft, 'D': keyRight, 'R': keyExtra, 'C': keyCopy, 'F': keyStar, 0x09: keyChat}[vk]
+	if u.page == "join" && u.box == nil && u.table.zone == zoneList && (vk == 0x21 || vk == 0x22) { // a screen of the table at a time
+		k = map[int]int{0x21: keyLeft, 0x22: keyRight}[vk]
+	}
 	if k != 0 {
 		u.key(k)
+	}
+}
+
+// writeKey is a key while a field is being written in.
+func (u *ui) writeKey(vk int, ctrl bool) {
+	f, d := u.field, u.box
+	switch {
+	case d != nil && d.field != f: // a message came over it
+		if vk == 0x0D || vk == 0x1B {
+			u.key(map[bool]int{true: keyOK, false: keyBack}[vk == 0x0D])
+		}
+	case d != nil:
+		if k := map[int]int{0x26: keyUp, 0x28: keyDown, 0x0D: keyOK, 0x1B: keyBack}[vk]; k != 0 {
+			u.key(k)
+			return
+		}
+		u.fieldKey(vk, ctrl)
+	case f == u.chat.field:
+		switch vk {
+		case 0x0D:
+			u.say()
+		case 0x1B:
+			u.cue(sfx.Back)
+			u.writing(nil)
+		case 0x09:
+			u.chatKey()
+		case 0x26:
+			u.scrollChat(1)
+		case 0x28:
+			u.scrollChat(-1)
+		case 0x21:
+			u.scrollChat(8)
+		case 0x22:
+			u.scrollChat(-8)
+		default:
+			u.fieldKey(vk, ctrl)
+		}
+	default: // of the table of servers
+		switch vk {
+		case 0x0D, 0x28, 0x09, 0x26:
+			u.cue(sfx.Select)
+			if vk == 0x0D && f == u.table.code {
+				u.joinCode()
+				return
+			}
+			u.writing(nil)
+			if l, _ := u.serverLines(); f == u.table.find && vk != 0x26 && len(l) > 0 {
+				u.table.zone = zoneList
+			} else if vk == 0x09 && f == u.table.find {
+				u.table.zone, u.table.top4 = zoneTop, topCode
+			}
+		case 0x1B:
+			u.cue(sfx.Back)
+			u.writing(nil)
+			if f == u.table.code {
+				f.Clear()
+			}
+		default:
+			u.fieldKey(vk, ctrl)
+		}
 	}
 }
 
@@ -435,7 +623,17 @@ func (u *ui) key(k int) {
 		}
 		return
 	}
-	if u.leave > 0 {
+	if u.leave > 0 || k == keyOK && u.t < u.calmAt {
+		return
+	}
+	if k == keyReload {
+		if u.page == "join" {
+			u.refreshNow()
+		}
+		return
+	}
+	if u.field != nil { // from a controller, or a prompt that was clicked
+		u.padWriting(k)
 		return
 	}
 	if u.edit != "" { // from a controller
@@ -446,11 +644,17 @@ func (u *ui) key(k int) {
 		}
 		return
 	}
-	if k == keyExtra && u.st.RestartNeeded && u.st.Server {
-		u.restart()
+	if k == keyChat && u.hasChat() {
+		u.chatKey()
 		return
 	}
-	if k == keyCopy && u.st.Room != "" {
+	if k == keyExtra {
+		if f := u.extra(); f.act != nil {
+			f.act()
+		}
+		return
+	}
+	if (k == keyCopy || k == keyStar && u.usingPad && u.page == "") && u.room() != "" { // on the title nothing else is on that button
 		u.copyRoom()
 		return
 	}
@@ -467,9 +671,73 @@ func (u *ui) key(k int) {
 			u.cue(sfx.Back)
 			u.goTo(func() { u.page, u.scroll, u.reveal = u.back, 0, true })
 		}
+	case "join":
+		u.listKey(k)
 	default:
 		u.rowKey(k)
 	}
+}
+
+// padWriting is for the fields when there is no keyboard at hand: the letters are of the keyboard, but nobody gets stuck.
+func (u *ui) padWriting(k int) {
+	chat := u.field == u.chat.field
+	switch k {
+	case keyUp, keyDown:
+		if chat {
+			u.scrollChat(map[bool]int{true: 1, false: -1}[k == keyUp])
+			return
+		}
+		u.writing(nil)
+		u.key(k)
+	case keyOK:
+		switch u.field {
+		case u.chat.field:
+			u.say()
+		case u.table.code:
+			u.joinCode()
+		default:
+			u.writing(nil)
+		}
+	case keyBack:
+		u.cue(sfx.Back)
+		u.writing(nil)
+	case keyChat:
+		if chat {
+			u.chatKey()
+		}
+	}
+}
+
+// does is what the extra key (R, or X on the controller) does now.
+type does struct {
+	text string
+	act  func()
+}
+
+// extra gives the key to what is most pressing: the strip, which may be the way to give up, then the page.
+func (u *ui) extra() does {
+	if s := u.stripNow(); s != nil && u.page != "setup" {
+		return does{"", func() { u.cue(sfx.Select); s.act() }} // its key shows in the strip
+	}
+	if u.st.RestartNeeded && u.st.Server {
+		return does{u.tr("btn_restart"), u.restart}
+	}
+	switch u.page {
+	case "", "read":
+		return does{}
+	case "join":
+		return does{u.tr("tb_play"), u.playNow}
+	}
+	rows := u.rows()
+	if r := rows[u.chosen(rows)]; r.more != nil {
+		return does{r.moreText, r.more}
+	}
+	for _, r := range rows {
+		if r.big && !r.off {
+			return does{r.label, func() { u.cue(sfx.Select); r.act() }}
+		}
+	}
+	return does{}
 }
 
 func (u *ui) mouseMove(x, y float64) {
@@ -501,7 +769,10 @@ func (u *ui) mouseDown(x, y float64) {
 		return
 	}
 	for i := len(u.hits) - 1; i >= 0; i-- {
-		if h := u.hits[i]; h.r.has(x, y) {
+		if h := u.hits[i]; h.r.Has(x, y) && h.wheel == nil {
+			if u.field != nil && h.pointer != pointText && u.box == nil {
+				u.writing(nil)
+			}
 			if h.drag != nil {
 				u.drag = h.drag
 				h.drag(x)
@@ -515,12 +786,21 @@ func (u *ui) mouseDown(x, y float64) {
 	if u.edit != "" {
 		u.endEdit(true)
 	}
+	if u.box == nil {
+		u.writing(nil)
+	}
 }
 
 func (u *ui) mouseUp() { u.drag = nil }
 
 func (u *ui) wheel(n float64) {
 	u.usingPad = false
+	for i := len(u.hits) - 1; i >= 0; i-- {
+		if h := u.hits[i]; h.wheel != nil && h.r.Has(u.mx, u.my) {
+			h.wheel(n)
+			return
+		}
+	}
 	if u.box == nil && u.page != "" {
 		u.scroll -= n * 68
 		u.reveal = false
@@ -536,45 +816,47 @@ func (u *ui) touch(h hit) {
 	}
 }
 
-func (u *ui) over(r rectf) bool { return !u.under && r.has(u.mx, u.my) }
+func (u *ui) over(r canvas.Rect) bool { return !u.under && r.Has(u.mx, u.my) }
 
 // ---- drawing
 
 // font is one of the four kinds of letter. The game does not use heavy ones: strong is just a little thicker.
-func (u *ui) font(kind string, size float64, strong bool) face {
-	w := 400
-	if strong {
-		w = 500
-	}
+func (u *ui) font(kind string, size float64, strong bool) canvas.Face {
 	switch kind {
 	case "serif":
-		return face{family: u.serif, weight: 400, stretch: 5, size: size}
+		return u.c.Serif(size)
 	case "worn":
-		return face{family: u.worn, weight: 400, stretch: 5, size: size, space: size * .16}
+		return u.c.Worn(size)
 	case "tech":
-		return face{family: u.tech, weight: w, stretch: 4, size: size}
+		return u.c.Tech(size)
 	}
-	return face{family: u.sans, weight: w, stretch: 5, size: size}
+	return u.c.Sans(size, strong)
 }
 
 func (u *ui) draw() {
 	c := u.c
+	u.kit.T, u.kit.Pad, u.kit.PS = u.t, u.usingPad, u.psPad
 	u.hits = u.hits[:0]
 	u.under = u.box != nil
-	fade := ease((u.t - u.pageAt) / .35)
+	fade := canvas.Ease((u.t - u.pageAt) / .35)
 	if u.leave > 0 {
 		fade = 1 - (u.t-u.leave)/.16
 	}
-	c.fade = max(0, min(1, fade))
+	c.Fade = max(0, min(1, fade))
 	switch u.page {
 	case "":
 		u.drawTitle()
 	case "read":
 		u.drawRead()
+	case "join":
+		u.drawList()
+		u.drawFoot(u.listPrompts())
 	default:
 		u.drawOptions()
 	}
-	c.fade = 1
+	u.drawChat()
+	u.drawStrip()
+	c.Fade = 1
 	if u.box != nil {
 		u.under = false
 		u.drawBox()
@@ -584,7 +866,7 @@ func (u *ui) draw() {
 	// what the mouse is on, now that everything has its place
 	u.pointer = pointArrow
 	for i := len(u.hits) - 1; i >= 0; i-- {
-		if h := u.hits[i]; h.r.has(u.mx, u.my) {
+		if h := u.hits[i]; h.r.Has(u.mx, u.my) && h.wheel == nil {
 			u.pointer = h.pointer
 			if u.moved && h.hover != nil && u.drag == nil {
 				h.hover()
@@ -603,32 +885,32 @@ func (u *ui) drawFrame() {
 		return
 	}
 	for i, act := range []func(){u.askQuit, u.w.toggleMax, u.w.minimize} {
-		r := box(c.W-46*float64(i+1), 0, 46, captionHeight-4)
-		k := grey(.55)
-		if r.has(u.mx, u.my) {
-			k = grey(1)
-			bg := grey(1).alpha(.12)
+		r := canvas.Box(c.W-46*float64(i+1), 0, 46, captionHeight-4)
+		k := canvas.Grey(.55)
+		if r.Has(u.mx, u.my) {
+			k = canvas.Grey(1)
+			bg := canvas.Grey(1).Alpha(.12)
 			if i == 0 {
-				bg = colour{.62, .07, .1, 1}
+				bg = canvas.RGB(.62, .07, .1)
 			}
-			c.fill(r, bg)
+			c.Fill(r, bg)
 		}
 		x, y := float64(r.L)+23, float64(r.B)/2
 		switch i {
 		case 0:
-			c.line(x-5, y-5, x+5, y+5, k, 1.1)
-			c.line(x-5, y+5, x+5, y-5, k, 1.1)
+			c.Line(x-5, y-5, x+5, y+5, k, 1.1)
+			c.Line(x-5, y+5, x+5, y-5, k, 1.1)
 		case 1:
-			c.outline(box(x-4.5, y-4.5, 9, 9), k, 1.1)
+			c.Outline(canvas.Box(x-4.5, y-4.5, 9, 9), k, 1.1)
 		case 2:
-			c.line(x-5, y, x+5, y, k, 1.1)
+			c.Line(x-5, y, x+5, y, k, 1.1)
 		}
 		u.hits = append(u.hits, hit{r: r, click: act})
 	}
 }
 
 // want asks for a scene of the game, read in the background.
-func (u *ui) want(name string) *picture {
+func (u *ui) want(name string) *canvas.Picture {
 	if u.sceneDir != "" && !u.asked[name] {
 		u.asked[name] = true
 		dir, keep := u.sceneDir, .38
@@ -645,8 +927,8 @@ func (u *ui) want(name string) *picture {
 				b = b.Half()
 			}
 			u.post(func() {
-				u.c.forget(u.scenes[name])
-				u.scenes[name] = newPicture(b)
+				u.c.Forget(u.scenes[name])
+				u.scenes[name] = canvas.NewPicture(b)
 				if name == u.scene {
 					u.sceneAt = u.t
 				}
@@ -662,7 +944,7 @@ func (u *ui) drawScene(name string, alpha float64) {
 	if p == nil || alpha <= 0 {
 		return
 	}
-	w, h := float64(p.src.W), float64(p.src.H)
+	w, h := p.Size()
 	s := max(c.W/w, c.H/h) * (1.07 + .025*math.Sin(u.t*.11))
 	mx, my := 0.0, 0.0
 	if u.mx >= 0 {
@@ -672,25 +954,25 @@ func (u *ui) drawScene(name string, alpha float64) {
 	y := (c.H-h*s)/2 + 9*math.Sin(u.t*.13+1) - my*6
 	if name == art.Heroes { // the title screen of the game: its people make room for the menu
 		x = max(0, c.W-w*s) + c.W*.17 + 10*math.Sin(u.t*.17) - mx*10
-		c.draw(p, box(x, y, w*s, h*s), alpha, nil)
-		fade := c.fade
-		c.fade = 1
-		c.fill(box(0, 0, x+1, c.H), colour{0, 0, 0, 1}.alpha(alpha*fade))
-		c.draw(u.side, box(x-1, 0, c.W*.34, c.H), alpha*fade, nil)
-		c.fade = fade
+		c.Picture(p, canvas.Box(x, y, w*s, h*s), alpha, nil)
+		fade := c.Fade
+		c.Fade = 1
+		c.Fill(canvas.Box(0, 0, x+1, c.H), canvas.RGB(0, 0, 0).Alpha(alpha*fade))
+		c.Picture(u.side, canvas.Box(x-1, 0, c.W*.34, c.H), alpha*fade, nil)
+		c.Fade = fade
 		return
 	}
-	c.draw(p, box(x, y, w*s, h*s), alpha, nil)
+	c.Picture(p, canvas.Box(x, y, w*s, h*s), alpha, nil)
 }
 
 func (u *ui) drawBackdrop() {
 	c := u.c
-	k := ease((u.t - u.sceneAt) / .7)
+	k := canvas.Ease((u.t - u.sceneAt) / .7)
 	u.drawScene(u.scene, k)
-	c.fill(box(0, 0, c.W, c.H), colour{.02, .025, .03, .22})
-	c.draw(u.side, box(0, 0, c.W*.62, c.H), .55, nil)
-	c.draw(u.glow, box(-c.W*.45, -c.H*.35, c.W*1.25, c.H*1.8), .24, nil) // haze, so that the black ink of the menu shows
-	c.draw(u.foot, box(0, 0, c.W, 150), .2, nil)
+	c.Fill(canvas.Box(0, 0, c.W, c.H), canvas.RGB(.02, .025, .03).Alpha(.22))
+	c.Picture(u.side, canvas.Box(0, 0, c.W*.62, c.H), .55, nil)
+	c.Picture(u.kit.Glow, canvas.Box(-c.W*.45, -c.H*.35, c.W*1.25, c.H*1.8), .24, nil) // haze, so that the black ink of the menu shows
+	c.Picture(u.foot, canvas.Box(0, 0, c.W, 150), .2, nil)
 	for i := 0; i < 34; i++ { // dust in the light
 		f := float64(i)
 		x := math.Mod(f*137.5+u.t*(3+math.Mod(f*7.3, 6)), c.W+40) - 20
@@ -698,12 +980,12 @@ func (u *ui) drawBackdrop() {
 		if y < 0 {
 			y += c.H
 		}
-		c.disc(x, y, .6+math.Mod(f*.37, 1), grey(.9).alpha(.10+.14*math.Abs(math.Sin(u.t*.5+f*1.7))))
+		c.Disc(x, y, .6+math.Mod(f*.37, 1), canvas.Grey(.9).Alpha(.10+.14*math.Abs(math.Sin(u.t*.5+f*1.7))))
 	}
 	ox, oy := math.Mod(math.Floor(u.t*12)*97, 256), math.Mod(math.Floor(u.t*12)*61, 256)
 	for y := -oy; y < c.H; y += 256 {
 		for x := -ox; x < c.W; x += 256 {
-			c.draw(u.grain, box(x, y, 256, 256), .12, nil)
+			c.Picture(u.grain, canvas.Box(x, y, 256, 256), .12, nil)
 		}
 	}
 }
@@ -711,16 +993,19 @@ func (u *ui) drawBackdrop() {
 // drawBox is the framed message in the middle of the screen.
 func (u *ui) drawBox() {
 	c, d := u.c, u.box
-	k := ease((u.t - d.since) / .22)
+	k := canvas.Ease((u.t - d.since) / .22)
 	if d.waiting { // quick things do not flash a box
-		k = ease((u.t - d.since - .25) / .22)
+		k = canvas.Ease((u.t - d.since - .25) / .22)
 	}
-	c.fade = k
-	c.fill(box(0, 0, c.W, c.H), colour{0, 0, 0, .78})
+	c.Fade = k
+	c.Fill(canvas.Box(0, 0, c.W, c.H), canvas.RGB(0, 0, 0).Alpha(.78))
 	f := u.font("sans", 17.5, false)
 	const width = 640.0
-	th := c.layout(f, d.text, width-110, centre).h
+	th := c.Tall(f, d.text, width-110)
 	h := th + 90
+	if d.field != nil {
+		h += 62
+	}
 	if d.dots {
 		h += 24
 	}
@@ -728,24 +1013,30 @@ func (u *ui) drawBox() {
 		h += 20 + float64(len(d.labels))*rowHeight
 	}
 	x, y := (c.W-width)/2, (c.H-h)/2+(1-k)*8
-	r := box(x, y, width, h)
-	c.fill(r, colour{0, 0, 0, .96})
-	c.draw(u.focus, r, .9, nil)
-	c.outline(r.grow(-.65), grey(1).alpha(.36), 1.3)
-	c.para(f, d.text, x+55, y+45, width-110, grey(.93), centre)
+	r := canvas.Box(x, y, width, h)
+	c.Fill(r, canvas.RGB(0, 0, 0).Alpha(.96))
+	c.Picture(u.kit.Focus, r, .9, nil)
+	c.Outline(r.Grow(-.65), canvas.Grey(1).Alpha(.36), 1.3)
+	c.Para(f, d.text, x+55, y+45, width-110, canvas.Grey(.93), canvas.Centre)
+	if d.field != nil {
+		fr := canvas.Box(c.W/2-170, y+45+th+20, 340, 42)
+		u.drawField(d.field, fr, d.hint, false)
+		u.touch(hit{r: fr, pointer: pointText, click: func() { u.writing(d.field) }})
+		th += 62
+	}
 	if d.waiting {
-		u.dots(c.W/2, y+h-22)
+		u.kit.Dots(c.W/2, y+h-22)
 	} else if d.dots {
-		u.dots(c.W/2, y+45+th+26)
+		u.kit.Dots(c.W/2, y+45+th+26)
 		th += 24
 	}
 	for i, l := range d.labels {
-		b := box(c.W/2-150, y+45+th+34+float64(i)*rowHeight, 300, rowHeight)
+		b := canvas.Box(c.W/2-150, y+45+th+34+float64(i)*rowHeight, 300, rowHeight)
 		on := i == d.sel
 		if on {
-			u.focusRow(b)
+			u.kit.FocusRow(b)
 		}
-		c.text(u.font("sans", 16.3, true), l, c.W/2, float64(b.T+b.B)/2, grey(map[bool]float64{true: 1, false: .6}[on]), centre)
+		c.Text(u.font("sans", 16.3, true), l, c.W/2, float64(b.T+b.B)/2, canvas.Grey(map[bool]float64{true: 1, false: .6}[on]), canvas.Centre)
 		u.touch(hit{r: b, pointer: pointHand, hover: func() {
 			if d.sel != i {
 				d.sel = i
@@ -753,133 +1044,16 @@ func (u *ui) drawBox() {
 			}
 		}, click: func() { u.choose(i) }})
 	}
-	c.fade = 1
+	c.Fade = 1
 }
 
-// dots go up and down while something is being waited for.
-func (u *ui) dots(x, y float64) {
-	for i := 0; i < 3; i++ {
-		u.c.disc(x+float64(i-1)*13, y, 2, grey(1).alpha(.25+.65*math.Max(0, math.Sin(u.t*4-float64(i)*.8))))
-	}
-}
+type prompt = canvas.Prompt
 
-// focusRow is the light around what is chosen. A soft brighter part of it comes and goes along the edges.
-func (u *ui) focusRow(r rectf) {
-	c := u.c
-	c.draw(u.focus, r, 1, nil)
-	const period = 5.0
-	p := math.Mod(u.t, period) / period
-	k := math.Pow(math.Sin(math.Pi*p), 2)
-	at := float64(r.L) + float64(r.R-r.L)*(.15+.45*p)
-	c.clip(r, func() {
-		c.draw(u.glow, box(at-320, float64(r.B)-24, 640, 48), .80*k, nil)
-		c.draw(u.glow, box(at-320, float64(r.T)-24, 640, 48), .22*k, nil)
-	})
-	c.outline(r.grow(-.65), grey(1).alpha(.42), 1.3)
-}
-
-type prompt struct {
-	key  int
-	text string
-}
-
-// keyName is what is written on the key: of the keyboard, or of the controller when it is being used.
-func (u *ui) keyName(k int) string {
-	n := map[int][3]string{keyOK: {"Enter", "A", "✕"}, keyBack: {"Esc", "B", "○"}, keyPrev: {"Q", "LB", "L1"}, keyNext: {"E", "RB", "R1"},
-		keyExtra: {"R", "X", "□"}, keyCopy: {"C", "", ""}}[k]
-	if u.usingPad && u.psPad != 0 && n[2] != "" {
-		return n[2]
-	}
-	if u.usingPad && n[1] != "" {
-		return n[1]
-	}
-	return n[0]
-}
-
-const keyHeight = 18.7
-
-func (u *ui) capWidth(k int) float64 {
-	if k == keyBack && !u.usingPad {
-		return 15
-	}
-	if u.psShape(k) {
-		return keyHeight
-	}
-	return max(u.c.width(u.font("tech", 14.5, false), u.keyName(k))+8, keyHeight-1.5)
-}
-
-// cap draws a key and returns its width. y is its middle.
-func (u *ui) cap(k int, x, y float64) float64 {
-	c, w := u.c, u.capWidth(k)
-	if k == keyBack && !u.usingPad { // the right button of the mouse goes back, as in the game
-		dark, edge := colour{.10, .105, .115, 1}, grey(.50)
-		all := box(x, y-11.5, w, 23)
-		c.round(all.grow(.8), 8, edge)
-		c.round(all, 7.2, dark)
-		c.clip(box(x+w/2, y-11.5, w/2, 11.5), func() { c.round(all, 7.2, colour{.75, .78, .81, 1}) })
-		c.round(box(x+w/2-1.9, y-8.2, 3.8, 6.6), 1.9, edge)
-		c.round(box(x+w/2-1.1, y-7.4, 2.2, 5), 1.1, dark)
-		c.line(x, y, x+w, y, edge, .8)
-		return w
-	}
-	if u.psShape(k) { // drawn as on the controller: a dark button with its mark
-		u.shape(k, x+w/2, y)
-		return w
-	}
-	r, steel := box(x, y-keyHeight/2, w, keyHeight), colour{.67, .70, .737, 1}
-	if k == keyPrev || k == keyNext {
-		steel = colour{.80, .82, .84, 1}
-	}
-	if u.usingPad {
-		c.round(r, keyHeight/2, steel)
-	} else {
-		c.fill(r, steel)
-	}
-	c.text(u.font("tech", 14.5, false), u.keyName(k), x+w/2, y, grey(.05), centre)
-	return w
-}
-
-// psShape says whether the key is one of the buttons of PlayStation that have a shape instead of a letter.
-func (u *ui) psShape(k int) bool {
-	return u.usingPad && u.psPad != 0 && (k == keyOK || k == keyBack || k == keyExtra)
-}
-
-func (u *ui) shape(k int, x, y float64) {
-	c, ink := u.c, grey(.96)
-	c.disc(x, y, keyHeight/2+.8, grey(.50))
-	c.disc(x, y, keyHeight/2, colour{.10, .105, .115, 1})
-	switch k {
-	case keyOK:
-		c.line(x-4, y-4, x+4, y+4, ink, 1.5)
-		c.line(x-4, y+4, x+4, y-4, ink, 1.5)
-	case keyBack:
-		c.disc(x, y, 5.2, ink)
-		c.disc(x, y, 3.7, colour{.10, .105, .115, 1})
-	default:
-		c.outline(box(x-4, y-4, 8, 8), ink, 1.5)
-	}
-}
+func (u *ui) keyName(k int) string { return canvas.KeyName(k, u.usingPad, u.psPad) }
 
 func (u *ui) prompts(list []prompt, x, y float64, middle bool) {
-	const gap, between = 10.0, 19.0
-	c, f := u.c, u.font("sans", 17.6, false)
-	if middle {
-		total := -between
-		for _, p := range list {
-			total += u.capWidth(p.key) + gap + c.width(f, p.text) + between
-		}
-		x -= total / 2
-	}
-	for _, p := range list {
-		from := x
-		x += u.cap(p.key, x, y) + gap
-		r := box(from-4, y-13, x-from+c.width(f, p.text)+8, 26)
-		k := grey(.89)
-		if u.over(r) {
-			k = grey(1)
-		}
-		x += c.text(f, p.text, x, y, k, left) + between
-		u.touch(hit{r: r, pointer: pointHand, click: func() { u.key(p.key) }})
+	for i, r := range u.kit.Prompts(list, x, y, middle, u.over) {
+		u.touch(hit{r: r, pointer: pointHand, click: func() { u.key(list[i].Key) }})
 	}
 }
 
@@ -887,12 +1061,12 @@ func (u *ui) drawNotice(x, y float64, align int) {
 	a := min(1, (u.t-u.noteAt)*6, (7-(u.t-u.noteAt))*2)
 	if u.notice != "" && a > 0 {
 		f := u.font("sans", 15, false)
-		u.c.text(f, u.c.fit(f, u.notice, u.c.W-160), x, y, grey(.95).alpha(a), align)
+		u.c.Text(f, u.c.Fit(f, u.notice, u.c.W-160), x, y, canvas.Grey(.95).Alpha(a), align)
 	}
 }
 
 // preview is a smaller, more colourful picture, for the pages of settings.
-func (u *ui) preview(name string) *picture {
+func (u *ui) preview(name string) *canvas.Picture {
 	if name == "" {
 		return nil
 	}
@@ -901,7 +1075,17 @@ func (u *ui) preview(name string) *picture {
 
 func (u *ui) tr(key string, args ...string) string { return say(u.lang, key, args...) }
 
-func (u *ui) backend(s string) string { return translate(u.lang, s) }
+func (u *ui) backend(s string) string {
+	return keyNames.ReplaceAllStringFunc(translate(u.lang, s), func(k string) string {
+		if k == "Esc" {
+			return canvas.Marks("{back}")
+		}
+		return canvas.KeyMark(k)
+	})
+}
+
+// keyNames are the keys that the rest of the program writes about.
+var keyNames = regexp.MustCompile(`\b(F([1-9]|1[0-2])|Esc)\b`)
 
 // count picks the text for one or for many, and fills in the number.
 func (u *ui) count(n int, one, many string) string {

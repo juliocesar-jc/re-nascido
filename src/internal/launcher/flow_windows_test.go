@@ -22,7 +22,7 @@ func newFlow(t *testing.T) *flow {
 	os.MkdirAll(filepath.Join(root, "config", "templates"), 0o755)
 	os.WriteFile(filepath.Join(root, "config", "templates", "host.json"), []byte(`{"usercmd_synth":{"mode":"roam"},"stage":0}`), 0o644)
 	p := &panel.Panel{Root: root}
-	f := &flow{t, &ui{lang: "pt", h: Host{Do: p.Do}, w: &window{}, inbox: make(chan func(), 64), start: time.Now(), sel: map[string]int{}}, p}
+	f := &flow{t, made(&ui{lang: "pt", h: Host{Do: p.Do}, w: &window{}, inbox: make(chan func(), 64), start: time.Now(), sel: map[string]int{}}), p}
 	f.status()
 	return f
 }
@@ -76,7 +76,7 @@ func TestOwnLevelAllTheWay(t *testing.T) {
 	if !strings.Contains(f.file(), "own_bot") {
 		t.Error("the player's own was not kept:", f.file())
 	}
-	again := &flow{t, &ui{lang: "pt", h: f.u.h, w: &window{}, inbox: make(chan func(), 64), start: time.Now(), sel: map[string]int{}}, f.p}
+	again := &flow{t, made(&ui{lang: "pt", h: f.u.h, w: &window{}, inbox: make(chan func(), 64), start: time.Now(), sel: map[string]int{}}), f.p}
 	again.status()
 	again.level(4)
 	again.at("own again", 4)

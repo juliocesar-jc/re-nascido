@@ -13,7 +13,6 @@ import (
 
 	"renascido/internal/save"
 	"renascido/internal/setup"
-	"renascido/internal/tracker"
 )
 
 // "Max out the account": RP, battle pass level and every item, in the player's own save: the ones the shop sold for RP, the
@@ -168,7 +167,7 @@ func (p *Panel) maxed() bool {
 
 // mySave finds and opens the player's save; the game must be closed, or it would write over the change.
 func (p *Panel) mySave() (m mine, s *save.Save, raw []byte, err error) {
-	if tracker.GameRunning() {
+	if playing() {
 		return m, nil, nil, errors.New("feche o jogo primeiro")
 	}
 	if m, err = p.mine(); err == nil {
@@ -221,7 +220,7 @@ func (p *Panel) maxOff() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if tracker.GameRunning() {
+	if playing() {
 		return "", errors.New("feche o jogo primeiro")
 	}
 	orig := p.kept(m, "original.bin")

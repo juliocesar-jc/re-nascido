@@ -25,6 +25,7 @@ import (
 	"renascido/internal/bots"
 	"renascido/internal/door"
 	"renascido/internal/httpapi"
+	"renascido/internal/hub/hubhttp"
 	"renascido/internal/keeper"
 	"renascido/internal/logx"
 	"renascido/internal/navmake"
@@ -98,8 +99,10 @@ type Settings struct {
 	Source  string `json:"source,omitempty"`
 	GameExe string `json:"game_exe,omitempty"`
 	// SoundCut is how much quieter than full the sounds of the launcher are: 0 = full, 100 = off.
-	SoundCut int    `json:"sound_cut,omitempty"`
-	Lang     string `json:"lang,omitempty"` // of the launcher: "pt", "en", "es" or "" = the one Windows is in
+	SoundCut int `json:"sound_cut,omitempty"`
+	// Together is what goes with playing with friends (see friends_settings.go).
+	Together FriendSettings `json:"together"`
+	Lang     string         `json:"lang,omitempty"` // of the launcher: "pt", "en", "es" or "" = the one Windows is in
 }
 
 // settingsRev 1: bots fill the match with friends. Until then it was off, and that was saved without anyone choosing it.
@@ -108,7 +111,7 @@ type Settings struct {
 const settingsRev = 2
 
 func defaults() Settings {
-	return Settings{Rev: settingsRev, Mode: "host", Bots: maxBots, FriendBots: false, People: 1, Port: 5080, TU: httpapi.DefaultTU, OverlayKey: overlay.DefaultKey, OverlayPad: overlay.DefaultChord, PlayerName: "Player", BotNames: []string{"Bot 1", "Bot 2", "Bot 3", "Bot 4", "Bot 5"},
+	return Settings{Rev: settingsRev, Mode: "host", Bots: maxBots, FriendBots: false, People: 1, Port: 5080, TU: httpapi.DefaultTU, OverlayKey: overlay.DefaultKey, OverlayPad: overlay.DefaultChord, Together: friendDefaults(), PlayerName: "Player", BotNames: []string{"Bot 1", "Bot 2", "Bot 3", "Bot 4", "Bot 5"},
 		BotChars: []string{"Random", "Random", "Random", "Random", "Random"},
 		Bot: map[string]any{"shoot": true, "fire_rate": 8.2, "burst": []any{5.0, 10.0}, "burst_pause": []any{0.42, 1.1},
 			"miss_chance": 0.07, "spread": 0.24, "shoot_range": 29.0, "reaction": []any{0.33, 0.73}, "speed": 3.9,
@@ -128,6 +131,9 @@ type Panel struct {
 	AutoPlay bool
 	// Front brings the launcher's window forward (nil = there is no window).
 	Front func() bool
+	// Page turns the launcher to a page before it comes forward: "host", "join", "code", "won" or "place " with the ID of a
+	// Place (nil = it stays where it is). It is called from another goroutine.
+	Page func(page string)
 	// Quit closes the launcher (nil = there is no window).
 	Quit func()
 	// Lang is the language to speak, given the saved one ("" = the one of Windows), and Say puts in it what is written
@@ -146,6 +152,9 @@ type Panel struct {
 	friends  friendsDoor // who is in and who wants to be
 	roster   roster      // who may come in without asking
 	guest    guest       // this player on someone else's server
+	party    party       // the server of friends, on either side
+	shelf    shelf       // the list of public servers
+	wonSeen  wonCache    // for the overlay
 	removed  bool
 	finding  bool            // looking for the game, the first time
 	newer    *update.Release // nil = this is the newest version, as far as we know
@@ -167,7 +176,7 @@ func (p *Panel) load() Settings {
 	defer p.settings.RUnlock()
 	s := defaults()
 	if b, err := os.ReadFile(p.r().PanelSettings()); err == nil {
-		saved := Settings{TU: s.TU, People: 1, OverlayKey: s.OverlayKey, OverlayPad: s.OverlayPad} // settings saved before the setting existed get the default
+		saved := Settings{TU: s.TU, People: 1, OverlayKey: s.OverlayKey, OverlayPad: s.OverlayPad, Together: s.Together} // settings saved before the setting existed get the default
 		if json.Unmarshal(b, &saved) == nil {
 			migrateBotSettings(saved.Bot, saved.OwnLevel)
 			bot := s.Bot
@@ -175,7 +184,7 @@ func (p *Panel) load() Settings {
 				bot[k] = v
 			}
 			s = saved
-			s.Bot = bot
+			s.Bot, s.Together = bot, s.Together.clean()
 			fillTunes(s.OwnBot)
 			if s.Rev < 2 {
 				s.FriendBots = false
@@ -235,10 +244,7 @@ func (p *Panel) clean(in map[string]any) Settings {
 		s.MatchMin = int(clampf(v, 0, 30))
 	}
 	if v, ok := num(in["stage"]); ok {
-		s.Stage = 0
-		if _, known := bots.Stages[int(v)]; known {
-			s.Stage = int(v)
-		}
+		s.Stage = knownStage(int(v))
 	}
 	if tu, ok := in["tu"].(string); ok && httpapi.ValidTU(tu) {
 		s.TU = tu
@@ -370,6 +376,13 @@ func (p *Panel) clean(in map[string]any) Settings {
 		}
 	}
 	return s
+}
+
+func knownStage(n int) int {
+	if _, known := bots.Stages[n]; known {
+		return n
+	}
+	return 0
 }
 
 func trunc(s string, n int) string {
@@ -576,6 +589,9 @@ func (p *Panel) writePlayers(s Settings) {
 			pl[f.IP] = f.Name
 		}
 	}
+	if h := p.hosting(); h != nil {
+		maps.Copy(pl, h.named())
+	}
 	for i, n := range s.BotNames {
 		pl[fmt.Sprintf("bot-%d", i+1)] = n
 	}
@@ -593,7 +609,7 @@ func portFree(port int) bool {
 		return false
 	}
 	l.Close()
-	u, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 5070})
+	u, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: gamePort})
 	if err != nil {
 		return false
 	}
@@ -643,6 +659,12 @@ func (p *Panel) start(s Settings) string {
 	if online != "" {
 		opt.Bots, opt.Allow = withFriends, p.isIn
 	}
+	doorIP, h := online, p.hosting()
+	if h != nil {
+		doorIP, opt.Listen, opt.Also = h.network, h.network, inside
+		opt.Hub, opt.HubPath, opt.Ended = h.web, hubhttp.Path, h.ended
+		opt.Allow = func(ip net.IP) bool { return h.hub.Inside(ip.String()) }
+	}
 	logx.SetOutput(logf)
 	srv, err := server.Start(opt)
 	if err != nil {
@@ -656,9 +678,11 @@ func (p *Panel) start(s Settings) string {
 	p.mu.Unlock()
 	if online != "" {
 		srv.Guests(in)
-		if err := p.openDoor(online); err != nil {
-			p.stop()
-			return fmt.Sprintf("não ligou: a porta %d está em uso por outro programa", door.Port)
+		if doorIP != "" {
+			if err := p.openDoor(doorIP); err != nil {
+				p.stop()
+				return fmt.Sprintf("não ligou: a porta %d está em uso por outro programa", door.Port)
+			}
 		}
 	}
 	return started
@@ -689,6 +713,37 @@ func (p *Panel) liveBots(s Settings) {
 		srv.Bots(friendBots(s))
 	}
 }
+
+// liveMatch gives a running server what the next match is to be like (see NextMatch). Length, map and how the bots play
+// are read from bot_script.json when a match begins, and need nothing here.
+func (p *Panel) liveMatch(s Settings) error {
+	p.mu.Lock()
+	srv := p.srv
+	p.mu.Unlock()
+	if srv == nil {
+		return nil
+	}
+	var used Settings
+	b, err := os.ReadFile(p.r().Logs("panel_started.json"))
+	if err != nil || json.Unmarshal(b, &used) != nil || used.Mode != s.Mode {
+		return errNotLive
+	}
+	online := p.onlineIP() != ""
+	if !navmake.Ready(p.r().Nav()) && (online && friendBots(s) > 0 || !online && s.Bots > used.Bots) {
+		return errNotLive // the bots walk on maps the server reads when it starts
+	}
+	if online {
+		srv.Bots(friendBots(s))
+	} else {
+		srv.Bots(s.Bots)
+		srv.Players(matchSize(s))
+	}
+	used.MatchMin, used.Stage, used.Bots, used.People, used.FriendBots = s.MatchMin, s.Stage, s.Bots, s.People, s.FriendBots
+	b, _ = json.Marshal(used)
+	return os.WriteFile(p.r().Logs("panel_started.json"), b, 0o644)
+}
+
+var errNotLive = errors.New("As escolhas foram salvas, mas só valem depois de reiniciar o servidor")
 
 func (p *Panel) stop() string {
 	p.closeDoor()
@@ -752,7 +807,7 @@ func (p *Panel) findGame() {
 		if s.Source = setup.SourceExternal; exe != "" {
 			s.GameExe = exe
 		}
-		p.apply(s)
+		p.put(s)
 		p.useSource(s)
 	}
 	p.mu.Lock()
@@ -764,7 +819,7 @@ func (p *Panel) findGame() {
 // found by us, so no path to run is ever taken as it is. External with no folder uses the one chosen
 // before, or asks for it; pick always asks.
 func (p *Panel) setSource(external, pick bool, folder string) (string, error) {
-	if tracker.GameRunning() {
+	if playing() {
 		return "", errors.New("Feche o jogo antes de trocar a origem.")
 	}
 	s := p.load()
@@ -778,7 +833,7 @@ func (p *Panel) setSource(external, pick bool, folder string) (string, error) {
 		if err != nil && !pick && folder == "" {
 			// Only the choice changes: the folder is asked for by its own button, never by surprise.
 			s.Source, s.GameExe = setup.SourceExternal, ""
-			if err := p.apply(s); err != nil {
+			if err := p.put(s); err != nil {
 				return "", err
 			}
 			p.useSource(s)
@@ -798,7 +853,7 @@ func (p *Panel) setSource(external, pick bool, folder string) (string, error) {
 		}
 		s.Source = setup.SourceExternal
 	}
-	if err := p.apply(s); err != nil {
+	if err := p.put(s); err != nil {
 		return "", err
 	}
 	p.useSource(s)
@@ -814,7 +869,7 @@ func (p *Panel) play(s Settings) string {
 	if !p.running() {
 		p.leave()
 		p.setOnline("")
-		if err := p.apply(s); err != nil {
+		if err := p.put(s); err != nil {
 			return "Servidor não ligou: " + err.Error()
 		}
 		res := p.start(s)
@@ -848,7 +903,7 @@ var refresh = setup.Refresh // replaced by the tests
 
 // launch opens the game unless it is open, and ends a "server is up" message with what happened.
 func (p *Panel) launch(port int) string {
-	if tracker.GameRunning() {
+	if playing() {
 		overlay.ShowGame()
 		return ", e o jogo já está aberto."
 	}
@@ -947,7 +1002,7 @@ func (p *Panel) knownChars() []string {
 func (p *Panel) status() map[string]any {
 	s := p.load()
 	up := p.running()
-	game := tracker.GameRunning()
+	game := playing()
 	s.Friends = p.roster.friends()
 	asking := []map[string]any{}
 	p.mu.Lock()
@@ -1013,26 +1068,39 @@ func (p *Panel) Do(act string, body map[string]any) map[string]any {
 		body = nil
 		json.Unmarshal(b, &body)
 	}
+	if act == "save" { // one change at a time, see edit
+		p.party.editing.Lock()
+		s := p.load()
+		if len(body) > 0 {
+			s = p.clean(body)
+		}
+		err := p.apply(s)
+		p.party.editing.Unlock()
+		if err != nil {
+			return map[string]any{"error": err.Error()}
+		}
+		p.liveBots(s)
+		p.present(s)
+		return map[string]any{"msg": "Salvo."}
+	}
 	s := p.load()
 	switch act {
-	case "save", "start", "online", "restart", "play", "prepare": // the ones that come with the settings
+	case "start", "online", "restart", "play", "prepare": // the ones that come with the settings
 		if len(body) > 0 {
 			s = p.clean(body)
 		}
 	}
 	switch act {
-	case "save":
-		if err := p.apply(s); err != nil {
-			return map[string]any{"error": err.Error()}
-		}
-		p.liveBots(s)
-		return map[string]any{"msg": "Salvo."}
 	case "start":
+		if p.hosting() != nil {
+			return map[string]any{"msg": "Servidor já estava ligado."}
+		}
 		p.leave()
 		p.setOnline("")
-		p.apply(s)
+		p.put(s)
 		return map[string]any{"msg": "Servidor " + p.start(s) + "."}
 	case "stop":
+		p.endHosting()
 		p.setOnline("")
 		return map[string]any{"msg": "Servidor " + p.stop() + "."}
 	case "online":
@@ -1114,7 +1182,10 @@ func (p *Panel) Do(act string, body map[string]any) map[string]any {
 			return map[string]any{"msg": "Regras removidas."}
 		}
 	case "restart":
-		p.apply(s)
+		p.put(s)
+		if p.hosting() != nil { // nobody loses their match, nor their place
+			return answer(map[string]any{"msg": "Vale a partir da próxima partida."}, p.liveMatch(s))
+		}
 		p.stop()
 		time.Sleep(500 * time.Millisecond)
 		return map[string]any{"msg": strings.Replace("Servidor "+p.start(s)+".", "Servidor "+started, "Servidor reiniciado", 1)}
@@ -1186,7 +1257,7 @@ func (p *Panel) Prepare() {
 	}
 	if err != nil || s.Friends != nil {
 		s.Friends = nil
-		p.apply(s)
+		p.put(s)
 	}
 	p.useSource(s)
 	if err := dropLeftover(s.Prepared && !p.source().External, setup.SteamOpen, setup.DropOldOption); err != nil {
@@ -1200,7 +1271,7 @@ func (p *Panel) Prepare() {
 	}
 	go p.look()
 	go p.lookForUpdate()
-	p.over = overlay.Start(overlay.Source{State: p.overlayState, Logo: Logo, Do: p.overlayDo})
+	p.over = overlay.Start(p.overlaySource())
 	keeper.Start(tracker.GameExe) // the game keeps the Premium Pass and the packs when it goes back to the title
 	p.scripts = keeper.WatchScripts(tracker.GameExe)
 	go p.watchWon()
@@ -1216,6 +1287,9 @@ func (p *Panel) Prepare() {
 
 // Close leaves an open game as it was, when the program ends.
 func (p *Panel) Close() {
+	p.endHosting()
+	p.LeaveServer()
+	p.portsBack()
 	if p.scripts != nil {
 		p.scripts()
 	}
@@ -1242,7 +1316,7 @@ func (p *Panel) Serve(port int) error {
 		case "POST /api/front":
 			out = map[string]any{"front": p.Front != nil && p.Front()}
 		case "POST /api/quit": // a newer copy wants to take this one's place
-			busy := tracker.GameRunning() || p.onlineIP() != ""
+			busy := playing() || p.onlineIP() != "" || p.away()
 			out = map[string]any{"quit": !busy && p.Quit != nil}
 			if !busy && p.Quit != nil {
 				p.close()

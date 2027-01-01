@@ -6,6 +6,7 @@ package sfx
 import (
 	"math"
 	"math/rand/v2"
+	"slices"
 )
 
 // Rate is the samples per second of every sound, in one channel.
@@ -36,11 +37,16 @@ const (
 	PadOn             // a controller was found
 	PadOff            // and gone
 	Intro             // the launcher opens
+	Message           // somebody wrote in the chat
+	Ready             // somebody is ready to play
+	Call              // everybody is called to the match
+	Vote              // there is something to vote on
 	count
 )
 
 var names = [count]string{"move", "turn", "select", "back", "tab", "popup", "error", "type", "copy", "start", "request",
-	"joined", "left", "refused", "online", "offline", "found", "unlock", "pad-on", "pad-off", "intro"}
+	"joined", "left", "refused", "online", "offline", "found", "unlock", "pad-on", "pad-off", "intro",
+	"message", "ready", "call", "vote"}
 
 func (id ID) String() string { return names[id] }
 
@@ -414,6 +420,40 @@ var makers = [count]struct {
 		t.pluck(.45, 196, .30, .28)
 		t.room(.30, .14)
 	}},
+	Message: {.24, func(t *take) { // over the game and many times: a letter slipped under the door
+		t.hiss(0, 2100, 3300, 1.3, .30, .016, .014)
+		t.click(.026, .34, .86)
+		t.pluck(.026, 587, .52, .030)
+		t.pluck(.026, 880, .15, .024)
+		t.room(.16, .05)
+	}},
+	Ready: {.34, func(t *take) { // the bolt of a gun: back, and home
+		t.hiss(0, 1500, 2600, 1.4, .40, .012, .016)
+		t.knock(.012, .62, .0007, mode{470, .010, .5}, mode{1720, .014, 1}, mode{3350, .010, .6})
+		t.hiss(.075, 2700, 1500, 1.4, .34, .014, .016)
+		t.knock(.112, .95, .0008, mode{236, .020, .7}, mode{980, .016, .8}, mode{2140, .012, .7}, mode{4420, .007, .35})
+		t.room(.20, .07)
+	}},
+	Call: {.58, func(t *take) { // it has to be heard over a fight: two blows on a big door, and the bell
+		for i, at := range []float64{0, .24} {
+			t.thud(at, 70, .62+.18*float64(i), .13)
+			t.knock(at, .42, .002, wood...)
+		}
+		t.phrase(.24, .075, .085, 294, 440, 587)
+		t.bell(.465, 880, .58, .30)
+		t.bell(.465, 587, .34, .34)
+		t.pluck(.465, 294, .34, .28)
+		t.rumble(.24, .30, 170, .01, .22)
+		t.room(.32, .15)
+	}},
+	Vote: {.36, func(t *take) { // a question: it goes up and stays there
+		t.rustle(0, .11, 3800, 1900, .60)
+		t.click(.05, .24, 1)
+		t.pluck(.05, 392, .62, .050)
+		t.pluck(.135, 587, .66, .060)
+		t.pluck(.235, 740, .60, .15)
+		t.room(.26, .10)
+	}},
 }
 
 // Render makes one sound. The same one comes out every time.
@@ -440,3 +480,10 @@ func Render(id ID) []int16 {
 	}
 	return out
 }
+
+// weights puts the sounds in order, from the least to the most important: of what happens at once, only one is heard.
+var weights = []ID{Move, Type, Message, Turn, PadOff, PadOn, Found, Select, Back, Tab, Copy, Popup, Ready, Vote,
+	Left, Offline, Online, Joined, Unlock, Request, Refused, Error, Call, Start, Intro}
+
+// Weight is how much a sound matters next to the others.
+func Weight(id ID) int { return slices.Index(weights, id) }

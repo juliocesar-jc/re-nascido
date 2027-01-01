@@ -10,7 +10,6 @@ import (
 	"renascido/internal/achievements"
 	"renascido/internal/door"
 	"renascido/internal/setup"
-	"renascido/internal/tracker"
 	"renascido/internal/update"
 )
 
@@ -58,7 +57,7 @@ func (p *Panel) prepare(s Settings, look, mayCloseSteam bool) (map[string]any, e
 		s.Source, s.GameExe = setup.SourceExternal, src.Exe
 	}
 	s.Prepared = true
-	if err := p.apply(s); err != nil {
+	if err := p.put(s); err != nil {
 		return nil, err
 	}
 	setup.ForgetInstaller()
@@ -80,7 +79,7 @@ func (p *Panel) visual(game string, on bool) error {
 	if on == setup.HasVisual(game) && !on {
 		return nil
 	}
-	if tracker.GameRunning() {
+	if playing() {
 		return errGameOpen
 	}
 	if on {
@@ -122,7 +121,7 @@ func (p *Panel) update() error {
 	if r == nil {
 		return errors.New("Não há versão nova")
 	}
-	if tracker.GameRunning() {
+	if playing() {
 		return errGameOpen
 	}
 	dir := p.path("atualizacao")
@@ -141,6 +140,7 @@ func (p *Panel) update() error {
 // close ends everything this PC shows to the network.
 func (p *Panel) close() {
 	p.leave()
+	p.endHosting()
 	p.setOnline("")
 	p.stop()
 }
@@ -148,7 +148,7 @@ func (p *Panel) close() {
 // remove takes RE:NASCIDO out of the PC. The part that asks for permission comes first: without it nothing changes.
 // The program's own folder is emptied after it closes (see cmd/re-nascido).
 func (p *Panel) remove() error {
-	if tracker.GameRunning() {
+	if playing() {
 		return errGameOpen
 	}
 	if !setup.Installed(p.Root) {

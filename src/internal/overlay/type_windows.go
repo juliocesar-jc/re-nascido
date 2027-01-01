@@ -1,19 +1,19 @@
 package overlay
 
 import (
-	"syscall"
 	"time"
 	"unsafe"
+
+	"renascido/internal/hud"
+	"renascido/internal/typing"
 )
 
 var (
-	pSendInput    = user32.NewProc("SendInput")
-	pKeyFor       = user32.NewProc("VkKeyScanExW")
-	pLayout       = user32.NewProc("GetKeyboardLayout")
-	pScanCode     = user32.NewProc("MapVirtualKeyExW")
-	pKeyDown      = user32.NewProc("GetAsyncKeyState")
-	pGetClipboard = user32.NewProc("GetClipboardData")
-	pGlobalSize   = kernel32.NewProc("GlobalSize")
+	pSendInput = user32.NewProc("SendInput")
+	pKeyFor    = user32.NewProc("VkKeyScanExW")
+	pLayout    = user32.NewProc("GetKeyboardLayout")
+	pScanCode  = user32.NewProc("MapVirtualKeyExW")
+	pKeyDown   = user32.NewProc("GetAsyncKeyState")
 )
 
 const (
@@ -90,7 +90,7 @@ func typeInGame(text string) bool {
 
 func (o *Overlay) openClipboard() bool {
 	for i := 0; i < 5; i++ { // another program may be using it right now
-		if ok, _, _ := pOpenClipboard.Call(o.main); ok != 0 {
+		if ok, _, _ := pOpenClipboard.Call(o.side.hwnd); ok != 0 {
 			return true
 		}
 		time.Sleep(20 * time.Millisecond)
@@ -100,39 +100,21 @@ func (o *Overlay) openClipboard() bool {
 
 // copied is the text in the clipboard, cut short.
 func (o *Overlay) copied() string {
-	if !o.openClipboard() {
-		return ""
+	if o.apart.clipboard != nil {
+		return o.apart.clipboard()
 	}
-	defer pCloseClipboard.Call()
-	mem, _, _ := pGetClipboard.Call(unicodeText)
-	if mem == 0 {
-		return ""
-	}
-	n, _, _ := pGlobalSize.Call(mem)
-	n = min(n/2, 2000)
-	p, _, _ := pGlobalLock.Call(mem)
-	if p == 0 || n == 0 {
-		return ""
-	}
-	defer pGlobalUnlock.Call(mem)
-	u := make([]uint16, n)
-	pMoveMemory.Call(uintptr(unsafe.Pointer(&u[0])), p, n*2)
-	return syscall.UTF16ToString(u)
+	return typing.Copied(o.side.hwnd)
 }
 
-// typePassword runs in the window's thread; the typing itself does not.
+// typePassword types a room's password in the game, without waiting for it.
 func (o *Overlay) typePassword(text string) {
 	if text == "" || !o.typing.CompareAndSwap(false, true) {
 		return
 	}
 	go func() {
 		defer o.typing.Store(false)
-		s, _, _ := o.state()
-		if !typeInGame(text) {
-			o.mu.Lock()
-			o.news = append(o.news, tr(s.Lang, "Não deu para digitar a senha. Digite %s.", text))
-			o.mu.Unlock()
-			pPostMessage.Call(o.main, wmState, 0, 0)
+		if lang := o.state().Lang; !typeInGame(text) {
+			o.tell(true, asks(o.state(), hud.Notice{Tone: hud.Bad, Title: tr(lang, "Não deu para digitar a senha"), Text: tr(lang, "Digite você na caixa do jogo")}, tr(lang, "Ver a senha")))
 		}
 	}()
 }

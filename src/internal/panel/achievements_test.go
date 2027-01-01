@@ -10,15 +10,11 @@ import (
 	"renascido/internal/achievements"
 	"renascido/internal/save"
 	"renascido/internal/setup"
-	"renascido/internal/tracker"
 )
 
 // In a game from a chosen folder, what the game cleared in its own save reaches the emulator's list and the launcher's
 // copy, and what is changed in the launcher goes back into the save and the emulator's list.
 func TestWonSyncExternal(t *testing.T) {
-	if tracker.GameRunning() {
-		t.Skip("game is open")
-	}
 	// A synthetic save of account 1234567 with achievements 2, 4, 5 and 9 cleared in the game's own list.
 	fixture, err := base64.StdEncoding.DecodeString("RFNTUwIAAAADAAAAAwAAAD4TbCjZAIeL9ZIORaDOeN3j5fG69Jihb/+VjoUEaaX/2FP9zY51tObJnN7PNQpS5t3TtJx5thHy9VSlCVmaJYPeakvf38AlTH2Fw9XR4PEbE8jy17WdEpDZByw89luJZ3ve61o3Pzt/D/ScjhZMT0/Q0KUcChNs6ZOoFQMPQaC+wMbwzSIc22BAROPZeyk/zzf1GK3GXuUaAQAAADL1OTM=")
 	if err != nil {

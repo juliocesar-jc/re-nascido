@@ -8,6 +8,8 @@ import (
 	"syscall"
 	"time"
 	"unsafe"
+
+	"renascido/internal/canvas"
 )
 
 var (
@@ -35,6 +37,7 @@ var (
 	pForeground    = user32.NewProc("GetForegroundWindow")
 	pSetForeground = user32.NewProc("SetForegroundWindow")
 	pAllowFront    = user32.NewProc("AllowSetForegroundWindow")
+	pFlash         = user32.NewProc("FlashWindowEx")
 	pIconic        = user32.NewProc("IsIconic")
 	pZoomed        = user32.NewProc("IsZoomed")
 	pCapture       = user32.NewProc("SetCapture")
@@ -146,7 +149,7 @@ type monitorInfo struct {
 type window struct {
 	hwnd       uintptr
 	ui         *ui
-	c          *canvas
+	c          *canvas.Canvas
 	arrow      uintptr
 	hand, beam uintptr
 	icons      [2]uintptr // small and large
@@ -193,6 +196,16 @@ func Confirm(text string) bool {
 	return showBox(text, yesNo|question|second) == yes
 }
 
+// Page opens a page of the launcher from outside it: the panel over the game asks for the ones it has no room for. "place "
+// and the key of a host is the server of that person.
+func Page(page string) {
+	w := shown.Load()
+	if w == nil {
+		return
+	}
+	w.ui.post(func() { w.ui.openPage(page) })
+}
+
 // Quit closes the launcher without asking.
 func Quit() {
 	if w := shown.Load(); w != nil {
@@ -223,7 +236,7 @@ func Run(h Host) error {
 		return errors.New("Windows did not make the window")
 	}
 	var err error
-	if w.c, err = newCanvas(w.hwnd); err != nil {
+	if w.c, err = canvas.New(w.hwnd); err != nil {
 		pDestroy.Call(w.hwnd)
 		return err
 	}
@@ -330,13 +343,26 @@ func (w *window) pump() {
 	}
 }
 
+// flash makes the button of the taskbar blink until the player comes.
+func (w *window) flash() {
+	info := struct {
+		Size  uint32
+		Hwnd  uintptr
+		Flags uint32
+		Count uint32
+		Time  uint32
+	}{Hwnd: w.hwnd, Flags: 2 | 12, Count: 3} // the button of the taskbar, until the window comes to the front
+	info.Size = uint32(unsafe.Sizeof(info))
+	pFlash.Call(uintptr(unsafe.Pointer(&info)))
+}
+
 // inFront says whether the player is looking at the launcher.
 func (w *window) inFront() bool {
 	front, _, _ := pForeground.Call()
 	return front == w.hwnd
 }
 
-func (w *window) paint() { w.c.frame(w.ui.draw) }
+func (w *window) paint() { w.c.Frame(w.ui.draw) }
 
 // wake makes the loop look at what a goroutine left for it.
 func (w *window) wake() { pPost.Call(w.hwnd, wmWake, 0, 0) }
@@ -362,7 +388,7 @@ func (w *window) maximized() bool { r, _, _ := pZoomed.Call(w.hwnd); return r !=
 func (w *window) sized() {
 	var r rect
 	pClientRect.Call(w.hwnd, uintptr(unsafe.Pointer(&r)))
-	w.c.resize(int(r.R), int(r.B))
+	w.c.Resize(int(r.R), int(r.B))
 }
 
 func (w *window) minimize() { pShow.Call(w.hwnd, swMinimize) }
@@ -416,7 +442,7 @@ func (w *window) proc(h, msg, wp, lp uintptr) uintptr {
 		w.showIcons()
 		return 0
 	}
-	mouse := func() (float64, float64) { x, y := low(lp); return x / w.c.scale, y / w.c.scale }
+	mouse := func() (float64, float64) { x, y := low(lp); return x / w.c.Scale, y / w.c.Scale }
 	switch msg {
 	case wmNcCalc:
 		if wp != 0 { // the whole window is ours; maximized, Windows makes it bigger than the screen
@@ -525,13 +551,20 @@ func (w *window) proc(h, msg, wp, lp uintptr) uintptr {
 			w.toggleFull()
 			return 0
 		}
+		if wp == 0x79 && w.ui.askingKey() { // F10 comes as if with Alt
+			w.ui.repeat = lp&(1<<30) != 0
+			w.ui.keyDown(int(wp), false)
+			return 0
+		}
 	case wmKeyDown:
-		if wp == 0x7A { // F11
+		if wp == 0x7A && !w.ui.askingKey() { // F11
 			w.toggleFull()
 			return 0
 		}
 		ctrl, _, _ := pKeyState.Call(0x11)
-		w.ui.keyDown(int(wp), int16(ctrl) < 0)
+		alt, _, _ := pKeyState.Call(0x12) // with Ctrl it is AltGr, which only writes
+		w.ui.repeat = lp&(1<<30) != 0
+		w.ui.keyDown(int(wp), int16(ctrl) < 0 && int16(alt) >= 0)
 		return 0
 	case wmChar:
 		w.ui.typed(rune(wp))
@@ -552,7 +585,8 @@ func (w *window) hit(lp uintptr) uintptr {
 	}
 	if !w.maximized() {
 		b := int32(6 * w.dpi())
-		l, r, t, bt := p.X < b, p.X >= int32(w.c.pxW)-b, p.Y < b, p.Y >= int32(w.c.pxH)-b
+		wide, tall := w.c.Pixels()
+		l, r, t, bt := p.X < b, p.X >= int32(wide)-b, p.Y < b, p.Y >= int32(tall)-b
 		switch {
 		case t && l:
 			return 13
@@ -572,7 +606,7 @@ func (w *window) hit(lp uintptr) uintptr {
 			return 15
 		}
 	}
-	vx, vy := float64(p.X)/w.c.scale, float64(p.Y)/w.c.scale
+	vx, vy := float64(p.X)/w.c.Scale, float64(p.Y)/w.c.Scale
 	if vy < captionHeight && !w.ui.onFrameButton(vx, vy) {
 		return caption
 	}

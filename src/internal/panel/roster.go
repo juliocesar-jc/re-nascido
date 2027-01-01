@@ -2,6 +2,9 @@ package panel
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
 	"os"
 	"slices"
 	"strings"
@@ -9,6 +12,7 @@ import (
 	"time"
 
 	"renascido/internal/door"
+	"renascido/internal/logx"
 )
 
 // maxFriends is how many people the list remembers. A room holds six, but not always the same six.
@@ -47,15 +51,36 @@ type roster struct {
 type rosterData struct {
 	Friends []Friend `json:"friends"`
 	Hosts   []string `json:"hosts"` // keys
+	Places  []Place  `json:"places,omitempty"`
+	Muted   []string `json:"muted,omitempty"` // keys of who this player does not want to read
 }
 
-// open reads the list, or starts it with the one of an older version.
+// open reads the list, or starts it with the one of an older version. A broken file is put aside, as file + ".broken", and
+// one that cannot be read is left alone: then what changes is good until the program closes.
 func (r *roster) open(file string, old []Friend) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.file = file
-	if b, err := os.ReadFile(file); err == nil && json.Unmarshal(b, &r.data) == nil {
-		return
+	var b []byte
+	err := patiently(func() (err error) { b, err = os.ReadFile(file); return err })
+	if err == nil {
+		if err = json.Unmarshal(b, &r.data); err == nil {
+			return
+		}
+		r.data = rosterData{}
+		aside := file + ".broken"
+		for n := 2; ; n++ {
+			if _, no := os.Lstat(aside); errors.Is(no, fs.ErrNotExist) || n > 99 {
+				break
+			}
+			aside = fmt.Sprintf("%s.broken-%d", file, n)
+		}
+		logx.Log("friends", "the list of friends is broken, and was put aside: %v", err)
+		err = patiently(func() error { return os.Rename(file, aside) })
+	}
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		logx.Log("friends", "the list of friends could not be read: %v", err)
+		r.file = ""
 	}
 	for _, f := range old {
 		r.data.Friends = append(r.data.Friends, Friend{IP: f.IP, Name: door.CleanName(f.Name)})
@@ -68,9 +93,29 @@ func (r *roster) save() {
 		return
 	}
 	b, _ := json.MarshalIndent(r.data, "", " ")
-	if os.WriteFile(r.file+".tmp", b, 0o600) == nil {
-		os.Rename(r.file+".tmp", r.file)
+	tmp := r.file + ".tmp"
+	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
+	if err == nil {
+		_, err = f.Write(b)
+		// on the disk before it takes the place of the other: a PC that turns off in the middle keeps the list it had
+		if err = errors.Join(err, f.Sync(), f.Close()); err == nil {
+			err = patiently(func() error { return os.Rename(tmp, r.file) })
+		}
 	}
+	if err != nil {
+		logx.Log("friends", "the list of friends was not saved: %v", err)
+	}
+}
+
+// patiently tries again for a moment: another program, like an antivirus, may have the file open.
+func patiently(f func() error) (err error) {
+	for range 20 {
+		if err = f(); err == nil || errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	return err
 }
 
 func (r *roster) friends() []Friend {
@@ -141,6 +186,9 @@ func (r *roster) add(f Friend) {
 	if i := r.at(f.ID, f.Name); i >= 0 {
 		was := r.data.Friends[i]
 		f.Nick, f.Access = was.Nick, was.Access
+		if f.IP == "" { // they came by a direct link
+			f.IP = was.IP
+		}
 		r.put(i, f)
 		return
 	}

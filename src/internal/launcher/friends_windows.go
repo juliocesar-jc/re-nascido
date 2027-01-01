@@ -14,7 +14,7 @@ import (
 
 // openFriends opens the list. "Back" there returns to the page given ("" = the title).
 func (u *ui) openFriends(from string) {
-	parents["friends"] = from
+	u.parents["friends"] = from
 	u.enter("friends", "")
 }
 
@@ -24,21 +24,18 @@ func (u *ui) openFriend(id, name, from string) {
 	if i < 0 {
 		return
 	}
-	u.friend, parents["friend"] = u.set.Friends[i], from
+	u.friend, u.parents["friend"] = u.set.Friends[i], from
 	u.enter("friend", "")
 }
 
 // friendNow tells where someone on the list is now, and whether they are around.
 func (u *ui) friendNow(f friend) (text string, here bool) {
 	if f.ID != "" {
-		for _, g := range u.st.Guests {
-			if g.ID == f.ID {
-				if s, on := u.where(g); on {
-					return s, true
-				}
-			}
+		if m, ok := u.sight.member(f.ID); ok && u.sight.open() {
+			_, text = u.person(m)
+			return text, m.Dropped == 0
 		}
-		if u.st.Joined.State == "open" && u.st.Joined.ID == f.ID || slices.ContainsFunc(u.st.Hosts, func(h found) bool { return h.ID == f.ID }) {
+		if u.sight.old() && u.sight.Host.ID == f.ID || slices.ContainsFunc(u.sight.entries(u.st.Hosts), func(e entry) bool { return e.id == f.ID && !e.closed }) {
 			return u.tr("now_hosting"), true
 		}
 	}
@@ -112,16 +109,14 @@ func (u *ui) friendRows() []row {
 	if now == "" {
 		r[0].label = u.tr("h_known")
 	}
-	if i := slices.IndexFunc(u.st.Hosts, func(h found) bool { return h.ID == f.ID && f.ID != "" }); i >= 0 {
-		h := u.st.Hosts[i]
-		desc := u.tr("ds_knock", f.shown())
-		if !h.Same {
+	inside, all := u.sight.open() || u.sight.old(), u.sight.entries(u.st.Hosts)
+	if i := slices.IndexFunc(all, func(e entry) bool { return e.id == f.ID && f.ID != "" && !e.closed }); i >= 0 && !(inside && u.sight.Host.ID == f.ID) {
+		e := all[i]
+		desc := u.tr("ds_join_friend", f.shown())
+		if e.other {
 			desc = u.tr("ds_version", f.shown())
-		} else if h.Known {
-			desc = u.tr("ds_known", f.shown())
 		}
-		r = append(r, row{kind: kButton, id: "join", label: u.tr("btn_join_friend"), desc: desc, pic: art.Partners, off: !h.Same,
-			act: func() { u.knock(map[string]any{"id": h.ID}) }})
+		r = append(r, row{kind: kButton, id: "join", label: u.tr("btn_join_friend"), desc: desc, pic: art.Partners, off: e.other, act: func() { u.joinEntry(e) }})
 	}
 	r = append(r, row{kind: kText, id: "nick", label: u.tr("lbl_nick"), desc: u.tr("ds_nick", f.Name), extra: u.tr("their_name", f.Name), pic: art.Squad, text: f.Nick, limit: 16,
 		commit: func(t string) bool { u.setFriend(f, map[string]any{"nick": strings.TrimSpace(t)}); return true }},
@@ -135,11 +130,8 @@ func (u *ui) friendRows() []row {
 				}
 				set()
 			}})
-	if slices.ContainsFunc(u.st.Guests, func(g guest) bool { return g.ID == f.ID && f.ID != "" }) {
-		r = append(r, row{kind: kButton, id: "kick", label: u.tr("btn_kick"), desc: u.tr("ds_kick", f.shown()), pic: art.Street,
-			act: func() {
-				u.ask(u.tr("confirm_kick", f.shown()), func() { u.do("kick", map[string]any{"id": f.ID}, "", nil) })
-			}})
+	if m, ok := u.sight.member(f.ID); ok && u.sight.open() && m.ID != u.sight.View.You {
+		r = append(r, row{kind: kButton, id: "now", label: u.tr("btn_person"), desc: u.tr("ds_person", f.shown()), pic: art.Squad, act: func() { u.openPerson(m.ID) }})
 	}
 	return append(r, row{kind: kButton, id: "forget", label: u.tr("btn_forget"), desc: u.tr("ds_forget", f.shown()), pic: art.Street, act: func() { u.forget(f) }})
 }

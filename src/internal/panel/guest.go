@@ -106,8 +106,8 @@ func (p *Panel) joined() map[string]any {
 // knock asks a server found by the search (id), or at an address the player typed, to let this player in, and goes on
 // asking until there is an answer. The game opens by itself after a yes.
 func (p *Panel) knock(id, address string) error {
-	if tracker.GameRunning() {
-		return errors.New("Feche o jogo antes. Ele abre de novo sozinho, já no servidor do seu amigo")
+	if playing() {
+		return errors.New("Feche o jogo antes. Ele abre de novo sozinho, já no servidor de quem hospeda")
 	}
 	if _, err := p.source().Dir(); err != nil {
 		return errors.New(strings.TrimSuffix(err.Error(), "."))
@@ -137,15 +137,21 @@ func (p *Panel) knock(id, address string) error {
 	case !f.Same():
 		return errors.New("Vocês estão com versões diferentes do RE:NASCIDO. Atualizem os dois para jogar juntos")
 	}
+	p.endHosting()
 	p.setOnline("")
 	p.stop() // the game will not use the server of this PC
 	p.leave()
+	p.knockAt(f)
+	return nil
+}
+
+// knockAt starts to knock at a door.
+func (p *Panel) knockAt(f door.Found) {
 	ctx, cancel := context.WithCancel(context.Background())
 	p.guest.mu.Lock()
 	p.guest.state, p.guest.host, p.guest.room, p.guest.problem, p.guest.cancel = door.Waiting, f, "", "", cancel
 	p.guest.mu.Unlock()
 	go p.stay(ctx, f)
-	return nil
 }
 
 // splitAddress reads an IPv4 address with or without the door's port.
@@ -234,8 +240,14 @@ func (p *Panel) playThere() {
 	p.follow()
 }
 
-// leave stops knocking.
+// leave leaves the server of somebody else, whichever way this player came in.
 func (p *Panel) leave() {
+	p.LeaveServer()
+	p.unknock()
+}
+
+// unknock stops knocking.
+func (p *Panel) unknock() {
 	p.guest.mu.Lock()
 	if p.guest.cancel != nil {
 		p.guest.cancel()

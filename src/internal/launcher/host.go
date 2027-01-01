@@ -15,6 +15,8 @@ import (
 type Host struct {
 	Do   func(action string, body map[string]any) map[string]any // panel.Panel.Do
 	Logo []byte                                                  // PNG
+	// Party is the server of friends: the same panel. nil = there is none, and its pages say so.
+	Party Party
 }
 
 type friend struct {
@@ -42,12 +44,6 @@ type network struct {
 	Kind string `json:"kind"`
 }
 
-// request is someone who wants to join and waits for an answer.
-type request struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-}
-
 // found is a server seen on the network.
 type found struct {
 	ID      string `json:"id"`
@@ -58,13 +54,10 @@ type found struct {
 	Known   bool   `json:"known"` // already let us in once
 }
 
-// joined is the friend's server this player is on, or is waiting for.
+// joined is a server of version 1.0.2 or before this player is on: only who hosts it and its room are known.
 type joined struct {
-	State   string `json:"state"` // "", "waiting", "refused", "open" or "lost"
-	ID      string `json:"id"`
-	Name    string `json:"name"`
-	Room    string `json:"room"`
-	Problem string `json:"problem"` // why the game did not open
+	Name string `json:"name"`
+	Room string `json:"room"`
 }
 
 type botPrefs struct {
@@ -179,13 +172,6 @@ func (p prefs) body() map[string]any {
 	return m
 }
 
-type guest struct {
-	ID    string  `json:"id"`
-	Name  string  `json:"name"`
-	State string  `json:"state"`
-	Since float64 `json:"since"`
-}
-
 // status is panel's status action.
 type status struct {
 	Server         bool      `json:"server"`
@@ -197,7 +183,6 @@ type status struct {
 	Launching      string    `json:"launching"`
 	RestartNeeded  bool      `json:"restart_needed"`
 	Maxed          bool      `json:"maxed"`
-	Guests         []guest   `json:"guests"`
 	Events         []string  `json:"events"`
 	KnownChars     []string  `json:"known_chars"`
 	PatchTypes     []string  `json:"patch_types"`
@@ -210,7 +195,6 @@ type status struct {
 	Version        string    `json:"version"`
 	Update         string    `json:"update"` // a newer version, "" = none
 	Networks       []network `json:"networks"`
-	Requests       []request `json:"requests"`
 	Hosts          []found   `json:"hosts"`
 	Joined         joined    `json:"joined"`
 	Setup          struct {
@@ -289,15 +273,4 @@ func address(s string) string {
 		return ""
 	}
 	return m[1] + m[2]
-}
-
-// anyoneHere says whether closing the server would cut someone off: who already left, or only is on the list, does not count.
-func anyoneHere(guests []guest) bool {
-	for _, g := range guests {
-		switch g.State {
-		case "menu", "queue", "room", "match", "silent":
-			return true
-		}
-	}
-	return false
 }
